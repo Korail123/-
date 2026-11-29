@@ -2085,7 +2085,6 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
       <label for="signup-pin">개인 비밀번호 (숫자 4자리)</label>
       <input type="password" id="signup-pin" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="숫자 4자리" autocomplete="new-password">
       <input type="password" id="signup-pin2" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="한 번 더 입력" autocomplete="new-password" style="margin-top:8px">
-      <label class="signup-pin-agree"><input type="checkbox" id="signup-pin-agree"> <span id="signup-pin-notice"></span></label>
     </div>
     <div class="input-group">
       <label for="signup-code">인증번호</label>
@@ -2649,11 +2648,11 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
     <div class="dia-dialog-title" style="text-align:center">개인정보 수집·이용 동의서</div>
     <div class="dia-dialog-note" style="white-space:normal">나만의 철도비서 웹 회원가입을 위해 아래 내용을 확인해 주세요.</div>
     <div style="font-size:13px;line-height:1.75;color:#344054;white-space:normal;padding:0 4px">
-      <b>1. 수집하는 개인정보 항목</b><br>사원번호, 이름, 개인정보 동의 여부 및 동의 일시<br><br>
-      <b>2. 개인정보 수집·이용 목적</b><br>근무표 공유, 사용자 구분 및 서비스 제공<br><br>
+      <b>1. 수집하는 개인정보 항목</b><br>사원번호, 이름, 개인 비밀번호(숫자 4자리), 개인정보 동의 여부 및 동의 일시<br><br>
+      <b>2. 개인정보 수집·이용 목적</b><br>근무표 공유, 사용자 구분, 본인 확인 및 서비스 제공<br><br>
       <b>3. 개인정보 보유·이용 기간</b><br>회원 탈퇴 또는 서비스 이용 종료 시까지 보유·이용합니다. 단, 관계 법령에 따라 보존할 필요가 있는 경우 해당 법령에서 정한 기간 동안 보관합니다.<br><br>
       <b>4. 동의 거부 권리 및 거부 시 불이익</b><br>이용자는 개인정보 수집·이용에 대한 동의를 거부할 권리가 있습니다. 다만 동의하지 않으면 회원가입이 제한되며 근무표 공유 등 해당 서비스 이용이 불가능합니다.<br><br>
-      <b>5. 개인정보 저장 장소</b><br>관리자 송주영이 관리하는 Supabase(PostgreSQL) 데이터베이스
+      <b>5. 개인정보 저장 장소</b><br>관리자 송주영이 관리하는 Supabase(PostgreSQL) 데이터베이스 (개인 비밀번호는 관리자도 알 수 없게 암호화해 저장)
     </div>
     <div style="margin:16px 4px 4px;padding:12px;border:1px solid #dce3ec;border-radius:12px;background:#f8fafc;font-size:13px;line-height:1.6">
       <label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:10px"><input type="radio" name="privacy-consent-choice" value="agree" style="margin-top:4px"> <span>동의합니다.</span></label>
@@ -12618,7 +12617,6 @@ if ($('signup-pin')) {
 if (!/^[0-9]{4}$/.test(spin)) { msg.textContent = '개인 비밀번호는 숫자 4자리로 입력해주세요.'; return false; }
 if (spin !== spin2) { msg.textContent = '개인 비밀번호 두 번 입력이 달라요.'; $('signup-pin2').value = ''; return false; }
 if (!authgPinOk(spin, empno)) { msg.textContent = '같은 숫자 반복(1111) · 연속 숫자(1234) · 사번 끝 4자리처럼 쉬운 번호는 쓸 수 없어요.'; return false; }
-if (!$('signup-pin-agree').checked) { msg.textContent = '개인 비밀번호 안내에 동의해주세요.'; return false; }
 }
 if (!signupCodeVerified) {
 msg.textContent = '인증번호 확인을 먼저 완료해주세요.';
@@ -13420,9 +13418,15 @@ var authgLastOk = 0, authgLoop = 0;
 function authgRefreshDel(emp) { authgPendSet(emp, null); try { SS.removeItem('rsAuthR_' + emp); } catch (e) {} authgIdbDel('refresh_' + emp).catch(function () {}); }
 function authgMarkPin(emp) { try { LS.setItem(AUTHG_PIN_LS + emp, '1'); } catch (e) {} }
 function authgIsPin(emp) { try { return LS.getItem(AUTHG_PIN_LS + emp) === '1'; } catch (e) { return false; } }
+/* 안전장치: 서버에 새 로그인(auth-gate)이 아직 없으면(운영 DB 적용 전) 예전처럼 사원번호 + 이름 */
+var AUTHG_GATE_LS = 'railwaySecretaryGate';
+var authgNoGate = (function () { try { return LS.getItem(AUTHG_GATE_LS) === '0'; } catch (e) { return false; } })();
+function authgGateSeen(no) { try { LS.setItem(AUTHG_GATE_LS, no ? '0' : '1'); } catch (e) {} if (no !== authgNoGate) { authgNoGate = no; authgSetLoginMode(true); } }
+function authgProbeGate() { authgPost({ op: 'ping' }, function (r) { if (r) authgGateSeen(r.errorCode === 'NO_GATE'); }); }
 function authgSetLoginMode(on) {
-on = true;   /* 이름으로 로그인 없앰: 로그인 화면은 언제나 사원번호 + 개인 비밀번호 */
+on = !authgNoGate;   /* 이름으로 로그인 없앰: 로그인 화면은 사원번호 + 개인 비밀번호 (새 로그인이 없는 서버에서만 예전 방식) */
 authgLoginMode = !!on;
+var fb = $('login-code-btn'); if (fb) fb.style.display = on ? '' : 'none';
 var g = $('login-pin-group'), nameIn = $('login-id'), ng = nameIn ? nameIn.closest('.input-group') : null;
 if (g) g.style.display = on ? '' : 'none';
 if (ng) ng.style.display = on ? 'none' : '';
@@ -13465,6 +13469,7 @@ return new Promise(function (res) { authgPost({ op: 'login', employeeId: emp, pi
 }).then(function (r) {
 btn.disabled = false; loading.style.display = 'none';
 if (!r) { msg.textContent = '서버에 연결하지 못했습니다. 잠시 후 다시 시도해주세요.'; return; }
+if (r.errorCode === 'NO_GATE') { authgGateSeen(true); msg.textContent = '사원번호와 이름으로 로그인해 주세요.'; return; }
 if (!r.success) { msg.textContent = (r.message || '로그인에 실패했습니다.') + (r.waitSec ? ' (' + Math.ceil(r.waitSec / 60) + '분 뒤 다시 시도)' : ' 비밀번호를 아직 안 정했거나 잊었다면 [비밀번호 찾기]를 눌러 주세요.'); return; }
 if (remember) writeSavedLogin(emp, r.name, true); else clearSavedLogin();
 return authgSave(r, R, remember).then(function () { authgEnterApp(r); });
@@ -13552,8 +13557,9 @@ document.addEventListener('visibilitychange', authgWhoCheck);
 setInterval(authgWhoCheck, 60 * 60000);
 
 /* ----- 개인 비밀번호 설정 화면 (근무표 진입 전 필수) ----- */
-var PIN_NOTICE = '비밀번호 원문은 저장하지 않아요. 관리자 화면에서도 볼 수 없어요.';   /* 사용자 요청: 짧게 · 한 줄에 한 문장 */
-var PIN_NOTICE_HTML = '비밀번호 원문은 저장하지 않아요.<br>관리자 화면에서도 볼 수 없어요.<br>';
+var PIN_NOTICE = '항목: 개인 비밀번호(숫자 4자리) 목적: 본인 확인과 계정 보호 관리자도 알 수 없게 암호화해요. 보관: 회원 탈퇴 때까지';   /* 사용자 요청: 동의 = 비밀번호 수집·이용 동의 · 관리자도 알 수 없게 암호화 · 짧게 */
+var PIN_NOTICE_HTML = '항목: 개인 비밀번호(숫자 4자리)<br>목적: 본인 확인과 계정 보호<br>관리자도 알 수 없게 암호화해요.<br>보관: 회원 탈퇴 때까지<br>';
+var PIN_AGREE_TEXT = '비밀번호 수집·이용에 동의합니다.';
 function pinSetupEl() {
 var el = document.getElementById('pin-setup');
 if (el) return el;
@@ -13561,8 +13567,8 @@ el = document.createElement('div'); el.id = 'pin-setup'; el.className = 'pin-set
 el.innerHTML = '<div class="ps-card">' +
 '<h2 id="ps-title" class="ps-title">개인 비밀번호 설정</h2>' +
 '<div id="ps-step-info"><p class="ps-lead ps-line">근무표를 보려면 비밀번호를 정해 주세요.</p>' +
-'<ul class="ps-list"><li class="ps-line">숫자 4자리로 정해요.</li><li class="ps-line">원문은 저장하지 않아요.</li><li class="ps-line">관리자 화면에서도 볼 수 없어요.</li><li class="ps-line">남이 내 계정에 못 들어와요.</li><li class="ps-line">알람 · 위젯 · 설정은 그대로예요.</li></ul>' +
-'<label class="ps-agree"><input type="checkbox" id="ps-agree"> <span class="ps-line">위 내용에 동의해요.</span></label>' +
+'<ul class="ps-list"><li class="ps-line">항목: 개인 비밀번호(숫자 4자리)</li><li class="ps-line">목적: 본인 확인과 계정 보호</li><li class="ps-line">관리자도 알 수 없게 암호화해요.</li><li class="ps-line">보관: 회원 탈퇴 때까지</li></ul>' +
+'<label class="ps-agree"><input type="checkbox" id="ps-agree"> <span class="ps-line">' + PIN_AGREE_TEXT + '</span></label>' +
 '<div class="ps-actions"><button type="button" class="ps-btn ps-sub" onclick="pinSetupDecline()">동의 안 함</button><button type="button" class="ps-btn ps-main" id="ps-next" onclick="pinSetupNext()" disabled>동의하고 설정</button></div></div>' +
 '<div id="ps-step-pin" style="display:none"><label class="ps-lab" for="ps-pin1">비밀번호 (숫자 4자리)</label><input type="password" id="ps-pin1" class="ps-in" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="new-password">' +
 '<label class="ps-lab" for="ps-pin2">한 번 더 입력</label><input type="password" id="ps-pin2" class="ps-in" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="new-password">' +
@@ -13580,7 +13586,7 @@ el.innerHTML = '<div class="ps-card">' +
 '<label class="ps-lab" for="ps-c-code">관리자 인증코드</label><input id="ps-c-code" class="ps-in ps-txt" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="20">' +
 '<label class="ps-lab" for="ps-c-pin1">새 비밀번호 (숫자 4자리)</label><input type="password" id="ps-c-pin1" class="ps-in" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="new-password">' +
 '<label class="ps-lab" for="ps-c-pin2">한 번 더 입력</label><input type="password" id="ps-c-pin2" class="ps-in" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="new-password">' +
-'<label class="ps-agree" style="margin-top:12px"><input type="checkbox" id="ps-c-agree"> <span class="ps-lines">' + PIN_NOTICE_HTML + '위 내용에 동의해요.</span></label>' +
+'<label class="ps-agree" style="margin-top:12px"><input type="checkbox" id="ps-c-agree"> <span class="ps-lines">' + PIN_NOTICE_HTML + '<b>' + PIN_AGREE_TEXT + '</b></span></label>' +
 '<div class="ps-hint"><p class="ps-line">코드는 24시간 동안 한 번만 써요.</p><p class="ps-line">5번 틀리면 코드를 다시 받아요.</p></div>' +
 '<div class="ps-actions"><button type="button" class="ps-btn ps-sub" onclick="pinCodeCancel()">닫기</button><button type="button" class="ps-btn ps-main" id="ps-c-save" onclick="pinCodeSave()">등록</button></div></div>' +
 '<div id="ps-msg" class="ps-msg" role="alert"></div></div>';
@@ -13669,7 +13675,7 @@ return authgSave(e, R0, true).then(function () { writeSavedLogin(sp.employeeId, 
 }).catch(function () { pin = ''; old('(로그인하면 개인 비밀번호 설정 화면이 나와요)'); });
 });
 }
-(function initSignupPinNotice() { var n = document.getElementById('signup-pin-notice'); if (n) n.innerHTML = PIN_NOTICE_HTML + '위 내용에 동의해요.'; })();
+/* 개인 비밀번호 수집 안내는 '회원가입 완료' 뒤 뜨는 개인정보 수집·이용 동의서(6번)에 넣음 — 동의서의 '동의합니다'로 함께 동의 */
 /* ----- 관리자 인증코드로 등록 · 재설정 ----- */
 function pinCodeOpen(emp) {
 var el = pinSetupEl(); el.classList.add('on'); document.documentElement.classList.add('pin-setup-on');
@@ -13815,7 +13821,8 @@ else m.textContent = (r && r.message) || '서버에 연결하지 못했어요. �
 (function initPinLoginMode() {
 var e = $('login-empno');
 if (!e) return;
-var upd = function () { if (!authgLoginMode) authgSetLoginMode(true); };
+var upd = function () { authgSetLoginMode(true); };
+authgProbeGate();
 e.addEventListener('input', upd); setTimeout(upd, 0);
 })();
 (function initSavedLogin() {
