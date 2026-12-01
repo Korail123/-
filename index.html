@@ -32915,7 +32915,7 @@ l.appendChild(d); l.scrollTop = l.scrollHeight; return d;
 }
 function stamp() { var n = new Date(); return '조회 ' + (n.getMonth() + 1) + '/' + n.getDate() + ' ' + ('0' + n.getHours()).slice(-2) + ':' + ('0' + n.getMinutes()).slice(-2); }
 var AI_HELLO = ['안녕하세요! 오늘도 근무 걱정은 제가 덜어 드릴게요.', '반가워요. 궁금한 근무가 있으면 언제든 물어보세요, 바로 찾아 드릴게요.', '안녕하세요, 근무 도우미예요. 오늘 하루도 제가 옆에서 도와드릴게요.', '어서 오세요! 근무·행로표 찾는 건 저한테 맡기세요.', '수고 많으세요. 필요한 근무 정보, 제가 빠르게 찾아 드릴게요.', '안녕하세요! 헷갈리는 근무가 있으면 편하게 물어보세요. 함께 확인해 드릴게요.', '오늘도 안전 운행 응원해요. 근무 궁금한 건 제가 도와드릴게요.'];   /* UI-006: 열 때마다 하나 (저장 안 함) */
-window.aiGreet = function () { var l = document.getElementById('ai-log'); if (l && !l.children.length) add('bot', AI_HELLO[Math.floor(Math.random() * AI_HELLO.length)] + '\n· 내 근무·연차: "다음주 화요일 근무", "이번달 야간 몇 번?", "다음 휴무 언제?"\n· 행로표: "지금 어디쯤?", "내일 행로표"\n· 열차·동료: "1279 누가 타?", "홍길동 근무"\n· 휴대폰 안의 자료로만 답해요. (휴가 변경은 승인을 받고 해요)'); };
+window.aiGreet = function () { var l = document.getElementById('ai-log'); if (l && !l.children.length) add('bot', AI_HELLO[Math.floor(Math.random() * AI_HELLO.length)] + '\n· 내 근무·연차: "담주 화욜 근무", "나이트 몇 번?", "다음 휴무 언제?"\n· 행로표·편승: "지금 어디쯤?", "행로도 보여줘", "오늘 편승 있어?"\n· 열차·동료: "1279 누가 타?", "홍길동 근무"\n· 용어: "DIA 뜻", "편승이 뭐야?"\n· 휴대폰 안의 자료로만 답해요. (휴가 변경은 승인을 받고 해요)'); };
 function parseDate(q) {
 if (aiDateOverride) return new Date(aiDateOverride);   /* AI-NLU-001: 파서가 정한 날짜 */
 var t = todayKST(), dt = new Date(t.y, t.m, t.d), m;
@@ -32947,6 +32947,7 @@ var tr = [info.train1, info.train2, info.train3].filter(Boolean); if (tr.length)
 return [lines.join('\n'), stamp()];
 }
 function leaveAnswer(q) {
+if (/(남았|남은|잔여|얼마\s*남|몇\s*개\s*(?:있|남)|얼마나\s*남)/.test(String(q || ''))) return ['철도비서는 근무표에 기록된 휴가 사용일수는 집계하지만, 연차 발생 총량이나 잔여 일수는 계산하지 않아요. 정확한 잔여 연차는 인사 시스템 또는 회사 기준으로 확인해 주세요.', stamp()];
 var y = todayKST().y, m = q.match(/(20\d\d)\s*년/); if (m) y = +m[1];
 var u = null; try { u = computeLeaveUsage(y); } catch (e) {}
 if (!u) return ['연차 정보를 아직 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요.', stamp()];
@@ -33091,11 +33092,85 @@ if (hit) { add('bot', '다음 ' + w + ': ' + aiHead(dt) + ' · ' + (info.status 
 add('bot', '앞으로 두 달 안에서 ' + w + '을(를) 찾지 못했어요. 근무표에 그 달이 불러와져 있는지 확인해 주세요.');
 }
 
-/* ===== AI-NLU-001-R1: 자연어 이해(의도 · 슬롯 · 점수 · 되묻기) + 대화 메모장 =====
+/* ===== AI-NLU-002: 자연어 이해(의도 · 슬롯 · 점수 · 되묻기) + 오프라인 학습자료 =====
 · 모든 계산은 이 폰 메모리에서만 · 저장 · 서버 전송 없음 (메모장 포함)
 · 사람 · 열차 · 날짜는 오타 보정 안 함 (정확히 일치) · 애매하면 조회하지 않고 되묻기 */
 var NLU_JOSA = /(으로는|에서는|이랑은|이에요|이예요|입니다|인가요|인데요|이야|이요|에는|에서|으로|부터|까지|이랑|하고|한테|에게|께서|은|는|이|가|을|를|의|에|도|만|로|랑|와|과|요|야|지|냐|니|죠)$/;
 var NLU_VOCAB = ['휴무', '비번', '야간', '주간', '연차', '병가', '행로표', '행로', '출근', '퇴근', '근무', '편승', '다이아', '통계', '스케줄', '시간', '언제', '며칠', '몇번', '교대', '승계', '열차'];
+/* ===== RAIL-NLU-DATA-v1.0: 오프라인 표현 사전 · 의도 예문 · 앱 용어 =====
+   학습은 코드 안의 정적 자료로만 수행합니다. 사용자 문장 자동 수집·전송·모델 재학습은 하지 않습니다. */
+var NLU_DATA_VERSION = 'RAIL-NLU-DATA-v1.0';
+var NLU_ALIAS_RULES = [
+  ['낼모레', '모레'], ['다음 주에', '다음주'], ['다음주에', '다음주'], ['담주에', '다음주'], ['이번 주에', '이번주'], ['이번주에', '이번주'], ['지난주에', '지난주'], ['저번주에', '지난주'], ['다음 주', '다음주'], ['담주', '다음주'], ['다음 달', '다음달'], ['담 달', '다음달'], ['담달', '다음달'],
+  ['밤 근무', '야간근무'], ['밤근무', '야간근무'], ['야간 근무', '야간근무'], ['나이트', '야간'], ['밤번', '야간'], ['야번', '야간'],
+  ['낮 근무', '주간근무'], ['낮근무', '주간근무'], ['주간 근무', '주간근무'], ['낮번', '주간'], ['데이근무', '주간근무'],
+  ['연가', '연차'], ['스케쥴', '스케줄'], ['근무 스케줄', '스케줄'], ['근무일정', '근무'], ['행로도', '행로표'], ['운행행로표', '행로표'],
+  ['비번 날', '비번'], ['비번날', '비번'], ['월욜', '월요일'], ['화욜', '화요일'], ['수욜', '수요일'], ['목욜', '목요일'], ['금욜', '금요일'], ['토욜', '토요일'], ['일욜', '일요일']
+];
+function nluLexicalize(s) {
+  var out = String(s || ''), used = [];
+  NLU_ALIAS_RULES.forEach(function (r) {
+    var from = String(r[0]).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    var re = new RegExp('(^|\\s)' + from + '(?=$|\\s|[은는이가을를에의도랑과와])', 'g');
+    if (re.test(out)) { re.lastIndex = 0; out = out.replace(re, function (_, lead) { return lead + r[1]; }); used.push(r[0] + '→' + r[1]); }
+  });
+  return { s: out, aliases: used };
+}
+/* 실제 승무원이 말할 법한 예문 묶음. 예문은 의도 점수 보조에만 쓰고, 조회값은 기존 근무표 자료에서만 가져옵니다. */
+var NLU_TRAINING_DATA = [
+  { intent: 'duty_day', weight: 4, phrases: ['오늘 근무', '내일 근무', '내 근무표', '내 근무 일정', '근무표 알려줘', '이번주 스케줄', '다음주 일정', '출근하는 날', '오늘 뭐야', '근무 언제야', '이번달 일정', '내일 뭐해'] },
+  { intent: 'time', weight: 4, phrases: ['출근 몇시', '퇴근 몇시', '출근시간', '퇴근시간', '몇시에 출근', '몇시에 퇴근', '출무 시각', '근무 시작시간', '근무 종료시간', '몇 시에 나가', '몇 시에 들어와'] },
+  { intent: 'route', weight: 4, phrases: ['지금 어디쯤', '지금 어디야', '오늘 어디야', '어디쯤이야', '행로표 보여줘', '행로표 알려줘', '행로 알려줘', '오늘 행로', '내일 행로', '현재 운행 구간', '지금 뭐 타고 있어', '내 행로표', '행로 확인'] },
+  { intent: 'dia_detail', weight: 4, phrases: ['다이아 구성', '다이아 내용', '다이아 상세', '행로 구성', '무슨 열차 타', '탈 열차 알려줘', '타는 열차 뭐야', '구간 알려줘'] },
+  { intent: 'transfer', weight: 4, phrases: ['편승 일정', '편승 구간', '편승 뭐 있어', '편승 열차', '편승 내역', '편승 시간'] },
+  { intent: 'train', weight: 4, phrases: ['누가 타', '누가 맡아', '열차 담당자', '열차 승무원', '열차 타는 사람', '누가 승무해', '담당 승무원'] },
+  { intent: 'mate_duty', weight: 4, phrases: ['동료 근무', '누구 근무', '그 사람 근무', '같은 사람 근무'] },
+  { intent: 'mate_search', weight: 4, phrases: ['동료 찾아줘', '동료 검색', '사람 찾아줘', '동료찾기 열어줘', '승무원 찾아줘'] },
+  { intent: 'duty_count', weight: 4, phrases: ['야간 몇 번', '야간 횟수', '주간 몇 번', '비번 몇 개', '휴무 몇 번', '근무 횟수', '총 야간'] },
+  { intent: 'rest_day', weight: 4, phrases: ['다음 휴무', '언제 쉬어', '다음 비번', '다음 오프', '쉬는 날 언제', '언제 쉬는 날'] },
+  { intent: 'duty_stats', weight: 4, phrases: ['근무 통계', '이번달 근무 요약', '근무 현황 정리', '근무별 횟수', '근무 종류별', '이번달 몇 번 근무'] },
+  { intent: 'group_day', weight: 4, phrases: ['같이 근무하는 사람', '오늘 누가 나와', '근무그룹 오늘', '우리 조 근무', '오늘 같이 일하는 사람'] },
+  { intent: 'compare', weight: 4, phrases: ['근무 비교', '나랑 일정 비교', '같이 쉬는 날', '근무 겹쳐', '둘이 겹치는 날'] },
+  { intent: 'leave', weight: 4, phrases: ['연차 사용 현황', '연차 얼마나 썼어', '휴가 사용 내역', '남은 연차', '올해 연차'] },
+  { intent: 'change', weight: 4, phrases: ['연차로 바꿔줘', '병가 등록해줘', '공가 신청', '휴무 넣어줘', '휴가 변경'] },
+  { intent: 'app_help', weight: 4, phrases: ['앱 사용법', '근무표 어떻게 봐', '알림 설정 방법', '알람 켜는 법', '테마 변경 방법', '채팅봇 사용법'] },
+  { intent: 'rail_knowledge', weight: 4, phrases: ['다이아 뜻', '행로표란', '편승이 뭐야', '출무 의미', '승계 뜻', '입환이 뭐야', '감시 뜻', '폐색이 뭐야', '비번과 휴무 차이'] }
+];
+function nluTrainingScores(s) {
+  var compact = String(s || '').replace(/\s+/g, ''), out = {};
+  NLU_TRAINING_DATA.forEach(function (r) {
+    var hit = (r.phrases || []).some(function (p) { return compact.indexOf(String(p).replace(/\s+/g, '')) >= 0; });
+    if (hit) out[r.intent] = Math.max(out[r.intent] || 0, r.weight || 4);
+  });
+  return out;
+}
+var NLU_GLOSSARY = [
+  { terms: ['예상행로표'], title: '예상 행로표', answer: '철도비서에서 정식 행로표와 구분해 표시하는 예상 자료예요. 공식 운행지시나 실제 운행을 보장하지 않으므로 운행 판단은 반드시 회사의 공식 자료를 확인해 주세요.' },
+  { terms: ['행로표', '행로'], title: '행로표', answer: '앱에서는 열차·업무 종류, 출발·도착역, 출발·도착 시각 등을 순서대로 확인하는 자료예요. 등록된 행로표가 없으면 내용을 임의로 만들어 보여주지 않아요.' },
+  { terms: ['다이아', 'dia'], title: '다이아(DIA)', answer: '철도비서에서는 날짜별 근무에 연결된 DIA 식별값으로 사용해요. 날짜와 DIA를 기준으로 연결된 행로표를 조회할 수 있어요. 배정 기준이나 운행 규칙은 공식 자료를 확인해 주세요.' },
+  { terms: ['편승'], title: '편승', answer: '앱에서는 행로표 항목 중 업무 종류가 ‘편승’으로 기록된 구간을 따로 찾아 보여줘요. 실제 편승 기준과 절차는 회사의 공식 지침을 따라야 해요.' },
+  { terms: ['xrois'], title: 'XROIS', answer: '철도비서에서 승무근무표 현황 등 자료를 가져오는 연동 출처로 사용돼요. 로그인·접근 권한·업무 절차는 회사의 공식 안내를 확인해 주세요.' },
+  { terms: ['근무그룹'], title: '근무그룹', answer: '철도비서에서 같은 그룹 구성원의 날짜별 근무를 확인하거나 내 근무와 비교하는 기능이에요. 실제 조회 결과는 앱에 받아 둔 그룹 자료 범위에 한정돼요.' },
+  { terms: ['근무표'], title: '근무표', answer: '날짜별 근무 종류와 상태, DIA, 출근·퇴근 시각 등 앱에 등록되거나 동기화된 본인 근무정보를 확인하는 화면이에요.' },
+  { terms: ['비번과휴무', '비번휴무차이'], title: '비번과 휴무', answer: '철도비서는 비번과 휴무를 서로 다른 항목으로 취급해요. “쉬는 날”이라고만 물으면 어느 항목까지 포함할지 확인하도록 되어 있어요. 회사별 세부 산정·운용 기준은 공식 규정을 확인해 주세요.' },
+  { terms: ['연차'], title: '연차', answer: '앱은 근무표에 기록된 연차 등 휴가 항목을 조회하고 사용 현황을 계산해요. 법정·사내 발생 기준이나 실제 잔여 권리는 인사 시스템과 회사 규정이 기준이에요.' },
+  { terms: ['근무교환', '교환근무'], title: '근무교환', answer: '챗봇은 근무교환을 자동 실행하지 않아요. 상대방 동의와 앱의 별도 교환 기능을 이용해 주세요.' },
+  { terms: ['출무'], title: '출무', answer: '앱에는 출무 시각·도중출무 알림과 관련된 항목이 있지만, 정확한 공식 정의와 업무 절차를 설명할 근거 자료는 현재 학습자료에 없어요. 사내 규정이나 교육자료 확인이 필요해요.' },
+  { terms: ['학습자료', '자연어이해', '챗봇'], title: '오프라인 채팅봇', answer: '이 채팅봇은 외부 생성형 AI API 대신 휴대폰 안의 규칙·표현 사전·예문 자료로 질문 의도를 분류하고, 기존 근무표·행로표 조회 기능을 호출해요. 예문 자료를 늘려 표현 이해를 개선할 수 있지만, 스스로 신경망을 학습하는 방식은 아니에요.' }
+];
+var NLU_UNVERIFIED_TERMS = ['승계', '입환', '감시', '폐색', '구속', '운전취급'];
+function nluKnowledgeAnswer(q) {
+  var compact = nluNorm(q).replace(/\s+/g, '').toLowerCase(), hit = null;
+  NLU_GLOSSARY.slice().sort(function (a, b) { return Math.max.apply(null, b.terms.map(function (x) { return x.length; })) - Math.max.apply(null, a.terms.map(function (x) { return x.length; })); }).some(function (item) {
+    if (item.terms.some(function (term) { return compact.indexOf(String(term).replace(/\s+/g, '').toLowerCase()) >= 0; })) { hit = item; return true; }
+    return false;
+  });
+  if (hit) { add('bot', hit.title + '\n' + hit.answer, '오프라인 학습자료 ' + NLU_DATA_VERSION + ' · 앱 기능 기준'); return; }
+  var unknownTerm = NLU_UNVERIFIED_TERMS.filter(function (term) { return compact.indexOf(term) >= 0; })[0];
+  if (unknownTerm) { add('bot', unknownTerm + '은(는) 앱 자료에서 용어 자체는 확인되지만, 공식 정의·운용 절차를 뒷받침할 자료가 아직 없어요. 잘못된 철도 규정을 만들지 않도록 단정하지 않을게요. 사내 규정·교육자료가 있으면 출처와 버전을 붙여 학습자료에 반영할 수 있어요.', '공식 규정 확인 필요'); return; }
+  add('bot', '그 용어는 현재 오프라인 학습자료에 정의가 없어요. 근무·행로표·편승·DIA·XROIS·근무그룹 관련 질문은 앱 자료로 확인할 수 있고, 공식 운행 규정은 근거 문서가 있어야 정확히 설명할 수 있어요.', '학습자료 ' + NLU_DATA_VERSION);
+}
+
 var NLU_KEEP = /^(어제|오늘|내일|모레|글피|언제|근데|그날|주말|말일|첫날|요일|이번|다음|지난|저번|올해|하루|이틀|사흘|나흘|몇시|몇번|시간|어때|뭐야|뭐임|뭐지|근무|휴일|평일|오전|오후|아침|저녁|새벽|점심|날씨|우리|같이|누가|누구|어디|지금|아까|이따|연가|병가|공가|편승|승계|출무|교번|교대|비번|휴무|야간|주간|연차|행로|열차|다이아|통계|정리|대기|입환|감시|출고|입고|기관사|동료|그룹|사람|이랑|하고|나랑|저랑)$/;
 var NLU_CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', NLU_JUNG = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ', NLU_JONG = ' ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ';
 function nluJamo(s) { var o = ''; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i) - 0xAC00; if (c >= 0 && c < 11172) { o += NLU_CHO[Math.floor(c / 588)] + NLU_JUNG[Math.floor(c % 588 / 28)] + (c % 28 ? NLU_JONG[c % 28] : ''); } else o += s[i]; } return o; }
@@ -33105,11 +33180,13 @@ var s = String(q || ''); try { s = s.normalize('NFC'); } catch (e) {}
 s = s.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}️‍]/gu, ' ').replace(/[!?~…,"'“”‘’()\[\]{}<>ㅋㅎㅠㅜ^]+/g, ' ').replace(/\s+/g, ' ').trim();
 return s;
 }
-function nluFix(s) {   /* R5: 일반 단어만 자모 유사도로 보정 · 숫자 · 사람이름 후보는 건드리지 않음 */
-var fixes = [];
+function nluFix(s, env) {   /* R5/R2: 일반 단어만 자모 유사도로 보정 · 등록된 사람·역 이름은 보호 */
+var fixes = [], protectedNames = [];
+try { protectedNames = (env && env.members || []).concat(env && env.stations || []).map(function (v) { return String(v || '').replace(/\s+/g, ''); }); } catch (e) {}
 var out = s.split(' ').map(function (tok) {
 if (!/^[가-힣]{2,6}$/.test(tok)) return tok;
 var base = tok.replace(NLU_JOSA, ''); if (base.length < 2) base = tok;
+if (protectedNames.some(function (v) { return v && (v === base || v === tok || v.indexOf(base) === 0 || base.indexOf(v) === 0); })) return tok;
 if (NLU_KEEP.test(base) || NLU_KEEP.test(tok)) return tok;
 var pre = NLU_VOCAB.filter(function (v) { return base.indexOf(v) === 0 && base.length - v.length >= 2; })[0];
 if (pre) { var rest = base.slice(pre.length), rj = nluJamo(rest), rb = null, rd = 9; NLU_VOCAB.forEach(function (v) { if (v.length !== rest.length) return; var dd = nluDist(rj, nluJamo(v)); if (dd < rd) { rd = dd; rb = v; } }); if (rb && rd > 0 && rd <= 1 && nluJamo(rest)[0] === nluJamo(rb)[0]) { fixes.push(tok + '→' + pre + rb); return pre + rb + tok.slice(base.length); } return tok; }
@@ -33215,10 +33292,10 @@ return r;
 function nluStation(s, env) { var f = (env.stations || []).filter(function (x) { return s.indexOf(x) >= 0; }); return f.length ? f[0] : null; }
 var NLU_FOLLOW = /^(그럼|그러면|그리고|그럼요|근데|그치만)?\s*(그날|그\s*사람|그분|그\s*열차|그\s*다이아|거기|나는|난|내\s*건|내\s*꺼|저는)?/;
 function nluParse(q0, env, memo) {
-var t = env.today, raw = String(q0 || ''), n0 = nluNorm(raw), fx = nluFix(n0), s = fx.s, ns = s.replace(/\s+/g, '');
+var t = env.today, raw = String(q0 || ''), n0 = nluNorm(raw), lx = nluLexicalize(n0), fx = nluFix(lx.s, env), s = fx.s, ns = s.replace(/\s+/g, '');
 var D = nluDate(s, t), dia = nluDia(s), tr = nluTrain(s); if (tr && dia && tr === dia) tr = ''; var du = nluDuty(s), P = nluPerson(s, env), st = nluStation(s, env);
 if (!tr && memo && memo.intent === 'train' && /^[A-Za-z]{0,2}\d{3,5}(?=\s*(열차|번)?\s*(은|는|도)?\s*$)/.test(s.replace(/^(그럼|그러면)\s*/, ''))) tr = s.replace(/^(그럼|그러면)\s*/, '').match(/^[A-Za-z]{0,2}\d{3,5}/)[0].toUpperCase();
-var o = { nextQ: false, intent: 'unknown', date: null, date_range: null, person: null, train: tr || null, dia: dia || null, station: st, duty: du.duty, clarify: false, why: '', scope: 'me', action: '', fixes: fx.fixes, norm: s, raw: raw, follow: false, defaulted: false };
+var o = { nextQ: false, intent: 'unknown', date: null, date_range: null, person: null, train: tr || null, dia: dia || null, station: st, duty: du.duty, clarify: false, why: '', scope: 'me', action: '', fixes: fx.fixes, aliases: lx.aliases, dataVersion: NLU_DATA_VERSION, norm: s, raw: raw, follow: false, defaulted: false };
 var has = function (re) { return re.test(s) || re.test(ns); };
 var Q = { when: has(/언제|며칠|날짜|무슨\s*요일|몇\s*일(?!\s*(?:동안|간))/), count: has(/몇\s*(번|개|회|일)|횟수|며칠이나|얼마나|총|\d+\s*(번|개|회)\s*(맞|이지|인가|이야|야)/), time: has(/출근|퇴근|몇\s*시|시간|시각|출무\s*(시간|시각|몇)/), route: has(/행로|어디쯤|(지금|나|내가|난)\s*어디|다음\s*열차|지금\s*뭐\s*(해|하|타)/), detail: has(/뭐\s*타|무슨\s*열차|탈\s*열차|타는\s*열차|열차\s*뭐|구성|구간/),
 change: has(/바꿔|변경|등록|신청|넣어|빼\s*줘|취소해|바꾸고|수정해|고쳐|바꿔\s*줘|(연차|병가|공가|휴무|휴가|비번)\s*로\s*해\s*줘/), how: has(/어떻게\s*(써|쓰|사용|해|하|봐|보|설정|켜|꺼|끄|등록|만들|바꿔|바꾸|추가|설치|연결|지우|삭제|넣|빼|해제|받|올리|열|찾)|사용법|방법|하는\s*법|는\s*법|법\s*(좀\s*)?알려|어디서|어디에\s*있|메뉴|기능|설정은|어디\s*있어/), what: has(/뭐야|뭔가요|뭐예요|뭡니까|뜻|의미|이란|란\s*뭐|무슨\s*뜻|규정|설명|차이|뭐\s*하는|뭐하는|무엇|어떤\s*거|어떤\s*일/),
@@ -33235,9 +33312,11 @@ if (Q.how) { sc.time = 0; }
 if (Q.how && has(/알림|알람|위젯|테마|아이콘|백업|동기화|설정|연동|crew|xrois|로그인|비밀번호|화면|모드|가이드|업데이트|즐겨찾기|돋보기|채팅|버튼|맛집|노선도|사이트|근무교환|비교하기|그룹탭/i)) add('app_help', 4);
 if (Q.change && !Q.how && !Q.what) add('change', 9);
 if (tr) add('train', 8);
-var term = has(/출무|편승|승계|입고|출고|입환|감시|다이아|행로|비번|휴무|교번|교대|정리|대기|휴게|연차|병가|공가|기관사|차장|승무|신호|폐색|운전|선로|역무|열차/);
-if (Q.what && term && !D.explicit && !tr && !dia && !P.person && !Q.how && !Q.route) add('rail_knowledge', 6);
-if (has(/차이|뜻|의미|이란|란\s*뭐|뭐\s*하는|뭐하는|무엇/) && term && !D.explicit && !dia && !tr && !P.person) add('rail_knowledge', 9);
+var term = has(/출무|편승|승계|입고|출고|입환|감시|다이아|행로|비번|휴무|교번|교대|정리|대기|휴게|연차|병가|공가|기관사|차장|승무|신호|폐색|구속|운전|선로|역무|열차|근무그룹|근무표|근무교환|xrois|dia/i);
+var explicitMeaning = has(/차이|뜻|의미|이란|란\s*뭐|무슨\s*뜻|뭐\s*하는|뭐하는|무엇/);
+var termExplanation = has(/설명/) && !dia;
+if (Q.what && term && !D.explicit && !tr && !P.person && !Q.how && !Q.route && (!dia || explicitMeaning)) add('rail_knowledge', 6);
+if ((explicitMeaning || termExplanation) && term && !D.explicit && !tr && !P.person) add('rail_knowledge', 9);
 if (has(/점심|저녁밥|밥\s|날씨|메뉴|먹지|먹을까|커피|노래|게임|심심|고마워|안녕|반가|사랑/) && !Q.how) add('unknown', 8);
 if (Q.transfer && (D.explicit || has(/있어|있나|몇\s*시|어디|타|해야|하나|뭐/)) && !Q.what) add('transfer', 7);
 if (dia && !Q.time) add('dia_detail', 7);
@@ -33256,6 +33335,7 @@ if ((du.duty === '주간' || du.duty === '야간' || du.duty === '연차' || du.
 if (P.person || P.unknown || P.amb) add('mate_duty', 5);
 if ((D.explicit && !D.range) || dutyWord) add('duty_day', 3);
 if (dutyWord && D.date) add('duty_day', 1);
+var learned = nluTrainingScores(s); Object.keys(learned).forEach(function (k) { if (k !== 'train' || tr) add(k, learned[k]); });
 var ks = Object.keys(sc).sort(function (a, b) { return sc[b] - sc[a]; });
 var top = ks[0] || 'unknown', second = ks[1], gap = second ? sc[top] - sc[second] : 99;
 /* 사람이 있는 시간 · 행로 · 다이아 질문은 그 사람 기준 */
@@ -33327,7 +33407,7 @@ window.rsNluParse = function (q, env, memo) { return nluParse(q, env, memo); }; 
 window.rsNluStep = function (q, env, now, reset) { if (reset) nluMemo = null; var o = nluParse(q, env, nluMemoGet(now)); nluMemoPut(o, now); return o; };   /* 시험용: 메모장까지 실제와 같게 */
 }
 
-/* ===== AI-NLU-001-R1: 슬롯 → 기존 답 함수 연결 (앱 안에서만) ===== */
+/* ===== AI-NLU-002: 슬롯 → 기존 답 함수 연결 (앱 안에서만) ===== */
 var aiDateOverride = null, nluDtsOverride = null;
 function nluEnv() {
 var t = todayKST(), u = null; try { u = getCurrentUser(); } catch (e) {}
@@ -33411,6 +33491,7 @@ aiLinks((dt0 ? aiHead(dt0) + ' ' : '') + 'DIA ' + d0 + '\n' + nluRowsText(rows),
 case 'duty_type': case 'duty_count': case 'rest_day': case 'duty_stats': nluCountRun(o); break;
 case 'group_day': nluGroupRun(o); break;
 case 'compare': nluCompareRun(o); break;
+case 'rail_knowledge': nluKnowledgeAnswer(q); break;
 default: askAI(q, o.intent);
 }
 } finally { aiDateOverride = null; nluDtsOverride = null; }
@@ -33511,9 +33592,9 @@ var m = q.match(/([가-힣]{2,4})\s*(?:님|씨)?\s*(?:의\s*)?(?:근무|출근|�
 if (m && !/^(오늘|내일|모레|어제|이번|다음|올해|내|나의|제|이번주|이번달|지난|무슨|무슨|몇|내일모레|전체|우리|근무|하루)$/.test(m[1]) && !/(오늘|내일|모레|어제|이번|다음|올해|지난|무슨)$/.test(m[1]) && !/(근무|출근|퇴근)$/.test(m[1]) && !/요일$|^(글피|다음주|이번주|담주|저번주|지난주|다음달|이번달)$/.test(m[1])) return m[1];   /* AI-001 */
 return '';
 }
-function askAI(q, intent) {   /* AI-REMOVE-001: 외부로 보내지 않고 이 폰 안에서만 안내 (규정 · 운행 규칙을 짐작해 만들지 않음) */
-if (intent === 'app_help') { aiLinks('앱 사용법은 철도비서 사용가이드에서 볼 수 있어요. 근무 도우미는 근무 · 연차 · 행로표 · 열차 · 동료 질문에 답해요.', '', [['사용가이드 열기', function () { if (typeof openGuidePanel === 'function') openGuidePanel(); }]]); return; }
-add('bot', '현재 외부 AI 답변 기능은 중지되어 있어요. 근무 · 연차 · 행로표 · 열차 · 동료 관련 질문은 계속 이용할 수 있어요.\n예) "내일 근무", "다음 휴무 언제?", "지금 어디쯤?", "1279 누가 타?"');
+function askAI(q, intent) {   /* AI-REMOVE-001/R2: 외부 API 없이 앱 안의 기능과 학습자료만 사용 */
+if (intent === 'app_help') { aiLinks('앱 사용법은 철도비서 사용가이드에서 확인할 수 있어요. 근무·연차·출퇴근 시각·행로표·편승·열차 담당자·동료 근무를 질문할 수 있어요.\n예) "담주 화요일 근무", "나이트 몇 번?", "퇴근 몇 시야?", "DIA 123 구성", "01279 열차 누가 타?"', '오프라인 학습자료 ' + NLU_DATA_VERSION, [['사용가이드 열기', function () { if (typeof openGuidePanel === 'function') openGuidePanel(); }]]); return; }
+add('bot', '아직 이 표현은 정확히 알아듣지 못했어요.\n근무·휴무 횟수, 출퇴근 시각, 행로표·편승, 열차번호 담당자, 동료 근무를 물어보거나 용어 뒤에 "뜻"을 붙여 질문해 주세요.\n예) "담주 화요일 근무", "오프 언제야?", "이번달 야간 몇 번?", "DIA 123 뜻"', '질문 내용은 학습자료로 자동 저장되지 않아요.');
 }
 window.aiNewChat = function () { nluMemo = null; var l = document.getElementById('ai-log'); if (l) l.innerHTML = ''; aiGreet(); };   /* AI-NLU-001 R7 */
 (function () { var lo = window.logout; if (typeof lo === 'function') window.logout = logout = function () { nluMemo = null; return lo.apply(this, arguments); }; })();   /* 로그아웃 → 메모장 비움 */
