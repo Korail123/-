@@ -33109,7 +33109,7 @@ document.getElementById('cbrt-bd').innerHTML = html;
 document.getElementById('cbrt-ft').textContent = foot || '';
 p.classList.add('open'); p.setAttribute('aria-hidden', 'false');
 }
-function cbRtClose() { cbRtSeq++; var p = document.getElementById('cb-rt-pop'); if (p) { p.classList.remove('open'); p.setAttribute('aria-hidden', 'true'); } }
+function cbRtClose() { cbRtSeq++; clearTimeout(cbRtTick); var p = document.getElementById('cb-rt-pop'); if (p) { p.classList.remove('open'); p.setAttribute('aria-hidden', 'true'); } }
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cbRtClose(); });
 function cbRtImage(d, url, official) {
 var bd = document.getElementById('cbrt-bd'); if (!bd) return;
@@ -33120,24 +33120,48 @@ document.getElementById('cbrt-ft').textContent = '그림을 누르면 크게 볼
 }
 function cbOpenRoute(dia) {
 var d = String(dia || '').trim().toUpperCase(); if (!d || !cbDate) return;
-var dk = cbKey(cbDate), my = ++cbRtSeq;
+cbOpenRouteAt(cbKey(cbDate), d);
+}
+/* ROUTE-CB-001: 날짜 · 다이아로 행로표 팝업 (승무근무표 현황 · 동료찾기 표 공용). tm = 그 근무의 출근 · 퇴근 */
+var cbRtRows = {}, cbRtTick = 0;
+function cbTmOf(dk, d) { try { var r = ((typeof matesBoard === 'function' ? matesBoard() : {})[dk] || []).filter(function (x) { return String(x.dia || '').toUpperCase() === d; })[0]; return r && (r.start || r.end) ? { start: String(r.start || ''), end: String(r.end || '') } : null; } catch (e) { return null; } }
+function cbRtDraw(dk, d, rows, tm, my) {
+if (my !== cbRtSeq) return;
+var url = (typeof rdLiveUrl === 'function') ? rdLiveUrl(dk, d, rows, tm, false) : rpUrl(d, rows, tm);
+cbRtImage(d, url, false);
+var lv = (typeof rdLiveMode === 'function') ? rdLiveMode(dk, rows) : null;
+if (lv) document.getElementById('cbrt-ft').textContent = '지금 ' + lv.now + ' 기준 예상 위치 · 그림을 누르면 크게 볼 수 있어요';
+clearTimeout(cbRtTick);
+if (!lv) return;
+if (typeof rdDelayFetch === 'function') rdDelayFetch(dk, rows, function () { if (my === cbRtSeq) { var u = rdLiveUrl(dk, d, rows, tm, false), im = document.querySelector('#cbrt-bd img'); if (im && im.getAttribute('src') !== u) im.src = u; } });
+cbRtTick = setTimeout(function () { var p = document.getElementById('cb-rt-pop'); if (my === cbRtSeq && p && p.classList.contains('open')) cbRtDraw(dk, d, rows, tm, my); }, 60000);   /* 열려 있으면 1분마다 '지금' 다시 */
+}
+function cbRtPhoto(d, why) {   /* 그릴 자료가 없을 때만 관리자 사진 */
+var off = ''; try { off = (window.rsOfficialRouteRaw || rsOfficialRouteUrl)(d); } catch (e) {}
+if (off) { cbRtImage(d, off, true); return true; }
+var bd = document.getElementById('cbrt-bd'); if (bd) bd.textContent = why; return false;
+}
+function cbOpenRouteAt(dk, d, tm) {
+d = String(d || '').trim().toUpperCase(); if (!d || !dk) return;
+var my = ++cbRtSeq;
+if (tm === undefined || tm === null) tm = cbTmOf(dk, d);
 cbRtShow('DIA ' + d + ' 행로표', '불러오는 중…', '');
-var r = null; try { r = rsRouteFor(dk, d); } catch (e) {}
-if (r && r.url) { cbRtImage(d, r.url, r.official); return; }
-var c = cbRtCache[dk + '|' + d]; if (c) { cbRtImage(d, c, false); return; }
+var key = dk + '|' + d, rows = cbRtRows[key];
+if (!rows) { try { var sv = (typeof rpGet === 'function') ? rpGet(d) : null; if (sv && sv.rows && sv.rows.length) rows = sv.rows; } catch (e) {} }
+if (rows && rows.length) { cbRtDraw(dk, d, rows, tm, my); return; }
 if (rsIsStandbyDia(d)) { document.getElementById('cbrt-bd').textContent = d + '은 대기근무라 행로표가 없어요.'; return; }
-if (typeof crewLinked !== 'function' || !crewLinked()) { document.getElementById('cbrt-bd').textContent = '[ 마이페이지 - CREW 연동 필요 ]'; return; }
+if (typeof crewLinked !== 'function' || !crewLinked()) { cbRtPhoto(d, '[ 마이페이지 - CREW 연동 필요 ]'); return; }
 var pw = getCrewPw(), meta = xrGet('meta', {});
 if (meta.fail && meta.pwSig === xrSig(pw)) { document.getElementById('cbrt-bd').textContent = 'XROIS 로그인 실패 상태예요. 마이페이지 › CREW 연동에서 비밀번호를 다시 저장해주세요.'; return; }
 xrCall({ action: 'xrDia', items: [{ dia: d, date: dk }] }, function (err, res) {
 if (err && err.code === 'LOGIN_FAILED') { var mm = xrGet('meta', {}); mm.fail = true; mm.pwSig = xrSig(pw); xrPut('meta', mm); }   /* v116 수정: 로그인 실패 → 멈춤 상태 기록 */
 if (my !== cbRtSeq) return;   /* 그 사이 팝업을 닫았거나 다른 다이아를 눌렀으면 무시 */
 var bd = document.getElementById('cbrt-bd'); if (!bd) return;
-if (err) { bd.textContent = (err.message || 'XROIS에서 가져오지 못했어요.'); return; }
+if (err) { cbRtPhoto(d, err.message || 'XROIS에서 가져오지 못했어요.'); return; }
 var x = (res && res.results && res.results[0]) || {};
 var rows = (x.rows || []).map(function (q) { return { kind: String(q.kind || '').replace(/\s+/g, ''), train: String(q.train || '').toUpperCase(), from: q.from || '', to: q.to || '', dep: rpTime(q.dep), arr: rpTime(q.arr) }; }).filter(function (q) { return q.kind && (q.dep || q.arr); });
-if (!rows.length) { bd.textContent = 'XROIS에서 ' + d + ' 행로표 내역을 받지 못했어요.'; return; }
-var url = rpUrl(d, rows); cbRtCache[dk + '|' + d] = url; cbRtImage(d, url, false);
+if (!rows.length) { cbRtPhoto(d, 'XROIS에서 ' + d + ' 행로표 내역을 받지 못했어요.'); return; }
+cbRtRows[key] = rows; cbRtDraw(dk, d, rows, tm, my);
 });
 }
 document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.classList && e.target.classList.contains('cb-dlink')) { e.preventDefault(); cbOpenRoute(e.target.textContent); } });
@@ -35121,6 +35145,8 @@ html:not(#m1x1):not(#m1x2):not(#m1x3):not(#m1x4):not(#m1x5):not(#m1x6):not(#m1x7
 #mates-section:not(.mt-mate-on) #mt-tbl{display:none!important}
 #mates-section .mt-tbl{margin-top:6px}
 #mates-section .mt-find{margin:8px 0 6px}
+#mates-section #mt-tbl tr[data-rd]{cursor:pointer;-webkit-tap-highlight-color:transparent}#mates-section #mt-tbl tr[data-rd]:active>td{background:rgba(47,111,214,.14)!important}
+#mates-section #mt-tbl tr[data-rd] td:nth-child(3){color:#2f6fd6;text-decoration:underline dotted;text-underline-offset:3px}
 #mates-section .mt-pick{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
 #mates-section .cb-table td.mt-sun{color:#e53935!important;-webkit-text-fill-color:#e53935!important}
 #mates-section .cb-table td.mt-sat{color:#2f80ed!important;-webkit-text-fill-color:#2f80ed!important}
@@ -35165,7 +35191,7 @@ window.matesRender = function () {
   st.textContent = inMonth.length ? (MT.m + 1) + "월 " + MT.q + " 열차 · " + inMonth.length + "일 · " + Object.keys(ppl).length + "명" : (MT.m + 1) + "월에 " + MT.q + " 열차를 탄 기록이 없어요. (회원 근무표 · XROIS 승무근무표 현황 기준)";
   if (!inMonth.length) { tb.innerHTML = ""; return; }
   var body = ""; inMonth.forEach(function (x) { var L = data[x.k]; L.forEach(function (z, i) {
-   body += "<tr" + (x.k === tk ? ' class="me"' : "") + ">" + (i === 0 ? dcell(x, L.length) : "") + '<td class="cb-n">' + esc(z.name) + (z.src === "x" ? "" : '<span class="mt-x">회원</span>') + "</td><td>" + v(z.dia) + "</td><td>" + v(String(z.start || "").slice(0, 5)) + "</td><td>" + v(String(z.end || "").slice(0, 5)) + "</td></tr>";
+   body += "<tr" + (x.k === tk ? ' class="me"' : "") + mtRowAttr(x.k, z) + ">" + (i === 0 ? dcell(x, L.length) : "") + '<td class="cb-n">' + esc(z.name) + (z.src === "x" ? "" : '<span class="mt-x">회원</span>') + "</td><td>" + v(z.dia) + "</td><td>" + v(String(z.start || "").slice(0, 5)) + "</td><td>" + v(String(z.end || "").slice(0, 5)) + "</td></tr>";
   }); });
   tb.innerHTML = '<div class="cb-wrap"><table class="cb-table"><thead><tr><th>날짜</th><th>이름</th><th>다이아</th><th>출근</th><th>퇴근</th></tr></thead><tbody>' + body + "</tbody></table></div>";
  } else {
@@ -35174,7 +35200,7 @@ window.matesRender = function () {
   var cnt = { 주: 0, 야: 0, 휴: 0 }; inMonth.forEach(function (x) { var c = data[x.k].code; if (c === "주") cnt.주++; else if (c === "야") cnt.야++; else if (data[x.k].status || c === "휴") cnt.휴++; });
   st.textContent = String(mm.name || "") + " · " + (MT.m + 1) + "월 주간 " + cnt.주 + " · 야간 " + cnt.야 + " · 휴무/휴가 " + cnt.휴;
   var body2 = ""; inMonth.forEach(function (x) { var d = data[x.k], t = d.trains || [], lab = d.status ? d.status : ({ "주": "주간", "야": "야간", "비": "비번", "휴": "휴무" }[d.code] || d.code || "");
-   body2 += "<tr" + (x.k === tk ? ' class="me"' : "") + ">" + dcell(x, 1) + '<td class="cb-n">' + v((d.manual ? "*" : "") + lab) + "</td><td>" + v(d.dia) + "</td><td>" + v(t[0]) + "</td><td>" + v(t.slice(1).join(" · ")) + "</td><td>" + v(d.start) + "</td><td>" + v(d.end) + "</td></tr>"; });
+   body2 += "<tr" + (x.k === tk ? ' class="me"' : "") + mtRowAttr(x.k, d) + ">" + dcell(x, 1) + '<td class="cb-n">' + v((d.manual ? "*" : "") + lab) + "</td><td>" + v(d.dia) + "</td><td>" + v(t[0]) + "</td><td>" + v(t.slice(1).join(" · ")) + "</td><td>" + v(d.start) + "</td><td>" + v(d.end) + "</td></tr>"; });
   tb.innerHTML = body2 ? '<div class="cb-wrap"><table class="cb-table"><thead><tr><th>날짜</th><th>근무</th><th>다이아</th><th>열차1</th><th>열차2</th><th>출근</th><th>퇴근</th></tr></thead><tbody>' + body2 + "</tbody></table></div>" : "";
  }
 };
@@ -35220,9 +35246,15 @@ window.matesRender = function () {
  st.textContent = q + " (XROIS " + Object.keys(who).join(", ") + ") · " + (MT.m + 1) + "월 주간 " + c.주 + " · 야간 " + c.야 + " · XROIS 승무근무표 현황 기준. 가린 이름이라 끝 글자가 같은 다른 분일 수 있어요.";
  function v(t) { return esc(String(t || "")) || "-"; }
  var body = ""; inMonth.forEach(function (x) { var d = data[x.k], t = d.trains || [], hol = holidayName(x.y, x.m, x.d), lab = { "주": "주간", "야": "야간", "비": "비번", "휴": "휴무" }[d.code] || d.code;
-  body += "<tr" + (x.k === tk ? ' class="me"' : "") + '><td class="cb-d' + ((x.dow === 0 || hol) ? " mt-sun" : x.dow === 6 ? " mt-sat" : "") + '">' + (x.m + 1) + "/" + x.d + " (" + W[x.dow] + ')</td><td class="cb-n">' + v(lab) + "</td><td>" + v(d.dia) + "</td><td>" + v(t[0]) + "</td><td>" + v(t.slice(1).join(" · ")) + "</td><td>" + v(String(d.start || "").slice(0, 5)) + "</td><td>" + v(String(d.end || "").slice(0, 5)) + "</td></tr>"; });
+  body += "<tr" + (x.k === tk ? ' class="me"' : "") + mtRowAttr(x.k, d) + '><td class="cb-d' + ((x.dow === 0 || hol) ? " mt-sun" : x.dow === 6 ? " mt-sat" : "") + '">' + (x.m + 1) + "/" + x.d + " (" + W[x.dow] + ')</td><td class="cb-n">' + v(lab) + "</td><td>" + v(d.dia) + "</td><td>" + v(t[0]) + "</td><td>" + v(t.slice(1).join(" · ")) + "</td><td>" + v(String(d.start || "").slice(0, 5)) + "</td><td>" + v(String(d.end || "").slice(0, 5)) + "</td></tr>"; });
  tb.innerHTML = '<div class="cb-wrap"><table class="cb-table"><thead><tr><th>날짜</th><th>근무</th><th>다이아</th><th>열차1</th><th>열차2</th><th>출근</th><th>퇴근</th></tr></thead><tbody>' + body + "</tbody></table></div>";
 };
+function mtRowAttr(k, z) { var d = String((z && z.dia) || "").trim(); return d && d !== "-" ? ' data-rk="' + esc(k) + '" data-rd="' + esc(d) + '" data-rs="' + esc(String(z.start || "")) + '" data-re="' + esc(String(z.end || "")) + '" role="button" tabindex="0" title="눌러서 행로표 보기"' : ""; }   /* ROUTE-CB-001 */
+(function () {
+ function go(tr) { if (!tr || typeof cbOpenRouteAt !== "function") return; var s = tr.getAttribute("data-rs"), e = tr.getAttribute("data-re"); cbOpenRouteAt(tr.getAttribute("data-rk"), tr.getAttribute("data-rd"), (s || e) ? { start: s, end: e } : null); }
+ document.addEventListener("click", function (ev) { var tr = ev.target && ev.target.closest && ev.target.closest("#mt-tbl tr[data-rd]"); if (tr) go(tr); });
+ document.addEventListener("keydown", function (ev) { if ((ev.key === "Enter" || ev.key === " ") && ev.target && ev.target.matches && ev.target.matches("#mt-tbl tr[data-rd]")) { ev.preventDefault(); go(ev.target); } });
+})();
 window.matesXSearch = function (name) { openMates(); matesMode("mate"); var i = $("mt-mq"); if (i) i.value = name; matesFindMate(); };
 </script>
 <style id="cbdate001-ui">/* CB-DATE-001 날짜 고르기 달력 */
