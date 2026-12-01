@@ -23536,14 +23536,16 @@ if (moves.length) {   /* ROUTE-DETAIL-001 ③ 하루 합계 */
  var sDrive = 0, sRide = 0; rows.forEach(function (q) { var d = rpIsMove(q) ? rdSpan(q.dep, q.arr) : null; if (d == null) return; if (q.kind === '편승') sRide += d; else sDrive += d; });
  var bind = (opt.start && opt.end) ? rdSpan(opt.start, opt.end) : null, bindNote = '';
  if (bind == null) { var tAll = rows.filter(function (q) { return rdMin(q.dep) != null; }); var lastQ = rows.filter(function (q) { return rdMin(q.arr) != null; }).pop(); if (tAll.length && lastQ) { bind = rdSpan(tAll[0].dep, lastQ.arr); bindNote = ' (행로표 기준)'; } }
- var sum = [sDrive ? '운전 ' + rdHM(sDrive) : '', sRide ? '편승 ' + rdHM(sRide) : '', rdWait ? '대기 ' + rdHM(rdWait) : ''].filter(Boolean).concat(bind != null ? ['구속 ' + rdHM(bind) + bindNote] : []).join('  ·  ');
+ var sWatch = 0; rows.forEach(function (q) { if (q.kind === '감시' || q.kind === '출발감시') { var d9 = rdSpan(q.dep, q.arr); if (d9) sWatch += d9; } });
+ var sum = '운전 ' + sDrive + '분  ·  휴게 ' + Math.max(0, rdWait - sWatch) + '분  ·  감시 ' + sWatch + '분';   /* ROUTE-004: 하루 통계는 운전 · 휴게(도착~다음 출발) · 감시만 */
  y += 4; o.push('<rect x="4" y="' + y + '" width="' + (W - 8) + '" height="16" rx="3" fill="#f1f5fb" stroke="#c9d4e5" stroke-width=".6"/>');
- T(10, y + 10.6, '하루 합계', '', ' font-size="6.8" font-weight="700" fill="#1b2a44"'); T(48, y + 10.6, sum, '', ' font-size="6.6" fill="#1b2a44"'); y += 20;
+ T(10, y + 10.6, '하루 통계', '', ' font-size="6.8" font-weight="700" fill="#1b2a44"'); T(48, y + 10.6, sum, '', ' font-size="6.6" fill="#1b2a44"'); y += 20;
 }
 var head = st.map(function (s) { return '<text x="' + xs[s].toFixed(1) + '" y="30" font-size="9" font-weight="700" text-anchor="middle">' + ex(s) + '</text>'; }).join('');
 var fl = [], cur = '', wOf = function (t) { var w = 0; for (var i = 0; i < t.length; i++) w += /[가-힣]/.test(t[i]) ? 6.4 : 3.7; return w; };
 foot.forEach(function (f) { var nx = cur ? cur + ' · ' + f : f; if (wOf(nx) > 318 && cur) { fl.push(cur); cur = f; } else cur = nx; });
 if (cur) fl.push(cur);
+fl = [];   /* ROUTE-004: 아래 시간대별 문구 삭제 (사용자 요청) */
 var footY = y + 6, H = footY + (fl.length ? fl.length * 9 + 3 : 4);
 var footTxt = fl.map(function (t, i) { return '<text x="4" y="' + (footY + i * 9) + '" font-size="6.4" fill="#8a96a8">' + ex(t) + '</text>'; }).join('');
 var tag = opt.plan ? '<text x="' + (W - 4) + '" y="14" font-size="7" text-anchor="end" fill="#b05a1a" font-weight="700">예상 행로표</text>' : '';
@@ -23620,7 +23622,7 @@ var lv = rdLiveMode(dk, rows);
 if (tm === undefined) tm = (typeof xrTimeFor === 'function') ? xrTimeFor(dk, dia) : null;
 return rpUrl(dia, rows, tm, lv ? lv.now : '', { nowNext: lv && lv.next, mids: mine === false ? [] : rdMidsFor(dk), delays: lv ? rdDelaysFor(dk, rows) : null });
 }   /* ROUTE-DETAIL-001: tm = XROIS 출근 · 퇴근 */
-function rpSavedUrl(dia) { var s = rpGet(dia); return s && s.rows && s.rows.length ? rpUrl(String(dia).toUpperCase(), s.rows) : ''; }
+function rpSavedUrl(dia, dk) { var s = rpGet(dia); if (!(s && s.rows && s.rows.length)) return ''; var D = String(dia).toUpperCase(); try { if (!dk) dk = (typeof dateKeyForSelectedDay === 'function' && dateKeyForSelectedDay()) || ''; if (!dk) { var t = todayKST(); dk = getDateKey(t.y, t.m, t.d); } if (typeof rdLiveUrl === 'function') return rdLiveUrl(dk, D, s.rows); } catch (e) {} return rpUrl(D, s.rows); }   /* ROUTE-004: 어디서 열어도 오늘이면 '지금' 표시 */
 function rpRowHtml(r, i) {
 var opts = RP_KINDS.map(function (k) { return '<option' + (k === r.kind ? ' selected' : '') + '>' + k + '</option>'; }).join('');
 var f = function (key, ph, cls, mode) { return '<input class="rp-in ' + cls + '" value="' + rpEsc(r[key]) + '" placeholder="' + ph + '"' + (mode ? ' inputmode="' + mode + '"' : '') + ' oninput="rpEdit(' + i + ',\'' + key + '\',this.value)">'; };
@@ -23698,7 +23700,7 @@ if (document.getElementById('rp-preview')) rpRender();
 if (document.getElementById('rp-list')) rpListRender();
 if (document.getElementById('rp-cal')) rpCalRender();
 }
-function rpForDate(dateKey) { var d = rpDates()[dateKey]; if (!d) return null; var u = rpSavedUrl(d); return u ? { dia: d, url: u } : null; }
+function rpForDate(dateKey) { var d = rpDates()[dateKey]; if (!d) return null; var u = rpSavedUrl(d, dateKey); return u ? { dia: d, url: u } : null; }
 function rpOcrMsg(t, bad) { var m = $('rp-ocr-msg'); if (m) { m.textContent = t; m.classList.toggle('bad', !!bad); } }
 /* ---------- 글자 인식 결과(단어 + 위치)로 표 다시 만들기 ----------
 같은 높이의 단어끼리 한 줄로 묶고, 머리글(구분·열차번호·출발역·출발시각·도착역·도착시각) 위치로 칸을 나눔 */
@@ -33318,9 +33320,12 @@ return o;
 var nluMemo = null;
 function nluMemoGet(now) { if (nluMemo && (now - nluMemo.updatedAt > 10 * 60000 || nluMemo.followUpCount > 5)) nluMemo = null; return nluMemo; }
 function nluMemoPut(o, now) { if (o.clarify) return; var f = o.follow && nluMemo ? nluMemo.followUpCount + 1 : 0; nluMemo = { intent: o.intent, date: o.date, date_range: o.date_range, person: o.person, personName: o.personName, train: o.train, dia: o.dia, duty: o.duty, scope: o.scope, confidence: o.clarify ? 0 : 1, updatedAt: now, followUpCount: f }; if (f > 5) nluMemo = null; }
+var nluTestOn = (function () { try { return /(^|[?&])nlutest=1(&|$)/.test(location.search.slice(1)) && /^(127\.0\.0\.1|localhost)$/.test(location.hostname); } catch (e) { return false; } })();   /* AI-REMOVE-001-R1: 운영 주소에서는 시험용 함수 없음 */
+if (nluTestOn) {
 window.rsNluReset = function () { nluMemo = null; };
 window.rsNluParse = function (q, env, memo) { return nluParse(q, env, memo); };   /* 시험용 (저장 · 전송 없음) */
 window.rsNluStep = function (q, env, now, reset) { if (reset) nluMemo = null; var o = nluParse(q, env, nluMemoGet(now)); nluMemoPut(o, now); return o; };   /* 시험용: 메모장까지 실제와 같게 */
+}
 
 /* ===== AI-NLU-001-R1: 슬롯 → 기존 답 함수 연결 (앱 안에서만) ===== */
 var aiDateOverride = null, nluDtsOverride = null;
@@ -33449,7 +33454,7 @@ if (!mem) { aiLinks(o.person + '님은 근무그룹에 없어서 나란히 비�
 var lines = days.map(function (d) { var k = aiKey(d), mi = nluInfo(d); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + DOW[d.getDay()] + ') 나 ' + (mi ? (mi.status || mi.label) + (mi.dia ? ' ' + mi.dia : '') : '-') + ' · ' + o.person + ' ' + nluDutyTxt(mem, k); });
 add('bot', lines.join('\n'), stamp() + ' · 근무그룹 자료');
 }
-window.rsNluEnv = function () { return nluEnv(); };   /* 시험용 */
+/* AI-REMOVE-001-R1: rsNluEnv 삭제 */
 
 window.aiAsk = function (q) {   /* AI-NLU-001: 문장 → 의도 · 슬롯 → 애매하면 되묻기 → 기존 답 함수 */
 add('me', q);
