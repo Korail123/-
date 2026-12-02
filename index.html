@@ -4930,7 +4930,9 @@ return peekData();
 }
 function getCurrentUser() {
 try {
-var raw = SS.getItem(USER_KEY) || LS.getItem(USER_KEY);
+var raw = (window.rsBgMode ? null : SS.getItem(USER_KEY)) || LS.getItem(USER_KEY);   /* AUTH-KEEP-001-R3: 감시 화면은 공용 저장소만 — 앞 화면 로그아웃 · 다른 사번 로그인을 그대로 따름 */
+if (raw && raw !== LS.getItem(USER_KEY)) { try { var s0 = JSON.parse(raw), l0 = JSON.parse(LS.getItem(USER_KEY) || 'null');   /* AUTH-KEEP-001-R2: 감시 화면이 갱신한 새 토큰을 앞 화면이 읽게 */
+if (s0 && l0 && l0.token && String(s0.employeeId) === String(l0.employeeId) && (Number(l0.accessExp) || 0) >= (Number(s0.accessExp) || 0)) { raw = LS.getItem(USER_KEY); SS.setItem(USER_KEY, raw); } } catch (e) {} }
 if (raw) {
 var u = JSON.parse(raw);
 if (u && u.employeeId) return u;
@@ -12625,7 +12627,7 @@ msg.textContent = (isAuto ? '자동 로그인 실패: ' : '') + ((r && r.message
 if (isAuto && r && r.errorCode === 'LOGIN_FAILED') writeSavedLogin(id, name, false);
 return;
 }
-if ($('remember').checked) writeSavedLogin(id, name, true);
+if (window.RsApp || $('remember').checked) writeSavedLogin(id, name, true);   /* AUTH-KEEP-001-R2 */
 else clearSavedLogin();
 var authHold = authHoldGet();
 if (authHold && authHold.employeeId !== String(r.employeeId)) { try { userDataReset(authHold.employeeId); } catch (e) {} }   /* 001-D: 다른 사람이 로그인할 때만 이전 사람 데이터 정리 */
@@ -13563,6 +13565,7 @@ try { LS.setItem(AUTH_HOLD_KEY, JSON.stringify({ employeeId: String(u.employeeId
 }
 function authHoldClear() { try { LS.removeItem(AUTH_HOLD_KEY); } catch (e) {} }
 function authEndSession(reason) {
+if (window.rsBgMode) return;   /* AUTH-KEEP-001: 보이지 않는 감시 화면이 앞 화면까지 로그아웃시키지 않게 */
 var u = getCurrentUser();
 if (u && u.employeeId && u.employeeId !== 'guest') authHoldSet(u, reason);
 try { var op = document.getElementById('onb-pop'); if (op) op.classList.remove('active'); } catch (e) {}   /* 로그인 화면을 가리지 않게 시작 안내 창만 닫음(완료 처리는 안 함) */
@@ -13692,7 +13695,7 @@ setTimeout(adminCodeInit, 1500);
 }
 function authgLogin(emp, pin) {
 var msg = $('login-message'), btn = $('login-btn'), loading = $('login-loading');
-var remember = $('remember') ? $('remember').checked : true;
+var remember = window.RsApp ? true : ($('remember') ? $('remember').checked : true);   /* AUTH-KEEP-001: 앱은 항상 자동 로그인 */
 msg.textContent = ''; btn.disabled = true; loading.textContent = '로그인 확인 중...'; loading.style.display = 'block';
 var R = authgRand(), dev = authgDevId(emp), ts = Date.now();
 $('login-pin').value = '';   /* 원문은 남기지 않음 */
@@ -13716,8 +13719,11 @@ if (authgRefreshing) { authgRefreshing.push(cb); return; }
 authgRefreshing = [cb];
 function done(v) { var l = authgRefreshing; authgRefreshing = null; l.forEach(function (f) { try { f(v); } catch (e) {} }); }
 var u = getCurrentUser(), emp = u.employeeId, dev = authgDevId(emp);
+if (window.rsBgMode) { var d0 = done; done = function (v) { d0(v === false ? null : v); }; }   /* AUTH-KEEP-001 */
 if (u.mode !== 'pin' || !dev) return done(false);
+var tok0 = u.token;
 function attempt(tries) {
+if (!tries) { var u1 = getCurrentUser(); if (String(u1.employeeId) === String(emp) && u1.token && u1.token !== tok0 && (Number(u1.accessExp) || 0) - Date.now() > 5 * 60000) return done(true); }   /* AUTH-KEEP-001-R2 */
 Promise.all([authgDevKey(), authgRefreshGet(emp), authgPendGet(emp)]).then(function (a) {
 var k = a[0], R = a[1], pend = a[2]; if (!R) return done(false);
 var N = (pend && pend.R === R) ? pend.N : authgRand(), ts = Date.now();   /* Fable F-04 · G-04: 보내기 전에 저장, 재시도 때 같은 값 */
@@ -13728,6 +13734,10 @@ if (!r) return done(null);
 if (r.errorCode === 'REFRESH_CONFLICT' && tries < 2) return setTimeout(function () { attempt(tries + 1); }, 1500);
 if (!r.success) return done(r.errorCode === 'AUTH' ? false : null);
 var cur = getCurrentUser();
+if (String(cur.employeeId) !== String(emp)) {   /* AUTH-KEEP-001-R3 (임시검증 F-03): 갱신 도중 로그아웃 · 다른 사번 로그인 → 사용자 정보는 쓰지 않고, 열쇠가 그대로 있을 때만 회전된 새 열쇠를 같은 자리에 보관 */
+var inSS = false; try { inSS = !!SS.getItem('rsAuthR_' + emp); } catch (e) {}
+return authgRefreshGet(emp).then(function (Rnow) { if (Rnow === R) return authgRefreshSet(emp, N, !inSS); }).catch(function () {}).then(function () { authgPendSet(emp, null); done(null); });
+}
 authgRefreshSet(emp, N, !!cur.remember).then(function () {
 authgPendSet(emp, null); authgLastOk = Date.now();
 setCurrentUser({ employeeId: emp, name: cur.name, token: r.token, mode: 'pin', accessExp: Date.parse(r.accessExp) || (Date.now() + 25 * 60000), remember: !!cur.remember });
@@ -13739,6 +13749,7 @@ done(true);
 }).catch(function () { done(null); });
 }
 if (navigator.locks && navigator.locks.request) navigator.locks.request('rs-auth-refresh', function () { return new Promise(function (res) { var orig = done; done = function (v) { orig(v); res(); }; attempt(0); }); });
+else if (window.rsBgMode) done(null);   /* AUTH-KEEP-001-R2: 잠금 없는 WebView 에서 감시 화면은 갱신 안 함 */
 else attempt(0);
 }
 function authgToPinLogin(emp, text) {   /* 데이터는 보존하고 PIN 로그인 화면으로 */
@@ -17264,7 +17275,8 @@ var d = String(dateKey || '').replace(/[^0-9]/g, '');
 var t = todayKST();
 var key = d.length === 8 ? d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6, 8) : getDateKey(t.y, t.m, t.d);
 var tno = String(train).toUpperCase();
-if (!tqIsLogisTrain(tno)) { if (isRailAdmin()) { nxwOpen('https://gis.korail.com/korailTalk/entrance?route=main', tno); try { $('nxw-title').textContent = tno + '열차 · 코레일톡 열차위치'; $('nxw-title').nextElementSibling.textContent = 'gis.korail.com'; } catch (e) {} return; } tqOpenNxWeb(tno, key); return; }   /* UI-004: 관리자만 여객열차 → 코레일톡 열차위치 시험 */   /* 여객열차: NXLogis로 연결 (화물열차만 앱 안에서 Logis.Korail 조회) */
+if (!tqIsLogisTrain(tno)) { tqOpenNxWeb(tno, key); return; }   /* UI-008-R: 화물 외 열차는 관리자 포함 모두 NXLogis (UI-004 관리자 코레일톡 시험 경로 제거) */
+window.__rsTrainQuery = true;   /* UI-007: 조회 팝업 표시 · 알림 표지판 안 띄움 */   /* 여객열차: NXLogis로 연결 (화물열차만 앱 안에서 Logis.Korail 조회) */
 try { showPassPopup({ kind: 'err', loading: true, train: tno, date: key, msg: infoSrc(tno) + '에서 운행 정보를 불러오는 중…' }, true); } catch (e) {}
 passRunCheck([{ date: key, train: tno }], passCfg || passCfgLocal() || passCfgDefault(), true, { quietToast: true });
 }
@@ -18055,6 +18067,7 @@ if (passedNow && tgt) passPopTimers.push(setTimeout(function () { tgt.classList.
 }
 var tqBackOnClose = false;
 function closePassPop() {
+window.__rsTrainQuery = false;   /* UI-007 */
 $('pass-pop-panel').classList.remove('active');
 if (tqBackOnClose) { tqBackOnClose = false; setTimeout(function () { try { $('tq-msg').textContent = ''; $('trainq-panel').classList.add('active'); var i = $('tq-in'); if (i) { i.focus(); i.select(); } } catch (e) {} }, 60); }
 passLiveStop();
@@ -18067,14 +18080,14 @@ var passTestStep = 0;
 function passTestPopup() {
 var now = Date.now(), kinds = ['soon', 'pass'];
 var k = kinds[passTestStep++ % 2];
-showPassPopup({ test: true, kind: k, train: '6129', station: '팔당', date: getDateKey(todayKST().y, todayKST().m, todayKST().d),
+window.__rsTrainQuery = false; showPassPopup({ test: true, kind: k, train: '6129', station: '팔당', date: getDateKey(todayKST().y, todayKST().m, todayKST().d),
 prev: ['도심', '덕소'], next: ['운길산'], plan: now + 5 * 60000, expect: now + 8 * 60000, act: k === 'pass' ? now : null,
 delay: 3, passed: k === 'pass', last: { name: '덕소', act: now - 4 * 60000 }, zone: '덕소 - 팔당 간 운행 중 (미리보기)' });
 }
 if ('serviceWorker' in navigator) {
 try {
 navigator.serviceWorker.addEventListener('message', function (e) {
-if (e.data && e.data.type === 'rs-pass' && e.data.pass) showPassPopup(e.data.pass, !!e.data.tap);
+if (e.data && e.data.type === 'rs-pass' && e.data.pass) { window.__rsTrainQuery = false; showPassPopup(e.data.pass, !!e.data.tap); }
 });
 } catch (e) {}
 }
@@ -18084,7 +18097,7 @@ if (!m) return;
 var d = null;
 try { d = JSON.parse(decodeURIComponent(m[1])); } catch (e) {}
 try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
-if (d) setTimeout(function () { showPassPopup(d, true); }, 2600);
+if (d) setTimeout(function () { window.__rsTrainQuery = false; showPassPopup(d, true); }, 2600);
 })();
 /* ============ 열차 운휴 알림 (NXLogis) ============
 오늘·내일·모레 내 근무표의 열차번호를 Supabase 함수(nx-check)가 NXLogis에서 조회하고,
@@ -33278,7 +33291,7 @@ var nm = s.match(/([가-힣]{2,4})\s*(?:님|씨|이|가)?\s*(?:의\s*)?(?:좀\s*
 if (!nm) nm = s.match(/(?:나랑|저랑|나하고|저하고)\s*([가-힣]{2,4})/);
 if (nm) {
 var w = nm[1].replace(/(이랑|이가|이는|이|가|는|은|랑)$/, '');
-var nameLike = (w.length === 3 && (NLU_SUR.indexOf(w[0]) >= 0 || !/[에은는이가도만의서로]$/.test(w))) || /^[가-힣]{2,4}\s*(님|씨)/.test(nm[0]);
+var nameLike = ((w.length === 3 && (NLU_SUR.indexOf(w[0]) >= 0 || !/[에은는이가도만의서로]$/.test(w))) || /^[가-힣]{2,4}\s*(님|씨)/.test(nm[0])) && !/(야간|주간|비번|휴무|연차|병가|근무|출근|퇴근|시간|날짜|열차|통계|행로|편승)/.test(w);   /* AI-NLU-003 */
 if (nameLike && w.length >= 2 && !NLU_STOP.test(w) && !/요일$|^(다음|이번|지난)/.test(w) && w !== env.me && NLU_VOCAB.indexOf(w) < 0) {
 r.mentioned = true;
 var mk = (env.masked || []).filter(function (x) { return x.length === w.length && x.split('').every(function (ch, i) { return ch === '*' || ch === w[i]; }); });
@@ -33293,7 +33306,7 @@ function nluStation(s, env) { var f = (env.stations || []).filter(function (x) {
 var NLU_FOLLOW = /^(그럼|그러면|그리고|그럼요|근데|그치만)?\s*(그날|그\s*사람|그분|그\s*열차|그\s*다이아|거기|나는|난|내\s*건|내\s*꺼|저는)?/;
 function nluParse(q0, env, memo) {
 var t = env.today, raw = String(q0 || ''), n0 = nluNorm(raw), lx = nluLexicalize(n0), fx = nluFix(lx.s, env), s = fx.s, ns = s.replace(/\s+/g, '');
-var D = nluDate(s, t), dia = nluDia(s), tr = nluTrain(s); if (tr && dia && tr === dia) tr = ''; var du = nluDuty(s), P = nluPerson(s, env), st = nluStation(s, env);
+var D = nluDate(nlu3StripNames(s, env), t), dia = nluDia(s), tr = nluTrain(s); if (tr && dia && tr === dia) tr = ''; var du = nluDuty(s), P = nluPerson(s, env), st = nluStation(s, env);
 if (!tr && memo && memo.intent === 'train' && /^[A-Za-z]{0,2}\d{3,5}(?=\s*(열차|번)?\s*(은|는|도)?\s*$)/.test(s.replace(/^(그럼|그러면)\s*/, ''))) tr = s.replace(/^(그럼|그러면)\s*/, '').match(/^[A-Za-z]{0,2}\d{3,5}/)[0].toUpperCase();
 var o = { nextQ: false, intent: 'unknown', date: null, date_range: null, person: null, train: tr || null, dia: dia || null, station: st, duty: du.duty, clarify: false, why: '', scope: 'me', action: '', fixes: fx.fixes, aliases: lx.aliases, dataVersion: NLU_DATA_VERSION, norm: s, raw: raw, follow: false, defaulted: false };
 var has = function (re) { return re.test(s) || re.test(ns); };
@@ -33399,12 +33412,190 @@ return o;
 /* 대화 메모장 (메모리만 · 10분 · 후속 5번 · 새 대화 · 로그아웃) */
 var nluMemo = null;
 function nluMemoGet(now) { if (nluMemo && (now - nluMemo.updatedAt > 10 * 60000 || nluMemo.followUpCount > 5)) nluMemo = null; return nluMemo; }
-function nluMemoPut(o, now) { if (o.clarify) return; var f = o.follow && nluMemo ? nluMemo.followUpCount + 1 : 0; nluMemo = { intent: o.intent, date: o.date, date_range: o.date_range, person: o.person, personName: o.personName, train: o.train, dia: o.dia, duty: o.duty, scope: o.scope, confidence: o.clarify ? 0 : 1, updatedAt: now, followUpCount: f }; if (f > 5) nluMemo = null; }
+function nluMemoPut(o, now) { if (o.clarify) return; var f = o.follow && nluMemo ? nluMemo.followUpCount + 1 : 0; nluMemo = { intent: o.intent, date: o.date, date_range: o.date_range, person: o.person, personName: o.personName, train: o.train, dia: o.dia, duty: o.duty, scope: o.scope, station: o.station || null, duties: o.duties || null, exDuty: o.exDuty || null, exDow: o.exDow || null, pick: o.pick || '', both: o.both || '', topic: o.intent, confidence: o.clarify ? 0 : 1, updatedAt: now, followUpCount: f }; if (f > 5) nluMemo = null; }
 var nluTestOn = (function () { try { return /(^|[?&])nlutest=1(&|$)/.test(location.search.slice(1)) && /^(127\.0\.0\.1|localhost)$/.test(location.hostname); } catch (e) { return false; } })();   /* AI-REMOVE-001-R1: 운영 주소에서는 시험용 함수 없음 */
 if (nluTestOn) {
 window.rsNluReset = function () { nluMemo = null; };
 window.rsNluParse = function (q, env, memo) { return nluParse(q, env, memo); };   /* 시험용 (저장 · 전송 없음) */
+window.rsNluPlan = function (q, env, memo) { return nluPlan(q, env, memo); };   /* 시험용 */
 window.rsNluStep = function (q, env, now, reset) { if (reset) nluMemo = null; var o = nluParse(q, env, nluMemoGet(now)); nluMemoPut(o, now); return o; };   /* 시험용: 메모장까지 실제와 같게 */
+}
+
+/* ===== AI-NLU-003: 복합 질문 · 조건(포함/제외/말고) · 정정 · 기간 — 계획 단계 (기존 nluParse 재사용) =====
+   RAIL-NLU-DATA-v2.0 · 휴대폰 메모리에서만 계산 · 저장 · 전송 없음 */
+var NLU_DATA_V2_VERSION = 'RAIL-NLU-DATA-v2.0';
+var NLU3_MAX_TASKS = 3;
+var NLU3_DUTY = { '야간': '야간', '밤근무': '야간', '나이트': '야간', '주간': '주간', '낮근무': '주간', '데이': '주간', '비번': '비번', '휴무': '휴무', '연차': '연차', '연가': '연차', '병가': '병가' };
+var NLU3_NOUN = '(근무\\s*통계|통계|행로표|행로|편승\\s*구간|편승|출근\\s*시간|출근|퇴근\\s*시간|퇴근|첫\\s*열차|다이아|휴무\\s*날짜|휴무|비번|야간|근무표|근무)';
+function nluYmdAdd(ymd, n) { var p = String(ymd).split('-'); var x = new Date(+p[0], +p[1] - 1, +p[2] + n); return nluYmd(x.getFullYear(), x.getMonth(), x.getDate()); }
+function nlu3MonthOf(t, off) { var x = new Date(t.y, t.m + off, 1); return { y: x.getFullYear(), m: x.getMonth(), last: new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate() }; }
+function nlu3Dow(ch) { return '일월화수목금토'.indexOf(ch); }
+/* R4: 기간 표현 (정확히 계산되는 것만 확정 · 규칙은 learning-data.md 4장) */
+function nlu3Range(s, t, memo) {
+var ns = s.replace(/\s+/g, ''), r = { range: null, dates: null, pick: '', workOnly: false, ask: '', hit: false }, m;
+var today = nluYmd(t.y, t.m, t.d), dow0 = new Date(t.y, t.m, t.d).getDay(), monOff = -((dow0 + 6) % 7);
+var wk = function (off) { return { from: nluYmdAdd(today, monOff + off), to: nluYmdAdd(today, monOff + off + 6) }; };
+var mOff = /다음달|담달/.test(ns) ? 1 : /지난달|저번달/.test(ns) ? -1 : 0;
+var seg0 = null;
+if ((m = ns.match(/(다음달|담달|이번달|이달|지난달|저번달)?(초순|중순|하순)/))) seg0 = m[2];
+else if ((m = ns.match(/(다음달|담달|이번달|이달|지난달|저번달)(초|중순|말)(?![일까])/))) seg0 = m[2];
+else if ((m = ns.match(/월(초|말)(?![일까])/))) seg0 = m[1];
+if (seg0) { var M = nlu3MonthOf(t, mOff), seg = /초/.test(seg0) ? [1, 10] : /중/.test(seg0) ? [11, 20] : [21, M.last]; r.range = { from: nluYmd(M.y, M.m, seg[0]), to: nluYmd(M.y, M.m, seg[1]) }; r.hit = true; return r; }
+if (/(월말|말일|이번달말|이달말)까지/.test(ns)) { var M2 = nlu3MonthOf(t, 0); r.range = { from: today, to: nluYmd(M2.y, M2.m, M2.last) }; r.hit = true; return r; }
+if ((m = ns.match(/(다음달|담달|이번달|이달)?첫(?:째|번째)?주/))) { var M3 = nlu3MonthOf(t, /다음달|담달/.test(m[1] || '') ? 1 : 0), d1 = new Date(M3.y, M3.m, 1), toSun = (7 - d1.getDay()) % 7; r.range = { from: nluYmd(M3.y, M3.m, 1), to: nluYmd(M3.y, M3.m, 1 + toSun) }; r.hit = true; return r; }
+if ((m = ns.match(/(이번주|다음주|담주|지난주)?([월화수목금토일])요일부터([월화수목금토일])요일까지/))) { var off = /다음|담/.test(m[1] || '') ? 7 : /지난/.test(m[1] || '') ? -7 : 0, a = (nlu3Dow(m[2]) + 6) % 7, b = (nlu3Dow(m[3]) + 6) % 7; if (b < a) { r.ask = 'bad_range'; return r; } r.range = { from: nluYmdAdd(today, monOff + off + a), to: nluYmdAdd(today, monOff + off + b) }; r.hit = true; return r; }
+if ((m = s.match(/(.+?)부터\s*(.+?)까지/))) { var A = nluDate(m[1], t), B = nluDate(m[2], t); if (A.date && B.date) { if (B.date < A.date) { r.ask = 'bad_range'; return r; } r.range = { from: A.date, to: B.date }; r.hit = true; return r; } }
+if ((m = ns.match(/(?:(\d{1,2})월)?(\d{1,2})일(?:과|와|이랑|랑|하고|,|및)(?:(\d{1,2})월)?(\d{1,2})일/))) {
+  var m1 = m[1] ? +m[1] - 1 : t.m, m2 = m[3] ? +m[3] - 1 : m1, ds = [[m1, +m[2]], [m2, +m[4]]].map(function (x) { return nluValid(t.y, x[0], x[1]) ? nluYmd(t.y, x[0], x[1]) : null; });
+  if (ds.some(function (x) { return !x; })) { r.ask = 'bad_date'; return r; } r.dates = ds; r.hit = true; return r;
+}
+if (/(이번주|금주)남은/.test(ns)) { r.range = { from: today, to: wk(0).to }; r.workOnly = /근무|출근/.test(ns); r.hit = true; return r; }
+if ((m = ns.match(/(이번주|다음주|담주)첫(근무일|근무|출근일|출근)/))) { r.range = wk(/다음|담/.test(m[1]) ? 7 : 0); r.pick = 'first_work'; r.hit = true; return r; }
+if (/그다음주|그다음\s*주|그\s*다음주/.test(ns) || /그다음주/.test(ns.replace(/\s/g, ''))) {
+  if (memo && memo.date_range) { r.range = { from: nluYmdAdd(memo.date_range.from, 7), to: nluYmdAdd(memo.date_range.to, 7) }; r.hit = true; return r; }
+  if (memo && memo.date) { var md = new Date(memo.date), w0 = -((md.getDay() + 6) % 7); r.range = { from: nluYmdAdd(memo.date, w0 + 7), to: nluYmdAdd(memo.date, w0 + 13) }; r.hit = true; return r; }
+  r.ask = 'no_context'; return r;
+}
+if (/(그|그거)?다음날|이튿날|그다음날/.test(ns) && !/다음달/.test(ns)) { if (memo && memo.date) { r.date = nluYmdAdd(memo.date, 1); r.hit = true; return r; } r.ask = 'no_context'; return r; }
+if (/(그|그거)?전날|그전날/.test(ns)) { if (memo && memo.date) { r.date = nluYmdAdd(memo.date, -1); r.hit = true; return r; } r.ask = 'no_context'; return r; }
+return r;
+}
+/* R2: 조건 · 제외 · 포함 · 말고 (문장에서 지운 뒤 기존 파서에 넘김 → 최종 선택만 남음) */
+function nlu3Cond(s, env, memo) {
+var c = { s: s, exDuty: [], inDuty: [], only: '', exDow: [], exPerson: '', after: false, bothRest: false, notTarget: '' }, m;
+var dutyOf = function (w) { w = String(w || '').replace(/(은|는|이|가|을|를|도|만)$/, ''); return NLU3_DUTY[w] || ''; };
+c.s = c.s.replace(/(\S+?)(?:은|는|이|가)?\s*(?:제외하고|제외|빼고|말고|아니고|아니라)\s*/g, function (all, w) {
+  var d = dutyOf(w); if (d) { c.exDuty.push(d); return ''; }
+  var dw = w.match(/^([월화수목금토일])요일/); if (dw) { c.exDow.push(nlu3Dow(dw[1])); return ''; }
+  var nm = w.replace(/(은|는|이|가|을|를)$/, ''); if ((env.members || []).indexOf(nm) >= 0 || /^[가-힣]{3}$/.test(nm) && NLU_SUR.indexOf(nm[0]) >= 0) { c.exPerson = nm; return ''; }
+  if (/^(아까|그|그\s*사람|그분)$/.test(w) || /말한/.test(w)) { c.notTarget = 'person'; return ''; }
+  if (/^(비교|비교는|행로표|편승|통계)$/.test(w)) { c.exIntent = w.replace(/는$/, ''); return ''; }
+  var dd = nluDate(w, env.today); if (dd.date) { c.exDate = dd.date; return ''; }
+  return all;
+});
+c.s = c.s.replace(/(\S+?)(?:도|까지)?\s*(?:포함해서|포함하고|포함|넣어서|넣고)\s*/g, function (all, w) { var d = dutyOf(w); if (d) { c.inDuty.push(d); return ''; } return all; });
+if ((m = c.s.match(/(야간|주간|비번|휴무|연차|병가|밤근무|나이트|낮근무)만/))) c.only = NLU3_DUTY[m[1]];
+if (/(그\s*날짜|그날|그때)\s*(이후|부터|다음부터|뒤로)/.test(c.s)) { c.after = true; c.s = c.s.replace(/(그\s*날짜|그날|그때)\s*(이후부터|이후|부터|다음부터|뒤로)/, ''); }
+if (/둘\s*다\s*(쉬는|쉬|휴무|노는)/.test(c.s)) c.bothRest = true;
+c.s = c.s.replace(/\s+/g, ' ').trim();
+return c;
+}
+/* R1: 복합 질문 쪼개기 (단순 '그리고' 자르기가 아님 — 쪼갠 조각이 각각 질문일 때만) */
+function nlu3Split(s) {
+var ctx = '', m = s.match(/^(.*?(?:인데|는데|니까|이니까|이라서|라서))\s+(.+)$/); if (m) { ctx = m[1]; s = m[2]; }
+var toks = s.split(' '), parts = [], cur = [];
+toks.forEach(function (tk) {
+  if (/^(그리고|그리구|또|그리고요|및)$/.test(tk)) { if (cur.length) parts.push(cur.join(' ')); cur = []; return; }
+  var mm = tk.match(/^(.+?)(이고|이구|고|구|며|면서)$/);
+  if (mm && /(시|번|뭐|언제|며칠|주|있|없|야|어때|돼|되|날짜|횟수|몇|타)$/.test(mm[1]) && !/^(하|하고)$/.test(mm[2])) { cur.push(mm[1]); parts.push(cur.join(' ')); cur = []; return; }
+  cur.push(tk);
+});
+if (cur.length) parts.push(cur.join(' '));
+var out = [];
+parts.forEach(function (p) {   /* 'A랑 B 같이 보여줘' → A 보여줘 + B 보여줘 */
+  var re = new RegExp('^(.*?)' + NLU3_NOUN + '(?:을|를|은|는)?\\s*(?:이랑|랑|하고|와|과|및|,)\\s*' + NLU3_NOUN + '(?:을|를|은|는|도)?\\s*(.*)$');
+  var j = p.match(re);
+  if (j && j[2].replace(/\s/g, '') !== j[3].replace(/\s/g, '') && !/비교|겹치/.test(p)) { var post = j[4].replace(/^(같이|함께|둘\s*다)\s*/, ''); out.push((j[1] + j[2] + ' ' + post).trim()); out.push((j[1] + j[3] + ' ' + post).trim()); }
+  else out.push(p);
+});
+return { ctx: ctx, parts: out.filter(function (x) { return x && x.trim(); }) };
+}
+/* R3: 정정 ('아니, 내일 말고 모레' · '12월 3일이 아니라 5일이야' · '김철수 말고 박민수로') */
+function nlu3Correction(s, env, memo) {
+var lead = s.match(/^(아니(?:야|요|오)?|아뇨|그게\s*아니라|그거\s*말고|정정(?:할게)?)\s*[,.]?\s*/);
+var mid = /\S\s*(?:이|가)?\s*(?:말고|아니라|아니고)\s+\S/.test(s);
+if (!lead && !mid) return null;
+var rest = lead ? s.slice(lead[0].length) : s;
+var cueIntent = /(몇\s*시|출근|퇴근|행로|편승|다이아|누가|몇\s*번|횟수|언제|통계|비교|바꿔|변경|찾아|근무표|근무|날짜|알려|보여)/.test(rest.replace(/(\S+)\s*(?:말고|아니라|아니고)\s*/, ''));
+if (!lead && (cueIntent || !memo || !memo.intent)) return null;   /* 새 질문 · 맥락 없는 '말고'는 조건(R2)으로 */   /* 새 질문 안의 '말고'는 조건(R2)으로 처리 */
+if (!memo || !memo.intent) return { tasks: [], clarify: true, why: 'no_context', correction: true };
+if (/아까|말한|다른\s*(사람|분|날|거)|딴\s*사람/.test(rest)) return { tasks: [], clarify: true, why: 'correction_target', correction: true };
+var C = { exPerson: '' }, body = rest.split(/\s*(?:말고|아니라|아니고)\s*/).pop().replace(/(이요|이에요|예요|이야|입니다|라고|으로|로|야|요)$/, '').trim();
+var R = nlu3Range(body, env.today, memo);
+var o = nluParse(body || ' ', env, null), task = {};
+['intent', 'date', 'date_range', 'person', 'personName', 'train', 'dia', 'duty', 'scope', 'nextQ'].forEach(function (k) { task[k] = memo[k]; });
+var changed = [];
+var D = nluDate(body, env.today);
+if (D.invalid || D.amb) return { tasks: [], clarify: true, why: D.invalid ? 'bad_date' : 'amb_number', correction: true };
+if (D.date && !D.range) { var dd = D.date; if (memo.date && /^\d{1,2}일$/.test(body.replace(/\s/g, ''))) { var pm = memo.date.split('-'); var cand = pm[0] + '-' + pm[1] + '-' + ('0' + body.replace(/\D/g, '')).slice(-2); if (nluValid(+pm[0], +pm[1] - 1, +body.replace(/\D/g, ''))) dd = cand; } task.date = dd; task.date_range = null; changed.push('date'); }
+else if (D.range || R.range) { task.date_range = R.range || D.range; task.date = null; changed.push('date_range'); }
+if (o.person) { task.person = o.person; task.personName = o.personName || o.person; changed.push('person'); }
+else if (o.why === 'person' && (C.exPerson || /님|씨/.test(body))) return { tasks: [], clarify: true, why: 'person', correction: true, unknownName: o.unknownName };
+var du = nluDuty(body); if (du.duty) { task.duty = du.duty; changed.push('duty'); }
+if (o.train) { task.train = o.train; changed.push('train'); }
+else if (memo.intent === 'train' && /^[A-Za-z]{0,2}\d{3,5}$/.test(body.replace(/\s|열차|번/g, ''))) { task.train = body.replace(/\s|열차|번/g, '').toUpperCase(); changed.push('train'); }
+if (o.dia) { task.dia = o.dia; changed.push('dia'); }
+if (!changed.length) return { tasks: [], clarify: true, why: 'correction_target', correction: true };
+if (task.intent === 'duty_day' && task.person) task.intent = 'mate_duty';
+task.clarify = false; task.follow = true; task.corrected = changed;
+return { tasks: [task], clarify: false, why: '', correction: true };
+}
+function nlu3StripNames(s, env) { var o = String(s || ''); (env && env.members || []).concat(env && env.me ? [env.me] : []).forEach(function (n) { if (n && n.length >= 2) o = o.split(n).join(' '); }); return o; }
+/* 붙여 쓴 문장 · 낱말 안 오타: 아는 낱말 앞뒤에 띄어쓰기를 넣고 두 글자 오타는 첫 자음이 같을 때만 고침 (이름이 든 토큰은 건드리지 않음) */
+var NLU3_SEG = ['이번달', '다음달', '지난달', '이번주', '다음주', '지난주', '행로표', '근무표', '알려줘', '보여줘', '야간', '주간', '비번', '휴무', '연차', '근무', '몇번', '언제', '편승', '출근', '퇴근', '통계', '오늘', '내일', '모레'];
+function nlu3Segment(s, env) {
+var names = (env && env.members || []).concat(env && env.stations || []);
+return String(s || '').split(' ').map(function (tok) {
+  if (tok.length < 5 || !/^[가-힣]+$/.test(tok) || names.some(function (n) { return n && tok.indexOf(n) >= 0; })) return tok;
+  var t2 = tok;
+  for (var i = 0; i + 2 <= t2.length; i++) { var sub = t2.substr(i, 2); if (NLU3_SEG.indexOf(sub) >= 0) continue; ['야간', '주간', '비번', '휴무', '근무', '편승', '출근', '퇴근', '통계', '연차'].forEach(function (v) { var a = nluJamo(sub), b = nluJamo(v); if (a[0] === b[0] && nluDist(a, b) === 1) t2 = t2.slice(0, i) + v + t2.slice(i + 2); }); }
+  NLU3_SEG.forEach(function (w) { t2 = t2.split(w).join(' ' + w + ' '); });
+  return t2.replace(/\s+/g, ' ').trim();
+}).join(' ');
+}
+function nlu3Explicit(p) { var D = nluDate(p, { y: 2000, m: 0, d: 1 }); return D.explicit; }
+/* 계획: 문장 → 최대 3개 작업 (각 작업은 기존 nluParse 결과 모양) */
+function nluPlan(q0, env, memo) {
+var t = env.today, s = nlu3Segment(nluNorm(String(q0 || '')), env);
+var plan = { tasks: [], clarify: false, why: '', correction: false };
+var corr = nlu3Correction(s, env, memo); if (corr) return corr;
+if (/(안\s*하는|안\s*들어가는|없는|아닌)\s*날/.test(s)) return { tasks: [nluParse(s, env, null)], clarify: true, why: 'negation' };   /* 부정어를 반대로 읽지 않도록 확인 */
+var C = nlu3Cond(s, env, memo), s2 = C.s;
+var R = nlu3Range(s2, t, memo);
+if (R.ask) return { tasks: [nluParse(s2, env, null)], clarify: true, why: R.ask };
+var sp = nlu3Split(s2), parts = sp.parts;
+if (parts.length > NLU3_MAX_TASKS) return { tasks: [], clarify: true, why: 'too_many' };
+var base = sp.ctx ? nluParse(sp.ctx, env, null) : null, baseDuty = sp.ctx ? nluDuty(sp.ctx).duty : '';
+var cands = parts.map(function (p, i) { return { p: p, o: nluParse(((i === 0 && sp.ctx) ? sp.ctx + ' ' : '') + p, env, (i === 0 && !sp.ctx) ? memo : null) }; });
+var NOUN_INT = [[/편승/, 'transfer'], [/행로/, 'route'], [/출근|퇴근/, 'time'], [/통계/, 'duty_stats'], [/첫\s*열차|마지막\s*열차|다이아/, 'dia_detail'], [/(휴무|비번)\s*(날짜|언제)?/, 'rest_day'], [/(야간|주간)\s*(날짜|언제)/, 'duty_type'], [/근무/, 'duty_day']];
+cands.forEach(function (c) { if (c.o.intent === 'unknown' && !c.o.clarify) { var hit = NOUN_INT.filter(function (x) { return x[0].test(c.p); })[0]; if (hit) { c.o.intent = hit[1]; if (!c.o.duty) c.o.duty = nluDuty(c.p).duty; } } });
+var good = cands.filter(function (c) { return c.o.intent !== 'unknown' || c.o.clarify; });
+var tasks;
+if (parts.length > 1 && good.length >= 2) tasks = cands.map(function (c) { return c.o; }).filter(function (o) { return o.intent !== 'unknown' || o.clarify; });
+else tasks = [nluParse((sp.ctx ? sp.ctx + ' ' : '') + s2, env, memo)];
+var first = tasks[0];
+tasks.forEach(function (o, i) {
+  var p = (cands[i] && parts.length > 1) ? cands[i].p : s2, own = nlu3Explicit(p);
+  if (o.follow && /편승/.test(p) && o.intent === 'route') o.intent = 'transfer';
+  if (/첫\s*(열차|차|운전|편|행로)/.test(p)) { o.pick = 'first_train'; if (!/^(dia_detail|transfer)$/.test(o.intent)) o.intent = 'dia_detail'; if (o.why && /intent_tie/.test(o.why)) { o.clarify = false; o.why = ''; } }
+  if (/마지막\s*(열차|차|운전)/.test(p)) { o.pick = 'last_train'; if (!/^(dia_detail|transfer)$/.test(o.intent)) o.intent = 'dia_detail'; }
+  if (i > 0 || base) {   /* 공유 슬롯: 이 조각에 날짜 · 사람이 없을 때만 앞 조각 · 앞말에서 */
+    var src = base && (base.date || base.date_range) ? base : first;
+    if (!own && src && src !== o && (src.date || src.date_range) && /^(duty_day|time|route|transfer|dia_detail|group_day|mate_duty|compare|duty_type|duty_count|rest_day|duty_stats)$/.test(o.intent)) { o.date = src.date; o.date_range = src.date_range; o.defaulted = false; }
+    var ps = (base && base.person) ? base : first;
+    if (!o.person && ps && ps !== o && ps.person && /^(mate_duty|time|route|transfer|dia_detail|compare)$/.test(o.intent) && (o.intent === 'compare' || !/(나는|내\s|나랑|내\s*거|저는)/.test(p) || o.intent === 'compare')) { o.person = ps.person; o.personName = ps.personName || ps.person; if (o.why === 'person') { o.clarify = false; o.why = ''; } if (o.intent === 'duty_day') o.intent = 'mate_duty'; }
+    if (!o.duty && baseDuty && /^(duty_type|duty_count|rest_day)$/.test(o.intent)) o.duty = baseDuty;
+  }
+  if (R.hit) { if (R.dates) { o.dates = R.dates; o.date = R.dates[0]; o.date_range = null; } else if (R.date) { o.date = R.date; o.date_range = null; } else if (R.range && !(parts.length > 1 && own && i > 0)) { o.date_range = R.range; o.date = null; } o.pick = o.pick || R.pick; o.workOnly = R.workOnly; o.defaulted = false; o.nextQ = false; if (o.intent === 'time' && o.date_range) o.intent = R.pick ? 'duty_day' : 'duty_type'; }
+  if (C.exDow.length) o.exDow = C.exDow;
+  if (C.exPerson && o.person === C.exPerson) { o.person = null; o.personName = null; o.clarify = true; o.why = 'person'; }
+  if (C.exDuty.length) { o.exDuty = C.exDuty; if (o.duty && C.exDuty.indexOf(o.duty) >= 0) o.duty = null; if (o.why === 'rest_amb' && (C.only || C.exDuty.length)) { o.clarify = false; o.why = ''; } }
+  if (C.only && (o.intent === 'unknown' || o.intent === 'duty_day') && !/몇\s*(번|개|회)|횟수/.test(p)) { o.intent = /휴무|비번/.test(C.only) ? 'rest_day' : 'duty_type'; o.clarify = false; o.why = ''; }
+  if (o.intent === 'duty_day' && o.duty && /언제|날짜|며칠/.test(p) && !o.person) o.intent = /휴무|비번/.test(o.duty) ? 'rest_day' : 'duty_type';
+  if (C.only) { o.duty = C.only; if (o.why === 'rest_amb') { o.clarify = false; o.why = ''; } if (/^(duty_day|time)$/.test(o.intent) && (o.date_range || R.range)) { o.withTime = /출근|퇴근|시간|몇\s*시/.test(p); o.intent = 'duty_type'; } }
+  if (C.inDuty.length && o.duty) { o.duties = [o.duty].concat(C.inDuty.filter(function (d) { return d !== o.duty; })); }
+  if (C.after) { if (memo && memo.date) { var M = nlu3MonthOf({ y: +memo.date.slice(0, 4), m: +memo.date.slice(5, 7) - 1, d: 1 }, 0); o.date_range = { from: memo.date, to: (memo.date_range && memo.date_range.to) || nluYmd(M.y, M.m, M.last) }; o.date = null; o.defaulted = false; } else { o.clarify = true; o.why = 'no_context'; } }
+  if (C.bothRest) { o.intent = 'compare'; o.both = 'rest'; if (!o.person && memo && memo.person) { o.person = memo.person; o.personName = memo.personName || memo.person; } if (!o.person) { o.clarify = true; o.why = 'person'; } else if (o.why === 'person' || o.why === 'rest_amb') { o.clarify = false; o.why = ''; } }
+  if (o.intent === 'duty_type' || o.intent === 'duty_count' || o.intent === 'rest_day' || o.intent === 'duty_stats') { if (!o.date_range && !o.date && !o.nextQ) nluDefaults(o, t); }
+});
+/* 안전: 한 작업에 다른 사람과 '내/나'가 함께 있으면 누구 것인지 확정하지 않음 (Fable C09) */
+if (tasks.length === 1 && tasks[0].person && tasks[0].intent !== 'compare' && !tasks[0].both && /(^|\s)(내|나|저|제)\s|(^|\s)(나는|내꺼|내거|저는)/.test(s2)) { tasks[0].clarify = true; tasks[0].why = 'person_mix'; }
+var seen = {}; tasks = tasks.filter(function (o) { var k = [o.intent, o.date, JSON.stringify(o.date_range), o.person, o.train, o.dia, o.duty, o.pick].join('|'); if (seen[k]) return false; seen[k] = 1; return true; });
+if (tasks.length > NLU3_MAX_TASKS) return { tasks: tasks, clarify: true, why: 'too_many' };
+if (tasks.length > 1 && tasks.some(function (o) { return o.intent === 'change'; })) return { tasks: tasks, clarify: true, why: 'mixed_change' };
+var bad = tasks.filter(function (o) { return o.clarify; })[0];
+plan.tasks = tasks; if (bad) { plan.clarify = true; plan.why = bad.why; plan.bad = bad; }
+return plan;
 }
 
 /* ===== AI-NLU-002: 슬롯 → 기존 답 함수 연결 (앱 안에서만) ===== */
@@ -33431,7 +33622,7 @@ return String(info.status || '') === duty || info.label === duty;
 function nluRange(o) { var ds = nluDays(o); return ds.length > 1 ? (ds[0].getMonth() + 1) + '/' + ds[0].getDate() + '~' + (ds[ds.length - 1].getMonth() + 1) + '/' + ds[ds.length - 1].getDate() : aiHead(ds[0]); }
 function nluConfirm(o) {   /* R8: 실제 조회 조건과 같은 확인 문장 */
 var who = o.person ? (o.personName || o.person) + '님' : '내', when = (o.date || o.date_range) ? nluRange(o) : '';
-var what = { duty_day: '근무', time: '출퇴근 시각', route: '행로표', dia_detail: '다이아', transfer: '편승', mate_duty: '근무', duty_type: (o.duty || '') + ' 날짜', duty_count: (o.duty || '') + ' 횟수', rest_day: (o.duty || '휴무') + ' 날짜', duty_stats: '근무 통계', group_day: '근무그룹 근무자', compare: '근무 비교', train: '열차' }[o.intent] || '';
+var what = { duty_day: '근무', time: '출퇴근 시각', route: '행로표', dia_detail: '다이아', transfer: '편승', mate_duty: '근무', duty_type: ((o.duties || []).join('·') || o.duty || '') + ' 날짜', duty_count: ((o.duties || []).join('·') || o.duty || '') + ' 횟수', rest_day: ((o.duties || []).join('·') || o.duty || '휴무') + ' 날짜', duty_stats: '근무 통계', group_day: '근무그룹 근무자', compare: '근무 비교', train: '열차' }[o.intent] || '';
 return [who, when, (o.dia ? 'DIA ' + o.dia : ''), (o.train ? o.train + '열차' : ''), what].filter(Boolean).join(' · ') + ' 조회';
 }
 function aiChoice(txt, opts) {   /* 되묻기 버튼 (채팅창은 닫지 않음) */
@@ -33466,27 +33657,28 @@ var cf = nluConfirm(o), useCf = o.follow || o.person || o.defaulted === false &&
 aiDateOverride = o.date ? nluDt(o.date) : null; nluDtsOverride = (o.date_range ? nluDays(o) : null);
 try {
 switch (o.intent) {
-case 'duty_day': { if (o.date_range) { nluListRun(o); break; } var a = dayAnswer(q); add('bot', a[0], a[1]); break; }
+case 'duty_day': { if (o.date_range || o.dates) { nluListRun(o); break; } var a = dayAnswer(q); add('bot', a[0], a[1]); break; }
 case 'leave': { var b = leaveAnswer(q); add('bot', b[0], b[1]); break; }
 case 'train': trainAnswer(o.train, q); break;
-case 'route': if (o.person) { colleagueAnswer(o.personName || o.person, q); break; } routeAnswer(q); break;
+case 'route': if (o.person) { nluMateRun(o); break; } routeAnswer(q); break;
 case 'change': changeFlow(q); break;
 case 'mate_duty': colleagueAnswer(o.personName || o.person, q); break;
 case 'mate_search': if (o.person) aiLinks((o.personName || o.person) + '님을 동료찾기에서 볼까요?', 'XROIS 승무근무표 현황 기준(없으면 회원 근무표)', [['동료찾기에서 보기', function () { matesXSearch(o.personName || o.person); }]]); else aiLinks('동료찾기를 열까요?', '', [['동료찾기 열기', function () { openMates(); matesMode('mate'); }]]); break;
 case 'time': {
-if (o.person) { colleagueAnswer(o.personName || o.person, q); break; }
+if (o.person) { nluMateRun(o); break; }
 var m1 = nluMyDia(o), i1 = m1.info;
 if (!i1) { add('bot', aiHead(m1.dt) + ' 근무정보를 찾지 못했어요. 근무표 화면에서 그 달을 먼저 열어주세요.'); break; }
 if (!i1.start && !i1.end) { add('bot', aiHead(m1.dt) + '은 ' + (i1.status || i1.label || '-') + '이라 출근이 없어요.', stamp()); break; }
 add('bot', aiHead(m1.dt) + (m1.dia ? ' DIA ' + m1.dia : '') + '\n출근 ' + (i1.start || '-') + ' · 퇴근 ' + (i1.end || '-') + (aiMin(i1.end) != null && aiMin(i1.start) != null && aiMin(i1.end) < aiMin(i1.start) ? ' (다음 날)' : ''), stamp()); break;
 }
 case 'dia_detail': case 'transfer': {
+if (o.person && !o.dia) { nluMateRun(o); break; }
 var d0 = o.dia, k0 = null, dt0 = null;
 if (!d0) { var m2 = nluMyDia(o); if (!m2.info) { add('bot', aiHead(m2.dt) + ' 근무정보를 찾지 못했어요.'); break; } d0 = m2.dia; k0 = m2.k; dt0 = m2.dt; if (!d0) { add('bot', aiHead(m2.dt) + '은 ' + (m2.info.status || m2.info.label || '-') + '이라 다이아가 없어요.'); break; } }
 var rows = aiRows(d0, k0 || aiKey(new Date()));
 if (!rows) { aiLinks('DIA ' + d0 + ' 행로 내역이 이 폰에 없어요. 행로표에서 확인해 주세요.', '', [['행로표 보기', function () { openRouteViewer(d0); }]]); break; }
 if (o.intent === 'transfer') { var tf = rows.filter(function (r) { return /편승/.test(r.kind || ''); }); add('bot', (dt0 ? aiHead(dt0) + ' ' : '') + 'DIA ' + d0 + (tf.length ? ' 편승\n' + nluRowsText(tf) : ' · 편승이 없어요.'), stamp() + ' · 행로표 기준'); break; }
-aiLinks((dt0 ? aiHead(dt0) + ' ' : '') + 'DIA ' + d0 + '\n' + nluRowsText(rows), stamp() + ' · 행로표 기준', [['행로표 보기', function () { if (k0 && typeof crewLinked === 'function' && crewLinked() && typeof cbOpenRouteAt === 'function') cbOpenRouteAt(k0, d0); else openRouteViewer(d0); }]]); break;
+aiLinks((dt0 ? aiHead(dt0) + ' ' : '') + 'DIA ' + d0 + (o.pick ? (o.pick === 'first_train' ? ' 첫 열차' : ' 마지막 열차') : '') + '\n' + nluRowsText(nluPickRows(rows, o.pick)), stamp() + ' · 행로표 기준', [['행로표 보기', function () { if (k0 && typeof crewLinked === 'function' && crewLinked() && typeof cbOpenRouteAt === 'function') cbOpenRouteAt(k0, d0); else openRouteViewer(d0); }]]); break;
 }
 case 'duty_type': case 'duty_count': case 'rest_day': case 'duty_stats': nluCountRun(o); break;
 case 'group_day': nluGroupRun(o); break;
@@ -33498,13 +33690,13 @@ default: askAI(q, o.intent);
 if (useCf && o.intent !== 'change' && !/rail_knowledge|app_help|unknown/.test(o.intent)) { var l = document.getElementById('ai-log'), last = l && l.lastElementChild; if (last && last.classList.contains('bot')) { var c = document.createElement('div'); c.className = 'ai-cf'; c.textContent = '알아들은 조건: ' + cf; last.insertBefore(c, last.querySelector('.ai-acts')); } }
 }
 function nluCountRun(o) {
-var duties = o.duty === '휴무+비번' ? ['휴무', '비번'] : [o.duty || (o.intent === 'rest_day' ? '휴무' : '')];
+var duties = o.duties || (o.duty === '휴무+비번' ? ['휴무', '비번'] : [o.duty || (o.intent === 'rest_day' ? '휴무' : '')]);
 if ((o.intent === 'rest_day' || (o.intent === 'duty_type' && o.nextQ)) && !o.date_range && (!o.date || o.defaulted)) {   /* 다음 휴무 · 비번 · 야간 */
 var t = todayKST();
 for (var i = 1; i <= 62; i++) { var dt = new Date(t.y, t.m, t.d + i), info = nluInfo(dt); if (info && duties.some(function (d) { return nluIs(info, d); })) { add('bot', '다음 ' + duties.join('·') + ': ' + aiHead(dt) + (i === 1 ? ' · 내일이에요' : ' · ' + i + '일 뒤'), stamp()); return; } }
 add('bot', '앞으로 두 달 안에서 ' + duties.join('·') + '을(를) 찾지 못했어요. 근무표에 그 달이 불러와져 있는지 확인해 주세요.'); return;
 }
-var days = nluDays(o), miss = 0, stat = {}, hit = [];
+var days = nluDays(o).filter(function (d) { return !(o.exDow || []).length || o.exDow.indexOf(d.getDay()) < 0; }), miss = 0, stat = {}, hit = [];
 days.forEach(function (dt) { var info = nluInfo(dt); if (!info) { miss++; return; } var k = info.status || ({ '주': '주간', '야': '야간', '비': '비번', '휴': '휴무' }[info.label] || info.label); stat[k] = (stat[k] || 0) + 1; if (duties.some(function (d) { return d && nluIs(info, d); })) hit.push(dt); });
 if (miss === days.length) { add('bot', nluRange(o) + ' 근무정보를 찾지 못했어요. 근무표 화면에서 그 달을 먼저 열어주세요.'); return; }
 var d0 = days[0], dz = days[days.length - 1], fullM = days.length > 1 && d0.getDate() === 1 && dz.getMonth() === d0.getMonth() && new Date(dz.getFullYear(), dz.getMonth(), dz.getDate() + 1).getDate() === 1;
@@ -33512,10 +33704,16 @@ var head = (fullM ? (d0.getMonth() + 1) + '월' : nluRange(o)) + (miss ? ' (근�
 if (o.intent === 'duty_stats') { add('bot', head + ' 근무 통계\n' + Object.keys(stat).map(function (k) { return k + ' ' + stat[k] + '일'; }).join(' · '), stamp()); return; }
 var list = hit.map(function (d) { return (d.getMonth() + 1) + '/' + d.getDate() + '(' + DOW[d.getDay()] + ')'; }).join(', ');
 if (o.intent === 'duty_count') { add('bot', head + ' ' + duties.join('·') + ' ' + hit.length + '번' + (hit.length ? ' (' + (fullM ? hit.map(function (d) { return d.getDate(); }).join(', ') + '일' : list) + ')' : ''), stamp()); return; }
-add('bot', head + ' ' + duties.join('·') + (hit.length ? '\n' + list : ': 없어요'), stamp());
+if (o.withTime && hit.length) list = hit.map(function (d) { var i9 = nluInfo(d); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + DOW[d.getDay()] + ')' + (i9 && i9.dia ? ' ' + i9.dia : '') + (i9 && i9.start ? ' 출근 ' + i9.start : ''); }).join('\n');
+add('bot', head + ' ' + duties.join('·') + (o.exDow && o.exDow.length ? ' (' + o.exDow.map(function (x) { return DOW[x]; }).join('·') + '요일 제외)' : '') + (hit.length ? '\n' + list : ': 없어요'), stamp());
 }
 function nluListRun(o) {   /* 기간 근무 목록 (예: 이번 주 근무) */
-var lines = nluDays(o).map(function (dt) { var info = nluInfo(dt); return (dt.getMonth() + 1) + '/' + dt.getDate() + '(' + DOW[dt.getDay()] + ') ' + (info ? (info.dia ? info.dia + ' ' + (info.start || '') + '~' + (info.end || '') : (info.status || info.label || '-')) : '-'); });
+var ds0 = o.dates ? o.dates.map(nluDt) : nluDays(o);
+ds0 = ds0.filter(function (d) { return !(o.exDow || []).length || o.exDow.indexOf(d.getDay()) < 0; });
+if (o.workOnly || o.pick === 'first_work') ds0 = ds0.filter(function (d) { var i9 = nluInfo(d); return i9 && (i9.label === '주' || i9.label === '야') && !i9.status; });
+if (o.pick === 'first_work') { if (!ds0.length) { add('bot', nluRange(o) + ' 안에 근무일이 없어요(또는 근무정보가 없어요).'); return; } ds0 = ds0.slice(0, 1); }
+if (!ds0.length) { add('bot', '조건에 맞는 근무가 없어요.'); return; }
+var lines = ds0.map(function (dt) { var info = nluInfo(dt); return (dt.getMonth() + 1) + '/' + dt.getDate() + '(' + DOW[dt.getDay()] + ') ' + (info ? (info.dia ? info.dia + ' ' + (info.start || '') + '~' + (info.end || '') : (info.status || info.label || '-')) : '-'); });
 add('bot', lines.join('\n'), stamp());
 }
 function nluGroupDays(k1, k2) { try { if (snapshotUsable()) return buildLocalRange('group', k1, k2); } catch (e) {} return null; }
@@ -33527,25 +33725,66 @@ if (!res || !res.members) { add('bot', '근무그룹 자료를 불러오지 못�
 var lines = res.members.filter(function (m) { return String(m.name) !== me; }).map(function (m) { return String(m.name) + ' ' + nluDutyTxt(m, k); });
 add('bot', aiHead(dt) + ' 근무그룹\n' + (lines.length ? lines.join('\n') : '자료가 없어요'), stamp() + ' · 근무그룹 화면과 같은 자료');
 }
+function nluBothRest(o, lines, days, mem) { return days.map(function (d, i) { var mi = nluInfo(d), k = aiKey(d), mt = String(nluDutyTxt(mem, k) || ''); var meRest = mi && (mi.label === '휴' || mi.label === '비' || isLeaveInfo(mi)); var heRest = /휴|비|연차|병가|공가|휴가/.test(mt); return meRest && heRest ? lines[i] : null; }).filter(Boolean); }
 function nluCompareRun(o) {
 var t = todayKST(), days = (o.date || o.date_range) ? nluDays(o) : (function () { var a = [], d0 = new Date(t.y, t.m, t.d), w = (d0.getDay() + 6) % 7; for (var i = 0; i < 7; i++) a.push(new Date(t.y, t.m, t.d - w + i)); return a; })();
 var res = nluGroupDays(aiKey(days[0]), aiKey(days[days.length - 1])), mem = null;
 if (res && res.members) for (var j = 0; j < res.members.length; j++) if (String(res.members[j].name) === o.person) mem = res.members[j];
 if (!mem) { aiLinks(o.person + '님은 근무그룹에 없어서 나란히 비교할 수 없어요. 동료찾기에서 근무표를 볼 수 있어요.', '', [['동료찾기에서 보기', function () { matesXSearch(o.person); }]]); return; }
 var lines = days.map(function (d) { var k = aiKey(d), mi = nluInfo(d); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + DOW[d.getDay()] + ') 나 ' + (mi ? (mi.status || mi.label) + (mi.dia ? ' ' + mi.dia : '') : '-') + ' · ' + o.person + ' ' + nluDutyTxt(mem, k); });
+if (o.both === 'rest') { var both = nluBothRest(o, lines, days, mem); add('bot', '둘 다 쉬는 날\n' + (both.length ? both.join('\n') : '없어요'), stamp() + ' · 근무그룹 자료'); return; }
 add('bot', lines.join('\n'), stamp() + ' · 근무그룹 자료');
+}
+/* ===== AI-NLU-003: 실행 (작업별 기존 답 함수 재사용 · 동료는 그 동료 자료만) ===== */
+function nluMateDay(o, dt) {   /* 동료 그 날 근무: XROIS 실제 → 근무그룹 다이아표(예정). 내 자료와 섞지 않음 */
+var k = aiKey(dt), nm = String(o.personName || o.person || '');
+try { var b = aiBoard(), r = (b[k] || []).filter(function (x) { return cbNames(x).some(function (c) { c = String(c || '').trim(); return c && (c === nm || c === o.person || (typeof matesMaskEq === 'function' && matesMaskEq(nm, c))); }); })[0];
+  if (r) return { dia: String(r.dia || '').toUpperCase(), start: String(r.start || ''), end: String(r.end || ''), src: 'XROIS 승무근무표 현황(실제)', actual: true }; } catch (e) {}
+try { var mb = (matesMembers() || []).filter(function (z) { return String(z.name || '').replace(/\s+/g, '') === nm; })[0];
+  if (mb) { var dd = matesDayOf(mb, k, (typeof xrGet === 'function') ? (xrGet('roster', {}) || {}) : {}); if (dd) return { dia: String(dd.dia || '').toUpperCase(), start: dd.start || '', end: dd.end || '', src: '근무그룹 다이아표(예정)', actual: false, label: dd.status || dd.code }; } } catch (e) {}
+return null;
+}
+function nluMateRun(o) {   /* 동료의 출퇴근 · 다이아 · 행로 · 편승 */
+var dt = nluDays(o)[0], nm = o.personName || o.person, md = nluMateDay(o, dt), head = nm + '님 ' + aiHead(dt);
+if (!md) { aiLinks(head + ' 근무 자료를 이 폰에서 찾지 못했어요. 동료찾기에서 확인해 보세요.', '', [['동료찾기에서 보기', function () { matesXSearch(nm); }]]); return; }
+if (!md.dia) { add('bot', head + '은 ' + (md.label || '근무 없음') + '이라 다이아가 없어요.', md.src); return; }
+if (o.intent === 'time') { add('bot', head + ' DIA ' + md.dia + '\n출근 ' + (md.start || '-') + ' · 퇴근 ' + (md.end || '-') + (md.actual ? '' : ' (예정)'), md.src); return; }
+var k = aiKey(dt), rows = aiRows(md.dia, k);
+if (o.intent === 'route') { aiLinks(head + ' DIA ' + md.dia + (md.actual ? '' : ' (예정 배정)'), md.src, [['행로표 보기', function () { cbOpenRouteAt(k, md.dia, { start: md.start, end: md.end }); }]]); return; }
+if (!rows) { add('bot', head + ' DIA ' + md.dia + ' 행로 내역이 이 폰에 없어 ' + (o.intent === 'transfer' ? '편승을' : '구성을') + ' 확인할 수 없어요.', md.src); return; }
+if (o.intent === 'transfer') { var tf = rows.filter(function (r) { return /편승/.test(r.kind || ''); }); add('bot', head + ' DIA ' + md.dia + (tf.length ? ' 편승 (예상)\n' + nluRowsText(tf) : ' · 편승이 없어요 (예상 행로 기준)'), md.src + ' · 행로표 기준'); return; }
+var rr = nluPickRows(rows, o.pick); add('bot', head + ' DIA ' + md.dia + (o.pick ? ' ' + (o.pick === 'first_train' ? '첫 열차' : '마지막 열차') : '') + ' (예상)\n' + nluRowsText(rr), md.src + ' · 행로표 기준');
+}
+function nluPickRows(rows, pick) { if (!pick) return rows; var tr = rows.filter(function (r) { return r.train && r.train !== 'K' && /운전|편승/.test(r.kind || ''); }); if (!tr.length) return rows; return [pick === 'last_train' ? tr[tr.length - 1] : tr[0]]; }
+function nluPlanRun(plan, q) {   /* 작업이 여럿이면 번호를 붙여 차례로 */
+var n = plan.tasks.length;
+plan.tasks.forEach(function (o, i) {
+  if (n > 1) add('bot', ['①', '②', '③'][i] + ' ' + nluConfirm(o).replace(/ 조회$/, ''));
+  nluRun(o, q);
+});
 }
 /* AI-REMOVE-001-R1: rsNluEnv 삭제 */
 
 window.aiAsk = function (q) {   /* AI-NLU-001: 문장 → 의도 · 슬롯 → 애매하면 되묻기 → 기존 답 함수 */
 add('me', q);
-var now = Date.now(), o = null;
-try { o = nluParse(q, nluEnv(), nluMemoGet(now)); } catch (e) { o = null; try { console.warn('[nlu] parse error', e && e.name); } catch (x) {} }
-if (!o) { add('bot', '지금 질문을 처리하지 못했어요. 다시 한 번 말해 주세요. 예) "내일 근무", "다음 휴무 언제?"'); return; }   /* AI-REMOVE-001 */
-if (o.clarify) { nluClarify(o, q); return; }
-nluMemoPut(o, now);
-nluRun(o, q);
+var now = Date.now(), plan = null;
+try { plan = nluPlan(q, nluEnv(), nluMemoGet(now)); } catch (e) { plan = null; try { console.warn('[nlu] parse error', e && e.name); } catch (x) {} }
+if (!plan || (!plan.tasks.length && !plan.clarify)) { add('bot', '지금 질문을 처리하지 못했어요. 다시 한 번 말해 주세요. 예) "내일 근무", "다음 휴무 언제?"'); return; }   /* AI-REMOVE-001 */
+if (plan.clarify) { nluPlanClarify(plan, q); return; }
+plan.tasks.forEach(function (o) { nluMemoPut(o, now); });
+nluPlanRun(plan, q);
 };
+function nluPlanClarify(plan, q) {   /* AI-NLU-003: 하나라도 애매하면 실행 전에 확인 */
+var w = plan.why || '';
+if (w === 'mixed_change') { add('bot', '근무 변경은 다른 질문과 함께 처리하지 않아요. 변경은 따로 한 번 더 말씀해 주세요. 예) "내일 연차로 바꿔줘"'); return; }
+if (w === 'too_many') { add('bot', '한 번에 3가지까지 알아들을 수 있어요. 질문을 나눠서 물어봐 주세요.'); return; }
+if (w === 'correction_target') { add('bot', '무엇을 바꿔 말씀하신 건지 모르겠어요. 날짜 · 사람 · 근무 종류 중 바꿀 값을 함께 말해 주세요. 예) "아니, 모레", "김철수 말고 박민수"'); return; }
+if (w === 'negation') { add('bot', '"안 하는 날"처럼 빼고 찾는 질문은 헷갈리지 않게 다시 물어볼게요. 쉬는 날(휴무)을 찾을까요, 다른 근무를 찾을까요? 예) "이번달 휴무 날짜", "이번달 주간 날짜"'); return; }
+if (w === 'person_mix') { add('bot', '한 문장에 다른 사람과 내 근무가 섞여 있어서 누구 것을 찾을지 확실하지 않아요. 나눠서 물어봐 주세요. 예) "이영희 오늘 다이아", "내 내일 출근 몇 시"'); return; }
+if (w === 'bad_range') { add('bot', '기간의 시작과 끝이 거꾸로예요. 다시 알려주세요. 예) "월요일부터 금요일까지"'); return; }
+if (plan.bad) { nluClarify(plan.bad, q); return; }
+nluClarify({ why: w, intent: 'unknown', unknownName: plan.unknownName || '' }, q);
+}
 function aiAskLegacy(q, shown) {   /* AI-001 예전 분기 (파서 오류 때만) */
 if (!shown) add('me', q); var a;
 var fu = /^(그럼|그러면|그리고)?\s*(오늘|내일|모레|어제|글피|(?:다음\s*주\s*|이번\s*주\s*)?[월화수목금토일]요일|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\s*일|\d{1,2}\s*\/\s*\d{1,2})\s*(은|는|도|엔|에는)?\s*(요|\?)*$/.exec(q.trim());
@@ -36016,8 +36255,8 @@ window.fireMidAlarm = fireMidAlarm = function (a) {
   return r;
 };
 window.nxShowRing = nxShowRing = function (items, isTest) { var r = oNX.apply(this, arguments); try { gate(items || [], !!isTest); } catch (e) {} return r; };
-window.showPassPopup = showPassPopup = function (d) { var r = oSP.apply(this, arguments); try { sign(d); } catch (e) {} return r; };
-window.showPassPages = showPassPages = function (pages) { var r = oSPS.apply(this, arguments); try { sign((pages || [])[0]); } catch (e) {} return r; };
+window.showPassPopup = showPassPopup = function (d) { var r = oSP.apply(this, arguments); try { if (!window.__rsTrainQuery && d && /^(pass|soon)$/.test(d.kind)) sign(d); } catch (e) {} return r; };   /* UI-008-R */
+window.showPassPages = showPassPages = function (pages) { var r = oSPS.apply(this, arguments); try { var p0 = (pages || [])[0]; if (!window.__rsTrainQuery && p0 && /^(pass|soon)$/.test(p0.kind)) sign(p0); } catch (e) {} return r; };   /* UI-008-R */
 /* closeAlarmRing(3.5초 자동 종료 포함)은 소리 · 진동만 멈춤 → 새 화면은 [확인]까지 유지 */
 window.closeNxRing = closeNxRing = function () { if (kind === 'nx') hide(); return oCN.apply(this, arguments); };
 window.closePassPop = closePassPop = function () { if (kind === 'pass') hide(); return oCP.apply(this, arguments); };

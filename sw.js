@@ -32,7 +32,7 @@ function scopeUrl(name) { return new URL(name, self.registration.scope).href; }
    - 먼저 가벼운 HEAD 요청으로 파일 표식(ETag)만 비교 → 바뀌었을 때만 본문(약 5MB) 다운로드
    - 앱이 다시 화면에 나올 때마다 'rs-check'를 보내 확인 요청 (15초 안에 다시 오면 건너뜀)
    ------------------------------------------------------------ */
-var shellCheckAt = 0;
+var shellCheckAt = 0, shellBusy = null;   /* AUTH-KEEP-001-R3: 겹친 확인 묶기 */
 function bustUrl() { return scopeUrl('index.html') + '?rsv=' + Date.now(); }
 function header(res, k) { return (res && res.headers && res.headers.get(k)) || ''; }
 function fileTag(res) { return header(res, 'ETag') || header(res, 'Last-Modified'); }
@@ -55,7 +55,7 @@ function downloadShell(cache) {
     if (!res || !res.ok) return null;
     var tag = fileTag(res), mod = header(res, 'Last-Modified');
     return res.text().then(function (txt) {
-      if (txt.length < 1000) return null;
+      if (txt.length < 1000 || txt.indexOf('railwaySecretaryUser') < 0 || txt.lastIndexOf('</html>') < txt.length - 200) return null;   /* AUTH-KEEP-001-R3: 손상 · 다른 페이지 저장 금지 */
       return cache.put(SHELL_KEY, new Response(txt, { headers: htmlHeaders(mod, tag) }))
         .then(function () { return { txt: txt, mod: mod }; });
     });
@@ -63,8 +63,13 @@ function downloadShell(cache) {
 }
 
 function refreshShell(force) {
+  if (shellBusy) return shellBusy;
   if (!force && Date.now() - shellCheckAt < 15000) return Promise.resolve(false);
   shellCheckAt = Date.now();
+  shellBusy = refreshShellRun().then(function (v) { shellBusy = null; return v; }, function () { shellBusy = null; return false; });
+  return shellBusy;
+}
+function refreshShellRun() {
   return openShell().then(function (o) {
     var oldTag = o.cached ? (o.cached.headers.get('X-RS-Tag') || '') : '';
     var head = oldTag
@@ -188,10 +193,10 @@ self.addEventListener('push', function (e) {
 });
 
 function pushAck(a) {
-  if (!a || !a.u || !a.id) return Promise.resolve();
+  if (!a || !a.u || !a.id || !/^https:\/\//.test(String(a.u))) return Promise.resolve();   /* AUTH-KEEP-001-R3: https 만 */
   var h = { 'Content-Type': 'application/json' };
   if (a.k) { h.apikey = a.k; h.Authorization = 'Bearer ' + a.k; }
-  function once() { return fetch(a.u, { method: 'POST', headers: h, body: JSON.stringify({ p: { id: a.id } }), cache: 'no-store' }); }
+  function once() { return fetch(a.u, { method: 'POST', headers: h, body: JSON.stringify({ p: { id: a.id } }), cache: 'no-store' }).then(function (r) { if (r && (r.status >= 500 || r.status === 429)) throw new Error('http ' + r.status); return r; }); }   /* AUTH-KEEP-001-R3: 서버 오류도 재시도 */
   return once().catch(function () {
     return new Promise(function (r) { setTimeout(r, 1500); }).then(once);
   }).catch(function () {});
