@@ -5524,6 +5524,19 @@ day = parsed ? parsed[1] + parsed[2] + parsed[3] : day;
 return 'https://nxlogis.kr/?act=SearchTrainInfo&q=' + encodeURIComponent(n) +
 '&d=' + encodeURIComponent(day) + '&h=&q2=';
 }
+/* DIA-TRAIN-001: 다이아 표 열차번호 + XROIS 열차번호 합치기 — 중복 없이, 다이아 표 순서 우선
+   XROIS 가 열차번호1 · 2 만 줄 때(첫 · 마지막 열차일 수 있음): 다이아 표를 그대로 두고, 표에 없는 열차만 그 자리에 바꿔 넣음
+   XROIS 가 그날 열차를 3개 이상 줄 때(행로 · 근무표에서 읽음): XROIS 에 있는 것만, 다이아 표 순서 → 나머지는 XROIS 순서 */
+function rsTrainsMerge(meta, xr) {
+var norm = function (a) { var o = []; (a || []).forEach(function (t) { t = String(t || '').trim(); if (t && o.indexOf(t) < 0) o.push(t); }); return o; };
+var m = norm(meta), x = norm(xr);
+if (!x.length) return m;
+if (!m.length) return x;
+if (x.length <= 2) { var out = m.slice(); x.forEach(function (t, i) { if (out.indexOf(t) < 0) { if (i < out.length) out[i] = t; else out.push(t); } }); return norm(out); }
+var base = m.filter(function (t) { return x.indexOf(t) >= 0; });
+x.forEach(function (t) { if (base.indexOf(t) < 0) base.push(t); });
+return base;
+}
 function trainLink(trainNo, explicitDateKey) {
 var n = String(trainNo || '').trim();
 if (!n) return '';
@@ -7633,11 +7646,11 @@ if (ddXi && xrNorm(ddXi.dia) === xrNorm(diaNo)) {
 if (ddXi.start && !ddXi.est) { startTime = ddXi.start; rsStartEstimated = false; }
 if (ddXi.end && !ddXi.est) { endTime = ddXi.end; rsEndEstimated = false; }
 var xt1 = ddXi.t1 || (ddXi.trains || [])[0] || '', xt2 = ddXi.t2 || (ddXi.trains || [])[1] || '';
-if (xt1) train1 = xt1;
-if (xt2) train2 = xt2;
+var ddXrList = (ddXi.trains && ddXi.trains.length) ? ddXi.trains : [xt1, xt2];   /* DIA-TRAIN-001: 덮어쓰지 않고 아래에서 합침 */
 }
 } catch (e) {}
 var train3 = info.train3 || (diaMeta && diaMeta.train3) || '';
+if (ddXrList) { var ddTl = rsTrainsMerge([train1, train2, train3], ddXrList); train1 = ddTl[0] || ''; train2 = ddTl[1] || ''; train3 = ddTl[2] || ''; }   /* DIA-TRAIN-001 */
 var workType = info.type || (diaMeta && diaMeta.type) || ((typeof rpGet === 'function' && diaNo && rpGet(diaNo)) ? rpGet(diaNo).type || '' : '');
 var tone = isStatus ? 'off' : toneOf(info.label);
 var cls = tone === 'day' ? ' t-day' : (tone === 'off' || tone === 'status') ? ' t-off' : '';
@@ -10094,6 +10107,7 @@ var gxT1 = groupXi ? (groupXi.t1 || (groupXi.trains || [])[0] || '') : '', gxT2 
 var train1 = String(gxT1 || info.train1 || (meta && meta.train1) || (groupPlan && groupPlan.trains[0]) || '').trim();
 var train2 = String((gxT1 ? gxT2 : '') || info.train2 || (meta && meta.train2) || (groupPlan && groupPlan.trains[1]) || '').trim();
 var train3 = String(info.train3 || (meta && meta.train3) || '').trim();
+if (groupXi && (gxT1 || gxT2 || (groupXi.trains || []).length)) { var gxTl = rsTrainsMerge([String(info.train1 || (meta && meta.train1) || (groupPlan && groupPlan.trains[0]) || '').trim(), String(info.train2 || (meta && meta.train2) || (groupPlan && groupPlan.trains[1]) || '').trim(), train3], (groupXi.trains && groupXi.trains.length) ? groupXi.trains : [gxT1, gxT2]); train1 = gxTl[0] || ''; train2 = gxTl[1] || ''; train3 = gxTl[2] || ''; }   /* DIA-TRAIN-001 */
 var trainDateKey = infoFromNight && typeof prevKey !== 'undefined' ? prevKey : key;
 if ((type === '야' || infoFromNight) && (train2 || train3) && trainDateKey) {
 var trainDateParts = trainDateKey.split('-').map(Number);
