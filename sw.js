@@ -2,7 +2,7 @@
    - 앱 화면(index.html) 저장 · 빠른 실행 · 뒤에서 최신본 확인
    - 백그라운드 푸시 알림
 */
-var SHELL_CACHE = 'rs-shell-v8';   /* 2026-11-28: 팀장조 순서표·근무구분 반영본 — 이름을 바꾸면 폰에 저장된 예전 화면을 지우고 새로 받음 */
+var SHELL_CACHE = 'rs-shell-v9';   /* 2026-12-04: 알림 표시 오류 수정본 — 이름을 바꾸면 폰에 저장된 예전 화면을 지우고 새로 받음 */
 var SHELL_KEY = 'app-shell';
 var NOTI_ICON = 'icon-192.png?v=7';
 
@@ -151,57 +151,103 @@ function readPrefs() {
     .then(function (r) { return r ? r.json() : {}; })
     .catch(function () { return {}; });
 }
+function writePushDiag(stage, d, extra) {
+  var row = {
+    at: Date.now(),
+    stage: String(stage || ''),
+    title: String((d && d.title) || '철도비서 알림').slice(0, 100),
+    kind: String((d && d.kind) || (d && d.pass ? 'pass' : '')).slice(0, 20),
+    tag: String((d && d.tag) || '').slice(0, 120)
+  };
+  if (extra && extra.error) row.error = String(extra.error).slice(0, 180);
+  if (extra && extra.status) row.status = Number(extra.status);
+  return caches.open('rs-prefs').then(function (c) {
+    return c.put(scopeUrl('pushdiag.json'), new Response(JSON.stringify(row), { headers: { 'Content-Type': 'application/json' } }));
+  }).catch(function () {});
+}
 
 self.addEventListener('push', function (e) {
   var d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
   var title = d.title || '철도비서 알림';
 
-  /* 알림을 받은 시각 기록 (알림 설정 화면의 '마지막으로 받은 알림') */
+  /* 수신 시각과 처리 단계를 따로 기록: 푸시 도착 / 알림 표시 / 서버 ACK */
   var mark = caches.open('rs-prefs').then(function (c) {
-    return c.put(scopeUrl('lastpush.json'), new Response(JSON.stringify({ at: Date.now(), title: title }),
-      { headers: { 'Content-Type': 'application/json' } }));
+    return Promise.all([
+      c.put(scopeUrl('lastpush.json'), new Response(JSON.stringify({ at: Date.now(), title: title }),
+        { headers: { 'Content-Type': 'application/json' } })),
+      c.put(scopeUrl('pushdiag.json'), new Response(JSON.stringify({ at: Date.now(), stage: 'received', title: title, kind: d.kind || (d.pass ? 'pass' : ''), tag: d.tag || '' }),
+        { headers: { 'Content-Type': 'application/json' } }))
+    ]);
   }).catch(function () {});
 
   var toApp = d.pass ? broadcast({ type: 'rs-pass', pass: d.pass }) : Promise.resolve();
 
   var show = readPrefs().then(function (p) {
-    var kind = d.kind || (d.pass ? 'pass' : (/^nx-/.test(d.tag || '') ? 'nx' : 'alarm'));
+    var kind = d.kind || (d.pass ? 'pass' : (/^nx-/.test(d.tag || '') ? 'nx' : /^pass-/.test(d.tag || '') ? 'pass' : 'alarm'));
     var ef = notiFor(p, kind), popup = ef.popup, sound = ef.sound, vib = ef.vib;
-    if (dndOn(p.dnd)) {   /* 방해금지 시간: 알림을 보이지 않게 (아이폰은 푸시를 받으면 꼭 띄워야 해서, 조용히 띄우고 바로 지움) */
-      return self.registration.showNotification(title, { body: d.body || '', tag: 'rs-dnd', silent: true, icon: NOTI_ICON, badge: NOTI_ICON, data: { url: self.registration.scope } })
-        .then(function () { return self.registration.getNotifications({ tag: 'rs-dnd' }); })
-        .then(function (ns) { ns.forEach(function (n) { n.close(); }); });
+    if (dndOn(p.dnd)) {
+      /* iOS Web Push는 보이지 않는 푸시를 지원하지 않음. 조용한 알림을 표시하고 닫지 않는다. */
+      return self.registration.showNotification(title, {
+        body: d.body || '',
+        tag: d.tag || 'rs-dnd',
+        renotify: false,
+        silent: true,
+        requireInteraction: false,
+        icon: NOTI_ICON,
+        badge: NOTI_ICON,
+        data: { url: self.registration.scope, pass: d.pass || null }
+      });
     }
-    return self.registration.showNotification(title, {
+    var opt = {
       body: d.body || '새로운 열차 운행 알림입니다.',
       tag: d.tag || 'alarm',
       renotify: popup,
       silent: !sound && !vib,
-      requireInteraction: popup,          /* 팝업을 끄면 알림창에만 조용히 쌓임 */
+      requireInteraction: popup,
       icon: NOTI_ICON,
       badge: NOTI_ICON,
-      vibrate: vib ? [500, 250, 500, 250, 500, 250, 500] : [],
+      data: { url: self.registration.scope, pass: d.pass || null }
+    };
+    /* 조용한 알림(silent)에 vibrate를 빈 배열로라도 넣으면 TypeError로 알림이 아예 안 뜸 */
+    if (!opt.silent) opt.vibrate = vib ? [500, 250, 500, 250, 500, 250, 500] : [];
+    return self.registration.showNotification(title, opt);
+  }).catch(function () {
+    /* 옵션 때문에 실패해도 최소 형태로 한 번 더 표시 (이것도 실패하면 아래에서 display_failed 기록) */
+    return self.registration.showNotification(title, {
+      body: d.body || '', tag: d.tag || 'alarm', icon: NOTI_ICON,
       data: { url: self.registration.scope, pass: d.pass || null }
     });
   }).then(function () {
-    /* 알림을 띄웠으면 서버에 '받았음' → 서버는 다시 보내지 않음 (못 띄웠으면 2분 뒤 다시 옴) */
-    return pushAck(d.ack);
+    return writePushDiag('displayed', d).then(function () {
+      /* ACK는 showNotification 성공 뒤에만 보낸다. HTTP 200이어도 success:false면 실패로 기록한다. */
+      return pushAck(d.ack).then(function (ack) {
+        return writePushDiag(ack && ack.ok ? 'acked' : 'ack_failed', d, ack || {});
+      });
+    });
+  }).catch(function (err) {
+    return writePushDiag('display_failed', d, { error: err && err.message || err || '알림 표시 실패' });
   });
 
   e.waitUntil(Promise.all([toApp, mark, show]));
 });
 
 function pushAck(a) {
-  if (!a || !a.u || !a.id || !/^https:\/\//.test(String(a.u))) return Promise.resolve();   /* AUTH-KEEP-001-R3: https 만 */
+  if (!a || !a.u || !a.id || !/^https:\/\//.test(String(a.u))) return Promise.resolve({ ok: false, error: 'ACK 정보 없음' });
   var h = { 'Content-Type': 'application/json' };
   if (a.k) { h.apikey = a.k; h.Authorization = 'Bearer ' + a.k; }
-  function once() { return fetch(a.u, { method: 'POST', headers: h, body: JSON.stringify({ p: { id: a.id } }), cache: 'no-store' }).then(function (r) { if (r && (r.status >= 500 || r.status === 429)) throw new Error('http ' + r.status); return r; }); }   /* AUTH-KEEP-001-R3: 서버 오류도 재시도 */
+  function once() {
+    return fetch(a.u, { method: 'POST', headers: h, body: JSON.stringify({ p: { id: a.id } }), cache: 'no-store' }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (j) {
+        if (!r.ok || !j || j.success !== true) throw new Error('ACK HTTP ' + r.status + (j && j.success === false ? ' · 기록 대상 없음' : ''));
+        return { ok: true, status: r.status };
+      });
+    });
+  }
   return once().catch(function () {
     return new Promise(function (r) { setTimeout(r, 1500); }).then(once);
-  }).catch(function () {});
+  }).catch(function (err) { return { ok: false, error: String(err && err.message || err) }; });
 }
-
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
   var data = e.notification.data || {};
