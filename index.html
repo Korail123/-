@@ -15567,13 +15567,34 @@ var days = passMyDays(c);
 api({ action: 'passcfg_save', employeeId: u.employeeId, token: u.token, trains: c.trains, stations: c.stations,
 lead: c.lead, soon: c.soon, pass: c.pass, off: passOffList(c), liveOn: passLiveOn(c), days: days }, function (r) {
 if (r && r.success) {
-try { LS.setItem(passCfgKey(), JSON.stringify(c)); LS.setItem('passSync_' + u.employeeId, JSON.stringify({ at: Date.now(), days: days })); } catch (e) {}
-if ($('pass-saved')) $('pass-saved').textContent = '저장됨';
-try { rsBgSync(); } catch (e) {}
-if (fromUi) {
-if (!rsAppIn() && (!('Notification' in window) || Notification.permission !== 'granted')) showToast('알림 설정에서 알림을 허용해야 앱이 꺼져 있어도 울려요.');
-try { pushEnsureSub(true).then(function () { pushSyncAlarms(true); }); } catch (e) {}
+/* 서버의 성공 응답만 믿지 않고 실제 저장값을 다시 읽어 확인한다.
+   기존 서버 RPC가 stations/days/알림 스위치를 누락 저장하는 경우 조용히 성공 처리하지 않는다. */
+api({ action: 'passcfg_get', employeeId: u.employeeId, token: u.token }, function (vr) {
+var saved = vr && vr.success && vr.cfg ? vr.cfg : null;
+function sameList(a, b) {
+  a = Array.isArray(a) ? a.map(function(x){ return String(x); }).sort() : [];
+  b = Array.isArray(b) ? b.map(function(x){ return String(x); }).sort() : [];
+  return JSON.stringify(a) === JSON.stringify(b);
 }
+var verified = !!saved && sameList(saved.trains, c.trains) && sameList(saved.stations, c.stations) &&
+  (saved.soon !== false) === (c.soon !== false) && (saved.pass !== false) === (c.pass !== false) &&
+  sameList(saved.days && saved.days.map ? saved.days.map(function(x){ return String(x.date || '') + '|' + passTrainKey(x.train); }) : [],
+           days.map(function(x){ return String(x.date || '') + '|' + passTrainKey(x.train); }));
+/* 로컬 설정은 보존하되, 서버 반영 여부는 분리해서 표시 */
+try { LS.setItem(passCfgKey(), JSON.stringify(c)); } catch (e) {}
+if (verified) {
+  try { LS.setItem('passSync_' + u.employeeId, JSON.stringify({ at: Date.now(), days: days })); } catch (e) {}
+  if ($('pass-saved')) $('pass-saved').textContent = '서버 저장 확인됨';
+  try { rsBgSync(); } catch (e) {}
+  if (fromUi) {
+    if (!rsAppIn() && (!('Notification' in window) || Notification.permission !== 'granted')) showToast('알림 설정에서 알림을 허용해야 앱이 꺼져 있어도 울려요.');
+    try { pushEnsureSub(true).then(function () { pushSyncAlarms(true); }); } catch (e) {}
+  }
+} else {
+  if ($('pass-saved')) $('pass-saved').textContent = '서버 저장 확인 실패 · 설정은 이 기기에 보관됨';
+  if (fromUi) showToast('설정은 기기에 보관했지만 서버 저장값이 일치하지 않아요. 로그아웃하거나 앱을 닫기 전에 서버 저장을 확인해야 합니다.');
+}
+});
 } else if ($('pass-saved')) $('pass-saved').textContent = (r && r.message) || '저장하지 못했습니다.';
 });
 }
