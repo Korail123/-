@@ -184,7 +184,7 @@ self.addEventListener('push', function (e) {
   var toApp = d.pass ? broadcast({ type: 'rs-pass', pass: d.pass }) : Promise.resolve();
 
   var show = readPrefs().then(function (p) {
-    var kind = d.kind || (d.pass ? 'pass' : (/^nx-/.test(d.tag || '') ? 'nx' : 'alarm'));
+    var kind = d.kind || (d.pass ? 'pass' : (/^nx-/.test(d.tag || '') ? 'nx' : /^pass-/.test(d.tag || '') ? 'pass' : 'alarm'));
     var ef = notiFor(p, kind), popup = ef.popup, sound = ef.sound, vib = ef.vib;
     if (dndOn(p.dnd)) {
       /* iOS Web Push는 보이지 않는 푸시를 지원하지 않음. 조용한 알림을 표시하고 닫지 않는다. */
