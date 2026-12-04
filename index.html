@@ -14912,7 +14912,11 @@ var PUSH_DAYS = 21;
 var pushSwReg = null;
 var pushSyncBusy = false;
 function pushSupported() {
-return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext;
+var ok = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext;
+if (!ok) return false;
+/* iOS/iPadOS Web Push는 홈 화면에 설치한 웹앱에서만 지원 */
+if (typeof permIsIOS === 'function' && permIsIOS() && typeof permIsStandalone === 'function' && !permIsStandalone()) return false;
+return true;
 }
 function pushKeyBytes(b64u) {
 var s = String(b64u).replace(/-/g, '+').replace(/_/g, '/');
@@ -15017,48 +15021,52 @@ try { r.update(); } catch (e) {}
 }, 1500);
 });
 })();
+function pushClientDiag(stage, detail) {
+try { window.__rsPushClientDiag = { at: Date.now(), stage: String(stage || ''), detail: String(detail || '').slice(0, 180) }; } catch (e) {}
+}
 function pushRegisterSW() {
 if (pushSwReg) return Promise.resolve(pushSwReg);
 if (!pushSupported()) return Promise.resolve(null);
 return navigator.serviceWorker.register('sw.js').then(function (r) { pushSwReg = r; return r; })
-.catch(function () { return null; });
+.catch(function (e) { pushClientDiag('service-worker-register', e && e.message || e || '등록 실패'); return null; });
 }
 function pushEnsureSub(interactive, noCreate) {
-if (!pushSupported()) return Promise.resolve(null);
-var permP;
-if (Notification.permission === 'granted') permP = Promise.resolve('granted');
-else if (interactive && Notification.permission === 'default') {
-try {
-var r = Notification.requestPermission();          /* 버튼을 누른 순간 바로 요청해야 아이폰에서도 뜸 */
-permP = (r && r.then) ? r : Promise.resolve(Notification.permission);
-} catch (e) { permP = Promise.resolve(Notification.permission); }
-} else permP = Promise.resolve(Notification.permission);
-return permP.then(function (perm) {
-if (perm !== 'granted') return null;
+if (!pushSupported()) { pushClientDiag('unsupported', 'iOS는 홈 화면 PWA, HTTPS 및 Push API가 필요합니다.'); return Promise.resolve(null); }
+if (Notification.permission === 'denied') { pushClientDiag('permission-denied', '기기 알림 권한이 차단되어 있습니다.'); return Promise.resolve(null); }
 return pushRegisterSW().then(function (reg) {
-if (!reg) return null;
-return (navigator.serviceWorker.ready || Promise.resolve(reg)).then(function (ready) {
+if (!reg) throw new Error('서비스워커 등록 실패');
+return navigator.serviceWorker.ready.then(function (ready) {
 reg = ready || reg;
 return reg.pushManager.getSubscription().then(function (sub) {
 if (sub || noCreate) return sub;
+if (Notification.permission !== 'granted' && !interactive) return null;
+/* iOS WebKit은 권한 프롬프트가 사용자 동작의 활성화를 소비할 수 있음.
+   별도의 권한 요청 함수를 먼저 호출하지 않고, 사용자 탭에서
+   PushManager.subscribe()가 직접 권한을 요청하도록 한다. */
 return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyBytes(PUSH_VAPID_PUBLIC) });
 });
 });
 }).then(function (sub) {
-if (!sub) return null;
+if (!sub) { pushClientDiag('subscription-missing', Notification.permission === 'default' ? '알림 등록 버튼을 눌러 권한을 허용해주세요.' : '기기 푸시 구독이 없습니다.'); return null; }
 var u = getCurrentUser();
-if (!u.token) return null;
+if (!u || !u.token || !u.employeeId) { pushClientDiag('login-missing', '로그인 세션이 없습니다.'); return null; }
 var json = sub.toJSON ? sub.toJSON() : JSON.parse(JSON.stringify(sub));
 var mark = u.employeeId + '|' + json.endpoint;
-if (LS.getItem('pushSubMark') === mark) return sub;
+/* 서버에서 구독이 지워져도 폰에는 '등록함' 표식이 남음 → 직접 누른 때와 6시간마다 다시 등록 */
+var known = LS.getItem('pushSubMark') === mark;
+var fresh = Date.now() - Number(LS.getItem('pushSubAt') || 0) < 6 * 3600000;
+if (known && fresh && !interactive) { pushClientDiag('device-subscription', '기기 구독이 있고 서버 등록 표식도 일치합니다.'); return sub; }
 return new Promise(function (res) {
 api({ action: 'pushSubscribe', employeeId: u.employeeId, token: u.token, sub: json, ua: navigator.userAgent }, function (r) {
-if (r && r.success) { try { LS.setItem('pushSubMark', mark); LS.removeItem('pushSig_' + u.employeeId); LS.removeItem('pushWatchSig_' + u.employeeId); } catch (e) {} res(sub); }
-else res(null);
+if (r && r.success) {
+try { LS.setItem('pushSubMark', mark); LS.setItem('pushSubAt', String(Date.now())); LS.removeItem('pushSig_' + u.employeeId); LS.removeItem('pushWatchSig_' + u.employeeId); } catch (e) {}
+pushClientDiag('server-subscribe-ok', 'Supabase 구독 등록 성공'); res(sub);
+} else {
+pushClientDiag('server-subscribe-failed', (r && (r.message || r.errorCode)) || '서버가 구독 등록을 거부했습니다.'); res(known ? sub : null);   /* 이미 등록한 기기의 재확인 실패는 기존 등록으로 계속 */
+}
 });
 });
-});
-}).catch(function () { return null; });
+}).catch(function (e) { pushClientDiag('subscribe-error', e && e.message || e || '푸시 구독 실패'); return null; });
 }
 function pushAlarmList(cfg) {
 var list = [];
@@ -15095,7 +15103,9 @@ var nxOn = getNxCfg().on;
 if (Notification.permission !== 'granted') return;
 pushSyncBusy = true;
 var midOn = getMidCfg().on;
-pushEnsureSub(false, !cfg.on && !nxOn && !midOn).then(function (sub) {      /* 출근 알람·도중출무·운휴 알림이 모두 꺼져 있으면 새로 등록하지 않음 */
+var pc = passCfgLocal();
+var passOn = !!(pc && pc.trains && pc.trains.length && pc.stations && pc.stations.length && (pc.soon !== false || pc.pass !== false));
+pushEnsureSub(false, !cfg.on && !nxOn && !midOn && !passOn).then(function (sub) {      /* 출근 알람·도중출무·운휴·통과/도착 알림이 모두 꺼져 있으면 새로 등록하지 않음 */
 if (!sub) { pushSyncBusy = false; return; }
 var jobs = 2;
 function doneOne() { if (--jobs <= 0) pushSyncBusy = false; }
@@ -15157,11 +15167,11 @@ showToast('알림이 차단돼 있어요. 휴대폰 설정에서 허용해주세
 return;
 }
 pushEnsureSub(true).then(function (sub) {
-if (!sub) { showToast('알림 등록 실패 · sw.js 파일을 확인해주세요.'); return; }
+if (!sub) { var pd = window.__rsPushClientDiag; showToast('알림 등록 실패' + (pd && pd.detail ? ' · ' + pd.detail : ' · 권한·서비스워커·구독을 확인해주세요.')); return; }
 var u = getCurrentUser();
 api({ action: 'pushTest', employeeId: u.employeeId, token: u.token, endpoint: sub.endpoint }, function (r) {
 if (r && r.success) showToast('1분 안에 알림이 와요. 앱을 닫아보세요.');
-else { try { LS.removeItem('pushSubMark'); } catch (e) {} showToast('테스트 요청에 실패했습니다. 잠시 후 다시 시도해주세요.'); }
+else { try { LS.removeItem('pushSubMark'); } catch (e) {} showToast('서버 테스트 실패: ' + ((r && (r.errorCode || r.message)) || '구독 상태를 확인해주세요.')); }
 });
 });
 }
@@ -15440,6 +15450,7 @@ try { nxCollectTrains(1).forEach(function (x) { if (!x.link && off.indexOf(passT
 (cfg && Array.isArray(cfg.trains) ? cfg.trains : []).forEach(function (train) { add(train, today); });
 return out;
 }
+/* IOS-PUSH-001: 서버에는 오늘~모레 근무표 열차까지 올림 → 아이폰·웹앱을 그날 안 열어도 서버가 감시 (화면·감시 로직은 passMyDays 그대로) */
 function passSyncDays(cfg) {
 var out = passMyDays(cfg), seen = {}, off = passOffList(cfg);
 out.forEach(function (x) { seen[x.date + '|' + x.train] = 1; });
@@ -15574,34 +15585,13 @@ var days = passSyncDays(c);
 api({ action: 'passcfg_save', employeeId: u.employeeId, token: u.token, trains: c.trains, stations: c.stations,
 lead: c.lead, soon: c.soon, pass: c.pass, off: passOffList(c), liveOn: passLiveOn(c), days: days }, function (r) {
 if (r && r.success) {
-/* 서버의 성공 응답만 믿지 않고 실제 저장값을 다시 읽어 확인한다.
-   기존 서버 RPC가 stations/days/알림 스위치를 누락 저장하는 경우 조용히 성공 처리하지 않는다. */
-api({ action: 'passcfg_get', employeeId: u.employeeId, token: u.token }, function (vr) {
-var saved = vr && vr.success && vr.cfg ? vr.cfg : null;
-function sameList(a, b) {
-  a = Array.isArray(a) ? a.map(function(x){ return String(x); }).sort() : [];
-  b = Array.isArray(b) ? b.map(function(x){ return String(x); }).sort() : [];
-  return JSON.stringify(a) === JSON.stringify(b);
+try { LS.setItem(passCfgKey(), JSON.stringify(c)); LS.setItem('passSync_' + u.employeeId, JSON.stringify({ at: Date.now(), days: days })); } catch (e) {}
+if ($('pass-saved')) $('pass-saved').textContent = '저장됨';
+try { rsBgSync(); } catch (e) {}
+if (fromUi) {
+if (!rsAppIn() && (!('Notification' in window) || Notification.permission !== 'granted')) showToast('알림 설정에서 알림을 허용해야 앱이 꺼져 있어도 울려요.');
+try { pushEnsureSub(true).then(function () { pushSyncAlarms(true); }); } catch (e) {}
 }
-var verified = !!saved && sameList(saved.trains, c.trains) && sameList(saved.stations, c.stations) &&
-  (saved.soon !== false) === (c.soon !== false) && (saved.pass !== false) === (c.pass !== false) &&
-  sameList(saved.days && saved.days.map ? saved.days.map(function(x){ return String(x.date || '') + '|' + passTrainKey(x.train); }) : [],
-           days.map(function(x){ return String(x.date || '') + '|' + passTrainKey(x.train); }));
-/* 로컬 설정은 보존하되, 서버 반영 여부는 분리해서 표시 */
-try { LS.setItem(passCfgKey(), JSON.stringify(c)); } catch (e) {}
-if (verified) {
-  try { LS.setItem('passSync_' + u.employeeId, JSON.stringify({ at: Date.now(), days: days })); } catch (e) {}
-  if ($('pass-saved')) $('pass-saved').textContent = '서버 저장 확인됨';
-  try { rsBgSync(); } catch (e) {}
-  if (fromUi) {
-    if (!rsAppIn() && (!('Notification' in window) || Notification.permission !== 'granted')) showToast('알림 설정에서 알림을 허용해야 앱이 꺼져 있어도 울려요.');
-    try { pushEnsureSub(true).then(function () { pushSyncAlarms(true); }); } catch (e) {}
-  }
-} else {
-  if ($('pass-saved')) $('pass-saved').textContent = '서버 저장 확인 실패 · 설정은 이 기기에 보관됨';
-  if (fromUi) showToast('설정은 기기에 보관했지만 서버 저장값이 일치하지 않아요. 로그아웃하거나 앱을 닫기 전에 서버 저장을 확인해야 합니다.');
-}
-});
 } else if ($('pass-saved')) $('pass-saved').textContent = (r && r.message) || '저장하지 못했습니다.';
 });
 }
@@ -18833,8 +18823,10 @@ return;
 backgroundPushTestStatus(resultId, '서비스워커·푸시 구독을 확인하고 있습니다…', false);
 pushEnsureSub(true).then(function (sub) {
 if (!sub) {
-backgroundPushTestStatus(resultId, '푸시 등록 실패: 알림 권한, 서비스워커(sw.js), 로그인 토큰을 확인해주세요.', true);
-showToast('푸시 등록에 실패했습니다. 알림 권한과 sw.js를 확인해주세요.');
+var pd = window.__rsPushClientDiag;
+var detail = pd && pd.detail ? ' · ' + pd.detail : '';
+backgroundPushTestStatus(resultId, '푸시 등록 실패: ' + ((pd && pd.stage) || 'unknown') + detail, true);
+showToast('푸시 등록에 실패했습니다.' + detail);
 return;
 }
 var u = getCurrentUser();
@@ -19451,10 +19443,15 @@ opt = opt || {};
 opt.renotify = true;
 opt.icon = opt.icon || 'icon-192.png?v=7';
 opt.silent = !np.sound && !np.vib;                        /* 소리·진동 모두 끄면 조용한 알림 */
-opt.vibrate = np.vib ? [500, 250, 500, 250, 500] : [];
+if (opt.silent) delete opt.vibrate;                       /* silent + vibrate는 TypeError → 알림이 안 뜸 */
+else opt.vibrate = np.vib ? [500, 250, 500, 250, 500] : [];
+opt.tag = opt.tag || 'rs-app';                            /* renotify는 tag 필수 */
+function viaPage() { try { new Notification(title, opt); } catch (e) {} }   /* 안드로이드 · 아이폰 웹앱은 이 방식 미지원 */
+function viaSw(reg) { var r = reg.showNotification(title, opt); if (r && r.catch) r.catch(function (e) { pushClientDiag('show-failed', e && e.message || e); }); }
 try {
-if (pushSwReg && pushSwReg.showNotification) { var r = pushSwReg.showNotification(title, opt); if (r && r.catch) r.catch(function () {}); }
-else new Notification(title, opt);
+if (pushSwReg && pushSwReg.showNotification) viaSw(pushSwReg);
+else if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(function (reg) { if (reg && reg.showNotification) viaSw(reg); else viaPage(); }).catch(viaPage);
+else viaPage();
 } catch (e) {}
 }
 function notiPrefsRender() {
@@ -19551,7 +19548,9 @@ appAudioUnlock();
 function permIsIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
 function permIsStandalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
 function permSet(id, text, cls) { var el = $(id); if (!el) return; el.textContent = text; el.className = cls || ''; }
+var permPushCheckSeq = 0;
 function permRender() {
+var permSeq = ++permPushCheckSeq;
 var ios = permIsIOS(), sa = permIsStandalone();
 var hasN = 'Notification' in window;
 var perm = hasN ? Notification.permission : 'unsupported';
@@ -19564,8 +19563,28 @@ permSet('perm-sound', perm === 'granted' ? '허용됨' : '허용 필요', perm =
 if (ios) permSet('perm-vib', '폰 설정', 'mid');
 else if (navigator.vibrate) permSet('perm-vib', '사용 가능', 'ok');
 else permSet('perm-vib', '지원 안 함', 'no');
-var pushOk = perm === 'granted' && typeof pushSupported === 'function' && pushSupported();
-permSet('perm-push', pushOk ? (LS.getItem('pushSubMark') ? '등록됨' : '허용됨') : (ios && !sa ? '홈 화면 앱' : '허용 필요'), pushOk ? 'ok' : 'mid');
+var pushOk = !rsAppIn() && perm === 'granted' && typeof pushSupported === 'function' && pushSupported();
+permSet('perm-push', pushOk ? '기기 구독 확인 중' : (ios && !sa ? '홈 화면 앱' : '허용 필요'), 'mid');
+if (pushOk) {
+var currentUser = getCurrentUser() || {}, checkEmp = currentUser.employeeId || '';
+pushRegisterSW().then(function (reg) {
+if (!reg) throw new Error('서비스워커 등록 실패');
+return navigator.serviceWorker.ready.then(function (ready) {
+var activeReg = ready || reg;
+return activeReg.pushManager ? activeReg.pushManager.getSubscription() : null;
+});
+}).then(function (sub) {
+if (permSeq !== permPushCheckSeq) return;
+var latestUser = getCurrentUser() || {};
+if (checkEmp && latestUser.employeeId !== checkEmp) return;
+if (!sub) { permSet('perm-push', '기기 구독 없음', 'no'); return; }
+var expectedMark = checkEmp + '|' + sub.endpoint;
+var hasRegistrationMark = !!checkEmp && LS.getItem('pushSubMark') === expectedMark;
+permSet('perm-push', hasRegistrationMark ? '기기 구독 있음 · 서버 등록 이력' : '기기 구독 있음 · 서버 등록 확인 필요', hasRegistrationMark ? 'ok' : 'mid');
+}).catch(function () {
+if (permSeq === permPushCheckSeq) permSet('perm-push', '구독 상태 확인 실패', 'no');
+});
+}
 if (rsAppIn()) {   /* 안드로이드 앱: 앱이 직접 알림·알람을 띄움 (브라우저 권한과 무관) */
 perm = 'granted';
 permSet('perm-noti', '앱 알림', 'ok'); permSet('perm-sound', '앱 알람', 'ok'); permSet('perm-vib', '사용 가능', 'ok');
@@ -19660,14 +19679,22 @@ function pushLastRender() {
 var el = $('push-last');
 if (el && rsAppIn()) { el.innerHTML = ''; el.style.display = 'none'; return; }
 if (!el || !('caches' in window)) return;
-caches.open('rs-prefs').then(function (c) { return c.match(new URL('lastpush.json', location.href).href); })
-.then(function (r) { return r ? r.json() : null; })
-.then(function (j) {
+caches.open('rs-prefs').then(function (c) {
+return Promise.all([
+c.match(new URL('lastpush.json', location.href).href).then(function (r) { return r ? r.json() : null; }),
+c.match(new URL('pushdiag.json', location.href).href).then(function (r) { return r ? r.json() : null; })
+]);
+}).then(function (rows) {
+var j = rows[0], dg = rows[1];
 if (!j || !j.at) { el.innerHTML = '앱이 꺼져 있을 때 받은 알림: <b>아직 없음</b>'; return; }
 var d = new Date(j.at + 9 * 3600000);
-el.innerHTML = '앱이 꺼져 있을 때 마지막으로 받은 알림: <b>' + (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + ' ' +
+var labels = { received: '푸시 도착 · 표시 처리 중', displayed: '알림 표시 성공', acked: '알림 표시 및 서버 확인 완료', ack_failed: '알림 표시 성공 · 서버 확인 실패(재전송 대기)', display_failed: '푸시는 도착했지만 알림 표시 실패' };
+var state = dg && dg.stage ? (labels[dg.stage] || dg.stage) : '표시 상태 기록 없음';
+var detail = dg && dg.error ? '<br><span style="color:#c45b35">오류: ' + esc(dg.error) + '</span>' : '';
+el.innerHTML = '앱이 꺼져 있을 때 마지막으로 받은 푸시: <b>' + (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + ' ' +
 pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()) + ':' + pad2(d.getUTCSeconds()) + '</b> · ' + esc(j.title || '') +
-'<br><span style="color:#8a96a8">꺼진 상태 테스트를 누르고 앱을 닫은 뒤 1분 후에 다시 열어, 이 시각이 바로 그때로 찍혔는지 보세요. 앱을 연 시각으로 찍히면 휴대폰이 알림을 막고 있다가 늦게 준 거예요.</span>';
+'<br><b>처리 상태: ' + esc(state) + '</b>' + detail +
+'<br><span style="color:#8a96a8">테스트 후 앱을 다시 열어 확인하세요. 푸시 도착과 실제 알림 표시·서버 확인 단계를 구분합니다.</span>';
 }).catch(function () {});
 }
 function closePermPanel() { $('perm-panel').classList.remove('active'); permRender(); notiPrefsRender(); }
@@ -32749,7 +32776,8 @@ $('dnd-from').innerHTML = dndOpts(c.from); $('dnd-to').innerHTML = dndOpts(c.to)
 document.querySelector('#dnd-panel .dnd-time').classList.toggle('off', !c.on);
 var st = $('dnd-state'), now = dndNow();
 st.className = 'dnd-state' + (now ? ' on' : '');
-st.textContent = !c.on ? '꺼져 있어요. 켜면 ' + c.from + ' ~ ' + c.to + ' 동안 알림이 꺼져요.' : now ? '🌙 지금 방해금지 중이에요 (' + c.to + '까지 알림 꺼짐)' : '⏰ ' + c.from + '부터 ' + c.to + '까지 알림이 꺼져요.' + (dndMin(c.from) > dndMin(c.to) ? ' (다음 날 아침까지)' : '');
+var dndEffect = rsAppIn() ? '앱 알림·소리·진동을 차단해요.' : '푸시는 소리 없이 알림센터에 남아요.';
+st.textContent = !c.on ? '꺼져 있어요. 켜면 ' + c.from + ' ~ ' + c.to + ' 동안 ' + dndEffect : now ? '🌙 지금 방해금지 중이에요 (' + c.to + '까지 ' + dndEffect + ')' : '⏰ ' + c.from + '부터 ' + c.to + '까지 ' + dndEffect + (dndMin(c.from) > dndMin(c.to) ? ' (다음 날 아침까지)' : '');
 }
 function openDnd() { dndRender(); $('dnd-panel').classList.add('active'); try { applyAppIcons(document); } catch (e) {} }
 function closeDnd() { $('dnd-panel').classList.remove('active'); }
