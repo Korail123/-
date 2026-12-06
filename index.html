@@ -1434,6 +1434,14 @@ body{padding-bottom:84px}
 .rv-msg{display:none;color:#ddd;font-size:14px;text-align:center;padding:40px 16px}
 .rv-hint{flex:none;text-align:center;color:#9aa5b4;font-size:11px;padding:6px 0 8px}
 .vac-panel{background:#f0f4f9;border-radius:16px;padding:8px 6px;margin-bottom:10px}
+.vac-bal{background:#fff;border:1px solid #e1e9f4;border-radius:16px;padding:12px 14px 10px;margin-bottom:10px;color:#1b2b45;box-shadow:0 2px 8px rgba(20,60,110,.05)}
+.vac-bal:empty{display:none}.vb-empty{font-size:13px;color:#3e4d63;text-align:center;padding:4px 0}
+.vb-top{display:flex;align-items:baseline;justify-content:space-between}.vb-l{font-size:14px;font-weight:800}
+.vb-n{font-size:30px;font-weight:900;color:#2a63b8;font-variant-numeric:tabular-nums}.vb-n small{font-size:14px;margin-left:2px}.vb-n.vb-neg{color:#c2553f}
+.vb-row{display:flex;justify-content:space-between;gap:6px;margin-top:4px;font-size:12.5px;color:#3e4d63}.vb-row b{color:#1b2b45}.vb-row em{font-style:normal;color:#9a5208;font-weight:800}.vb-row small{font-size:10.5px;color:#6b7a90}
+.vb-info{margin-top:6px;font-size:12px;color:#3e4d63;line-height:1.5}
+.vb-adj{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed #dbe4f0;font-size:11px;color:#6b7a90;line-height:1.4}
+.vb-step{display:flex;gap:4px;flex:none}.vb-step button{width:34px;height:30px;border:1px solid #c9d6e8;border-radius:8px;background:#f5f8fc;color:#1b2b45;font:inherit;font-size:16px;font-weight:800;cursor:pointer}
 .vac-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .vac-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:11px 2px;border:2px solid #e3e9f1;border-radius:16px;background:#fff;cursor:pointer;min-width:0;-webkit-tap-highlight-color:transparent}
 .vac-card-name{font-size:clamp(12px,3.8vw,16px);font-weight:bold;white-space:nowrap}
@@ -2426,6 +2434,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
     <button type="button" class="sch-nav plain" onclick="changeVacYear(1)">▶&#xFE0E;</button>
   </div>
   <div id="vac-status" class="status-message" style="margin-top:0"></div>
+  <div id="vac-bal" class="vac-bal"></div>
   <div class="vac-panel">
     <div id="vac-cards" class="vac-grid"></div>
   </div>
@@ -4602,7 +4611,7 @@ return snapAutoValid(ov, key, { employeeId: empId, seq: seq, anchor: anchor, nam
 - 야간+비번 휴가 = 1일
 - 야간 휴가 + 비번 다음 날 주간이 같은 종류 휴가 = 야간·비번·주간 합쳐 3일
 - 종류가 다르면 각각 1일 */
-function computeLeaveUsage(year) {
+function computeLeaveUsage(year, fromKey, toKey) {   /* VAC-BAL-001: fromKey · toKey를 주면 그 기간으로 셈 */
 var res = { counts: {}, total: 0, others: {} };   /* others: 휴가 종류가 아닌 근무상태(휴무 · 비번 등) — 휴가 총계에서 제외 */
 if (!snapshotUsable()) return res;
 var raw = snapshot.raw;
@@ -4613,8 +4622,8 @@ for (var i = 0; i < raw.members.length; i++) {
 if (raw.members[i].employeeId === myId) { mb = raw.members[i]; break; }
 }
 if (!mb) return res;
-var startKey = year + '-01-01';
-var endKey = year + '-12-31';
+var startKey = fromKey || year + '-01-01';
+var endKey = toKey || year + '-12-31';
 var keys = snapDateKeys(snapShiftKey(startKey, -3), endKey);
 var consumed = {};
 function ownStatus(k) {
@@ -10981,6 +10990,34 @@ res[vk].push(keys[n]);
 }
 return res;
 }
+function vacAddMonths(y, m, d, n) {   /* 그 달에 그 날이 없으면 말일 (예: 1/31 + 1개월 = 2/28) */
+var t = new Date(Date.UTC(y, m - 1 + n, 1)), last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+return t.getUTCFullYear() + '-' + ('0' + (t.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + Math.min(d, last)).slice(-2);
+}
+function vacBalance(joinDate, todayKey) {   /* VAC-BAL-001: 근로기준법 제60조 입사일 기준 어림 (1년 미만: 1개월 개근마다 1일 · 최대 11일 / 1년마다 15일 + 3년차부터 2년마다 1일 · 최대 25일) */
+var m = String(joinDate || '').match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return null;
+var y = +m[1], mo = +m[2], d = +m[3], jk = m[1] + '-' + m[2] + '-' + m[3]; if (todayKey < jk) return null;
+var n = 0; while (n < 60 && vacAddMonths(y, mo, d, (n + 1) * 12) <= todayKey) n++;   /* 다 채운 햇수 */
+var from = vacAddMonths(y, mo, d, n * 12), next = vacAddMonths(y, mo, d, (n + 1) * 12), to = snapShiftKey(next, -1), r = { years: n, from: from, to: to, nextYear: next };
+if (n === 0) { var k = 0; while (k < 11 && vacAddMonths(y, mo, d, k + 1) <= todayKey) k++; r.granted = k; r.nextMonth = k < 11 ? vacAddMonths(y, mo, d, k + 1) : ''; r.nextGrant = 15; }
+else { r.granted = Math.min(25, 15 + Math.floor((n - 1) / 2)); r.nextGrant = Math.min(25, 15 + Math.floor(n / 2)); }
+return r;
+}
+function vacAdjKey() { return 'rs_vac_adj_' + getCurrentUser().employeeId; }
+function vacAdj(delta) { var v = 0; try { v = parseFloat(LS.getItem(vacAdjKey())) || 0; } catch (e) {} v = Math.max(-30, Math.min(30, Math.round((v + delta) * 2) / 2)); try { if (v) LS.setItem(vacAdjKey(), String(v)); else LS.removeItem(vacAdjKey()); } catch (e) {} renderVacBalance(); }
+function renderVacBalance() {
+var el = $('vac-bal'); if (!el) return;
+var t = todayKST(), tk = t.y + '-' + ('0' + (t.m + 1)).slice(-2) + '-' + ('0' + t.d).slice(-2), pf = getMyProfile(t.y), b = vacBalance(pf.joinDate, tk);
+if (!b) { el.innerHTML = '<div class="vb-empty">마이페이지에 <b>입사일</b>을 넣으면 남은 연차를 계산해 드려요.</div>'; return; }
+var used = (computeLeaveUsage(t.y, b.from, b.to).counts['연차']) || 0, adj = 0; try { adj = parseFloat(LS.getItem(vacAdjKey())) || 0; } catch (e) {}
+var left = b.granted + adj - used, md = function (k) { var p = k.split('-'); return (+p[0] !== t.y ? p[0].slice(2) + '년 ' : '') + (+p[1]) + '월 ' + (+p[2]) + '일'; };
+var info = b.years === 0 ? ('입사 1년 미만 · 1개월 개근마다 1일' + (b.nextMonth ? ' · 다음 <b>' + md(b.nextMonth) + '</b> +1일' : ''))
+  : ('근속 ' + b.years + '년 · ' + b.granted + '일 발생');
+el.innerHTML = '<div class="vb-top"><span class="vb-l">남은 연차</span><b class="vb-n' + (left < 0 ? ' vb-neg' : '') + '">' + (Math.round(left * 10) / 10) + '<small>일</small></b></div>' +
+'<div class="vb-row"><span>발생 <b>' + b.granted + '</b>' + (adj ? ' <em>' + (adj > 0 ? '+' : '') + adj + '</em>' : '') + '</span><span>사용 <b>' + used + '</b> <small>(예정 포함)</small></span><span>기한 <b>' + md(b.to) + '</b></span></div>' +
+'<div class="vb-info">' + info + ' · <b>' + md(b.nextYear) + '</b>에 ' + b.nextGrant + '일 새로 발생</div>' +
+'<div class="vb-adj"><span>근로기준법 입사일 기준 어림이에요. 회사 기준과 다르면 맞춰 주세요</span><span class="vb-step"><button type="button" onclick="vacAdj(-0.5)" aria-label="발생 일수 0.5일 줄이기">−</button><button type="button" onclick="vacAdj(0.5)" aria-label="발생 일수 0.5일 늘리기">＋</button></span></div>';
+}
 function selectVacType(key) {
 vacSel = key;
 var list = computeLeaveDates(vacYear)[key] || [];
@@ -11017,6 +11054,7 @@ $('vac-cal-wrap').style.display = 'none';
 return;
 }
 var usage = computeLeaveUsage(vacYear);
+try { renderVacBalance(); } catch (e) {}   /* VAC-BAL-001 */
 if (!vacTypeByKey(vacSel)) {   /* 처음엔 올해 사용한 첫 종류(없으면 연차) */
 vacSel = VAC_TYPES[0].key;
 for (var j = 0; j < VAC_TYPES.length; j++) if (usage.counts[VAC_TYPES[j].key]) { vacSel = VAC_TYPES[j].key; break; }
@@ -33480,7 +33518,7 @@ var BK_SET_USER = [   /* 이 폰에 '이름_사번'으로 저장되는 사용자
 'rs_myroutes_', 'rs_myroute_dates_', 'rs_tempdia_', 'rs_swap_layer_',
 'alarmCfg_', 'notiPrefs_', 'midCfg_', 'nxCfg_', 'nxView_', 'nxAck_', 'passCfg_', 'passSync_', 'rs_feed_',
 'briefOn_', 'briefParts_', 'briefWx_', 'briefDay_', 'noticeSeen_', 'rs_onb_done_',
-'favMenu_', 'animPrefs_', 'rs_gfolders_', 'rs_mark_order_', 'mpCollapsed_', 'rs_wgline_',
+'favMenu_', 'animPrefs_', 'rs_vac_adj_', 'rs_gfolders_', 'rs_mark_order_', 'mpCollapsed_', 'rs_wgline_',
 'rs_xr_info_', 'rs_xr_kept_', 'rs_xr_pending_', 'rs_xr_spec_', 'rs_xr_mid_', 'rs_xr_midMeta_', 'rs_xr_gplan_', 'rs_xr_weekFill_', 'rs_xr_seen_'
 ];
 var BK_SET_GLOBAL = [   /* 이 폰 공통 화면 설정 */
