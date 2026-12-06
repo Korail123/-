@@ -11004,7 +11004,12 @@ else { r.granted = Math.min(25, 15 + Math.floor((n - 1) / 2)); r.nextGrant = Mat
 return r;
 }
 function vacAdjKey() { return 'rs_vac_adj_' + getCurrentUser().employeeId; }
-function vacAdj(delta) { var v = 0; try { v = parseFloat(LS.getItem(vacAdjKey())) || 0; } catch (e) {} v = Math.max(-30, Math.min(30, Math.round((v + delta) * 2) / 2)); try { if (v) LS.setItem(vacAdjKey(), String(v)); else LS.removeItem(vacAdjKey()); } catch (e) {} renderVacBalance(); }
+function vacAdj(delta) { var v = 0; try { v = parseFloat(LS.getItem(vacAdjKey())) || 0; } catch (e) {} v = Math.max(-30, Math.min(30, Math.round((v + delta) * 2) / 2)); try { if (v) LS.setItem(vacAdjKey(), String(v)); else LS.removeItem(vacAdjKey()); } catch (e) {} try { renderVacation(); } catch (e) { renderVacBalance(); } }
+function vacLeftNow() {   /* VAC-BAL-001: 지금 기준 남은 연차 { left, used, granted, adj, b } (입사일 없으면 null) */
+var t = todayKST(), tk = t.y + '-' + ('0' + (t.m + 1)).slice(-2) + '-' + ('0' + t.d).slice(-2), b = vacBalance(getMyProfile(t.y).joinDate, tk); if (!b) return null;
+var used = (computeLeaveUsage(t.y, b.from, b.to).counts['연차']) || 0, adj = 0; try { adj = parseFloat(LS.getItem(vacAdjKey())) || 0; } catch (e) {}
+return { left: Math.round((b.granted + adj - used) * 10) / 10, used: used, granted: b.granted, adj: adj, b: b };
+}
 function renderVacBalance() {
 var el = $('vac-bal'); if (!el) return;
 var t = todayKST(), tk = t.y + '-' + ('0' + (t.m + 1)).slice(-2) + '-' + ('0' + t.d).slice(-2), pf = getMyProfile(t.y), b = vacBalance(pf.joinDate, tk);
@@ -11059,7 +11064,7 @@ if (!vacTypeByKey(vacSel)) {   /* 처음엔 올해 사용한 첫 종류(없으�
 vacSel = VAC_TYPES[0].key;
 for (var j = 0; j < VAC_TYPES.length; j++) if (usage.counts[VAC_TYPES[j].key]) { vacSel = VAC_TYPES[j].key; break; }
 }
-var html = '';
+var html = '', vLeft = null; try { if (vacYear === todayKST().y) vLeft = vacLeftNow(); } catch (e) {}
 for (var i = 0; i < VAC_TYPES.length; i++) {
 var t = VAC_TYPES[i];
 var n = usage.counts[t.key] || 0;
@@ -11067,7 +11072,8 @@ var sel = vacSel === t.key;
 html += '<button type="button" class="vac-chipbtn' + (sel ? ' on' : '') + '" aria-pressed="' + sel + '"' +
 (sel ? ' style="background:' + t.color + ';border-color:' + t.color + '"' : '') +
 ' onclick="selectVacType(\'' + t.key + '\')">' +
-'<i style="background:' + t.color + (sel ? ';box-shadow:0 0 0 2px rgba(255,255,255,.9)' : '') + '"></i>' + esc(t.label) + ' <b>' + n + '</b></button>';
+'<span class="vc-l"><i style="background:' + t.color + (sel ? ';box-shadow:0 0 0 2px rgba(255,255,255,.9)' : '') + '"></i>' + esc(t.label) + '</span>' +
+'<span class="vc-n">사용 <b>' + n + '</b>' + (t.key === '연차' && vLeft ? ' · 잔여 <em>' + vLeft.left + '</em>' : '') + '</span></button>';   /* VAC-BAL-001: 사용 · 잔여 함께 */
 }
 cardsEl.innerHTML = html;
 var on = cardsEl.querySelector('.on');
@@ -29557,6 +29563,10 @@ html.ui-dark #vac-dates .vd-row span{color:#c4ccd8}
 html body #vacation-management-section #vac-cards.vac-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important;overflow:visible!important;padding:2px 0 4px!important}
 html body #vacation-management-section .vac-chipbtn{width:100%;min-width:0;justify-content:center;padding:0 6px!important;height:38px!important;font-size:12.5px!important;gap:5px!important}
 html body #vacation-management-section .vac-chipbtn b{margin-left:1px}
+html body #vacation-management-section .vac-chipbtn{flex-direction:column!important;height:auto!important;min-height:46px!important;padding:5px 4px!important;gap:1px!important;line-height:1.25}
+html body #vacation-management-section .vac-chipbtn .vc-l{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+html body #vacation-management-section .vac-chipbtn .vc-n{font-size:11px;font-weight:700;opacity:.92;white-space:nowrap}
+html body #vacation-management-section .vac-chipbtn .vc-n em{font-style:normal;font-weight:900}
 @media(max-width:350px){html body #vacation-management-section .vac-chipbtn{font-size:11.5px!important;gap:4px!important;padding:0 4px!important}html body #vacation-management-section .vac-chipbtn i{width:7px!important;height:7px!important}}
 </style>
 <style id="qs-ui">#settings-section .set-tile .tile-sw{position:relative;flex:0 0 auto;width:48px;height:28px;margin-left:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;z-index:2}
