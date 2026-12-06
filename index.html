@@ -7790,7 +7790,8 @@ if (!diaNo && !isStatus && diaByNumber(info.label)) diaNo = String(info.label);
 var diaMeta = diaNo ? diaByNumber(diaNo) : null;
 var startTime = info.start || (diaMeta && diaMeta.start) || '';
 var endTime = info.end || (diaMeta && diaMeta.end) || '';
-var rsPlan = !isStatus ? rsEstimatedPlan(diaNo, dateKeyForSelectedDay()) : null;
+var ddRouteKey = (info.nightCarryover && typeof snapShiftKey === 'function') ? snapShiftKey(dateKeyForSelectedDay(), -1) : dateKeyForSelectedDay();   /* NIGHT-OFF-ROUTE-001: 비번은 전날 야간과 같은 다이아 · 같은 날짜 정보 */
+var rsPlan = !isStatus ? rsEstimatedPlan(diaNo, ddRouteKey) : null;
 var rsStartEstimated = false, rsEndEstimated = false;
 if (rsPlan) {
 if (!startTime && rsPlan.start) { startTime = rsPlan.start; rsStartEstimated = true; }
@@ -7887,12 +7888,12 @@ var ddRouteHtml = '';
 var ddOffLike = /휴/.test(String(info.label || '') + ' ' + String(info.status || '') + ' ' + String(diaNo || '')) || (isStatus && !/가일|박/.test(String(info.label || '') + String(info.status || '')))
 || /^X$/i.test(String(info.dutyStatus || info.type || info.label || '').replace(/^\*/, '').trim());   /* 사용자 요청: X 근무에는 행로표 칸 없음 */
 if (!ddOffLike && ((!isStatus && diaNo) || (typeof rpForDate === 'function' && rpForDate(dateKeyForSelectedDay())))) {
-var ddKey = dateKeyForSelectedDay();
+var ddKey = ddRouteKey;   /* NIGHT-OFF-ROUTE-001: 비번 = 전날(야간) 날짜로 그림 · 실시간 위치 */
 var ddRt = (typeof rsRouteFor === 'function') ? rsRouteFor(ddKey, diaNo) : null;
 if (ddCover && ddCover.rows.length) ddRt = null;   /* STANDBY-COVER-001: 충당한 열차 구간으로 그림 */
 if ((!ddRt || !ddRt.official) && diaNo && rsPlan && rsPlan.rows && rsPlan.rows.length && typeof rdLiveUrl === 'function') {   /* ROUTE-DETAIL-002 ⑥: 관리자 정식 사진이 아니면 자세한 그림으로 */
 ddRt = { url: rdLiveUrl(ddKey, diaNo, rsPlan.rows), dia: diaNo, official: false };
-(function (k, d, rr, u0) { window.__rdLive = { url: u0, k: k, d: String(d) }; rdDelayFetch(k, rr, function () { var me = window.__rdLive, u1 = rdLiveUrl(k, d, rr), old = me && me.url; if (!me || me.k !== k || me.d !== String(d) || (typeof dateKeyForSelectedDay === 'function' && dateKeyForSelectedDay() !== k) || !old || old === u1) return;   /* FB2-01 · FB3-02: 지금 화면이 같은 날짜 · 다이아일 때만 */ Array.prototype.forEach.call(document.querySelectorAll('img.dd-dia-image'), function (im) { if (im.getAttribute('src') === old) im.setAttribute('src', u1); }); me.url = u1; }); })(ddKey, diaNo, rsPlan.rows, ddRt.url);
+(function (k, d, rr, u0) { window.__rdLive = { url: u0, k: k, d: String(d) }; rdDelayFetch(k, rr, function () { var me = window.__rdLive, u1 = rdLiveUrl(k, d, rr), old = me && me.url; if (!me || me.k !== k || me.d !== String(d) || (typeof dateKeyForSelectedDay === 'function' && dateKeyForSelectedDay() !== k && dateKeyForSelectedDay() !== snapShiftKey(k, 1)) || !old || old === u1) return;   /* FB2-01 · FB3-02: 지금 화면이 같은 날짜 · 다이아일 때만 */ Array.prototype.forEach.call(document.querySelectorAll('img.dd-dia-image'), function (im) { if (im.getAttribute('src') === old) im.setAttribute('src', u1); }); me.url = u1; }); })(ddKey, diaNo, rsPlan.rows, ddRt.url);
 }
 var ddAsking = false, ddLinked = false;
 try { ddLinked = (typeof crewLinked === 'function') && !!crewLinked(); } catch (e) {}
@@ -10269,17 +10270,18 @@ var meta = diaNo ? diaByNumber(diaNo) : null;
 var type = String(info.type || (meta && meta.type) || '').trim();
 var start = String(info.start || (meta && meta.start) || '').trim();
 var end = String(info.end || (meta && meta.end) || '').trim();
-var groupPlan = !infoFromNight ? rsEstimatedPlan(diaNo, key, mem.employeeId) : null;
+var gRouteKey = (infoFromNight && typeof prevKey !== 'undefined') ? prevKey : key;   /* NIGHT-OFF-ROUTE-001: 비번은 전날 야간 다이아 정보 그대로 */
+var groupPlan = rsEstimatedPlan(diaNo, gRouteKey, mem.employeeId);
 /* 다른 사람 근무는 그 사람이 공유한 자료로만 보여 줌 (보는 사람 폰이 XROIS에 따로 접속하지 않음)
 예전에 이 폰에 받아 둔 것이 있으면 그것만 사용 */
 var groupWaitXr = false;
-if (!infoFromNight && diaNo && !meta && (!groupPlan || (!(groupPlan.rows || []).length && !groupPlan.xr))) {
-var viaPlan = xrGroupPlanGet(diaNo, key);
+if (diaNo && !meta && (!groupPlan || (!(groupPlan.rows || []).length && !groupPlan.xr))) {
+var viaPlan = xrGroupPlanGet(diaNo, gRouteKey);
 if (viaPlan) groupPlan = viaPlan;
 }
 var groupStartEstimated = false, groupEndEstimated = false;
 var groupXi = null;
-try { var gMe = getCurrentUser(); if (gMe && String(mem.employeeId) === String(gMe.employeeId) && typeof xrGet === 'function') { var gx = xrGet('info', {})[key]; if (gx && xrNorm(gx.dia) === xrNorm(diaNo)) groupXi = gx; } } catch (e) {}
+try { var gMe = getCurrentUser(); if (gMe && String(mem.employeeId) === String(gMe.employeeId) && typeof xrGet === 'function') { var gx = xrGet('info', {})[gRouteKey]; if (gx && xrNorm(gx.dia) === xrNorm(diaNo)) groupXi = gx; } } catch (e) {}
 if (!groupXi && groupPlan && groupPlan.xr) groupXi = groupPlan.xr;
 if (!groupXi && !infoFromNight && diaNo && !(gMe && String(mem.employeeId) === String(gMe.employeeId))) { try { var gRos = rsGroupRosterRow(key, diaNo, mem.name); if (gRos) groupXi = gRos; } catch (e) {} }
 if (groupXi && !groupXi.est) {
@@ -10331,12 +10333,12 @@ if (crewIsMe && diaNo && !infoFromNight && !crewSkipDay(diaNo, type, info.status
 if (diaNo) {
 var gMemXr = !!(groupPlan && groupPlan.rows && groupPlan.rows.length && groupPlan.xrUser && !groupPlan.viaViewer && typeof rdLiveUrl === 'function')   /* R2: 보는 사람이 받아 둔 자료(viaViewer)는 동료 연동 증거 아님 → 예전처럼 시각 없는 기본 그림 */ && !(crewIsMe && (window.rsOfficialRouteRaw || rsOfficialRouteUrl)(diaNo) && rsOfficialRouteUrl(diaNo));   /* 본인 칸은 근무표 상세와 같은 조건 (FB3-04) */   /* ROUTE-DETAIL-003: 근무자가 XROIS 연동자면 그린 행로표 */
 var gDraw = (groupPlan && groupPlan.rows && groupPlan.rows.length) ? groupPlan.rows : null;   /* ROUTE-PRIO-001: XROIS 다이아 자료가 있으면 철도비서 그림 우선, 없을 때만 관리자 사진 */
-if (!gDraw) { try { var gVp = (typeof xrGroupPlanGet === 'function') ? xrGroupPlanGet(diaNo, key) : null; if (gVp && gVp.rows && gVp.rows.length) gDraw = gVp.rows; } catch (e) {} }
+if (!gDraw) { try { var gVp = (typeof xrGroupPlanGet === 'function') ? xrGroupPlanGet(diaNo, gRouteKey) : null; if (gVp && gVp.rows && gVp.rows.length) gDraw = gVp.rows; } catch (e) {} }
 if (!gDraw) { try { var gRg = (typeof rpGet === 'function') ? rpGet(diaNo) : null; if (gRg && gRg.rows && gRg.rows.length) gDraw = gRg.rows; } catch (e) {} }
 var gOfficial = (gMemXr || gDraw) ? '' : (window.rsOfficialRouteRaw || rsOfficialRouteUrl)(diaNo);   /* 연동 안 한 근무자 = 관리자 사진(보는 사람과 무관) */
 var gTm = crewIsMe ? undefined : ((groupPlan && groupPlan.xr && !groupPlan.xr.est && (groupPlan.xr.start || groupPlan.xr.end)) ? { start: groupPlan.xr.start || '', end: groupPlan.xr.end || '' } : null);   /* R2: 그림의 출근 · 퇴근은 그 근무자가 공유한 그 날짜 XROIS 시각만(보는 사람 XROIS 자료와 섞지 않음). 그 날짜 자료가 없으면 출근 · 퇴근 없이 그림 */
-var url = gOfficial || ((gDraw && typeof rpUrl === 'function') ? (gMemXr ? rdLiveUrl(key, diaNo, groupPlan.rows, gTm, !!crewIsMe) : rpUrl(diaNo, gDraw)) : (window.diaImageUrlRaw || diaImageUrl)(diaNo));
-if (gMemXr && url && typeof rdDelayFetch === 'function') (function (u0, dk, d, rr, tmx, me) { rdDelayFetch(dk, rr, function () { var u1 = rdLiveUrl(dk, d, rr, tmx, me); Array.prototype.forEach.call(document.querySelectorAll('.pi-route img'), function (im) { if (im.getAttribute('src') === u0) im.setAttribute('src', u1); }); }); })(url, key, diaNo, groupPlan.rows, gTm, !!crewIsMe);
+var url = gOfficial || ((gDraw && typeof rpUrl === 'function') ? (gMemXr ? rdLiveUrl(gRouteKey, diaNo, groupPlan.rows, gTm, !!crewIsMe) : rpUrl(diaNo, gDraw)) : (window.diaImageUrlRaw || diaImageUrl)(diaNo));
+if (gMemXr && url && typeof rdDelayFetch === 'function') (function (u0, dk, d, rr, tmx, me) { rdDelayFetch(dk, rr, function () { var u1 = rdLiveUrl(dk, d, rr, tmx, me); Array.prototype.forEach.call(document.querySelectorAll('.pi-route img'), function (im) { if (im.getAttribute('src') === u0) im.setAttribute('src', u1); }); }); })(url, gRouteKey, diaNo, groupPlan.rows, gTm, !!crewIsMe);
 if (url) {
 html += '<div class="pi-route">' +
 '<div class="pi-route-cap">' + (gOfficial ? '행로표' : '예상 행로표') + '</div>' +
