@@ -2493,20 +2493,23 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
     <button type="button" class="sch-nav plain" onclick="changePayMonth(1)" aria-label="다음 달">▶&#xFE0E;</button>
   </div>
   <div id="ps-status" class="ps-status"></div>
+  <div class="ps-tabbar" role="tablist" aria-label="월급 화면">   <!-- PAY-TABS-001: 급여명세서 · 선택항목 · 공제입력 --><button type="button" role="tab" id="ps-tab-slip" class="on" aria-selected="true" aria-controls="ps-slip-box" onclick="payTab('slip')">급여명세서</button><button type="button" role="tab" id="ps-tab-me" aria-selected="false" aria-controls="ps-me-box" onclick="payTab('me')">선택항목</button><button type="button" role="tab" id="ps-tab-work" aria-selected="false" aria-controls="ps-work-box" onclick="payTab('work')">공제입력</button></div>
+  <div id="ps-slip-box" class="ps-tabpane on" role="tabpanel" aria-labelledby="ps-tab-slip">
   <div id="ps-slip-inline" class="ps-slip-inline"></div>
   <div id="ps-summary" class="ps-summary"></div>
   <div id="ps-xr"></div>
-  <details id="ps-me-box" class="ps-card ps-fold">
-    <summary class="ps-card-h"><span>내 정보 · 선택 항목</span><small>이 폰에만 저장</small></summary>
+  <div id="ps-foot" class="ps-foot"></div>
+  </div>
+  <div id="ps-me-box" class="ps-card ps-fold ps-tabpane" role="tabpanel" aria-labelledby="ps-tab-me">
+    <div class="ps-card-h"><span>선택항목</span><small>이 폰에만 저장</small></div>
     <div id="ps-me"></div>
-  </details>
-  <details id="ps-work-box" class="ps-card ps-fold">
-    <summary class="ps-card-h"><span>근무 집계 · 공제 입력</span><small id="ps-work-month"></small></summary>
+  </div>
+  <div id="ps-work-box" class="ps-card ps-fold ps-tabpane" role="tabpanel" aria-labelledby="ps-tab-work">
+    <div class="ps-card-h"><span>근무 집계 · 공제 입력</span><small id="ps-work-month"></small></div>
     <div id="ps-work"></div>
-  </details>
+  </div>
   <div class="ps-card"><div class="ps-card-h ps-h-pay"><span>지급 내역</span><b id="ps-pay-total"></b></div><div id="ps-pay"></div></div>
   <div class="ps-card"><div class="ps-card-h ps-h-ded"><span>공제 내역</span><b id="ps-ded-total"></b></div><div id="ps-ded"></div></div>
-  <div id="ps-foot" class="ps-foot"></div>
 </div>
 <div id="settings-section" class="page-view">
   <h1><span class="page-heading-icon" aria-hidden="true"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="환경설정" alt="" decoding="async"></span> 환경설정</h1>
@@ -11326,6 +11329,34 @@ function payslipAllowed() {
 if (typeof isBoardAdmin === 'function' && isBoardAdmin()) return true;
 var u = getCurrentUser(); return payBetaOk && payBetaId === String(u && u.employeeId || '');
 }
+function payTab(t) {   /* PAY-TABS-001: 급여명세서 · 선택항목 · 공제입력 탭 */
+if (['slip', 'me', 'work'].indexOf(t) < 0) t = 'slip'; payState.tab = t;
+['slip', 'me', 'work'].forEach(function (k) { var b = $('ps-tab-' + k), p = $('ps-' + k + '-box'), on = k === t; if (b) { b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); } if (p) p.classList.toggle('on', on); });
+}
+(function () {   /* PAY-TABS-001: 월급 화면 좌우로 밀면 탭 이동 */
+var sec = document.getElementById('payslip-section'); if (!sec) return;
+var sx = 0, sy = 0, on = false, dir = 0;
+function hScroll(t) { for (var el = t; el && el !== sec; el = el.parentElement) { if (el.scrollWidth > el.clientWidth + 4) { var ox = getComputedStyle(el).overflowX; if (ox === 'auto' || ox === 'scroll') return true; } } return false; }
+sec.addEventListener('touchstart', function (e) {
+on = false; dir = 0; if (!e.touches || e.touches.length !== 1) return;
+var t = e.touches[0], w = window.innerWidth || 360;
+if (t.clientX < 24 || t.clientX > w - 24) return;   /* 화면 가장자리는 뒤로가기 제스처에 양보 */
+if (e.target.closest && e.target.closest('input,select,textarea,.ps-stepper,.ps-seg,.ps-switch,.dia-modal')) return;
+if (hScroll(e.target)) return;
+on = true; sx = t.clientX; sy = t.clientY;
+}, { passive: true });
+sec.addEventListener('touchmove', function (e) { if (!on || dir || !e.touches[0]) return; var mx = e.touches[0].clientX - sx, my = e.touches[0].clientY - sy; if (Math.abs(mx) > 10 || Math.abs(my) > 10) dir = Math.abs(mx) > Math.abs(my) * 1.5 ? 1 : 2; }, { passive: true });
+sec.addEventListener('touchcancel', function () { on = false; }, { passive: true });
+sec.addEventListener('touchend', function (e) {
+if (!on) return; on = false; var t = e.changedTouches && e.changedTouches[0]; if (!t || dir !== 1) return;
+var mx = t.clientX - sx, my = t.clientY - sy; if (Math.abs(mx) < 60 || Math.abs(mx) < Math.abs(my) * 1.5) return;
+var order = ['slip', 'me', 'work'], i = order.indexOf(payState.tab || 'slip'), j = i + (mx < 0 ? 1 : -1);
+if (j < 0 || j >= order.length) return;
+payTab(order[j]);
+var bar = sec.querySelector('.ps-tabbar'); if (bar && bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: 'start', behavior: 'smooth' });
+var p = $('ps-' + order[j] + '-box'); if (p) { p.classList.remove('ps-swipe-l', 'ps-swipe-r'); void p.offsetWidth; p.classList.add(mx < 0 ? 'ps-swipe-l' : 'ps-swipe-r'); }
+}, { passive: true });
+})();
 function openPayslipPreview() {
 if (!payslipAllowed()) { payBetaCheck(function (ok) { if (ok) openPayslip(); else showToast('미리보는 월급은 개발 중입니다.'); }); return; }
 openPayslip();
@@ -11338,8 +11369,7 @@ if (!payState.tables) {
 try { payState.tables = JSON.parse(LS.getItem(PAY_TABLES_LS) || 'null'); } catch (e) { payState.tables = null; }
 }
 switchSection('payslip-section');
-var me = $('ps-me-box');
-if (me) me.open = !payMyGradeStep().grade || !payMyGradeStep().step;
+payTab((!payMyGradeStep().grade || !payMyGradeStep().step) ? 'me' : (payState.tab || 'slip'));   /* PAY-TABS-001 */
 renderPayslip(true);
 loadPayTables();
 if (typeof loadMeta === 'function') loadMeta(function () { renderPayslip(true); });
@@ -12105,7 +12135,7 @@ sum.innerHTML =
 '<div class="ps-net-label">예상 실수령액' + payHelpBtn(PAY_HELP_UI.net) + '</div>' +
 '<div class="ps-net">' + won(r.net) + '<small>원</small></div>' +
 '<div class="ps-sum-row"><span>지급 합계<b class="ps-plus">' + won(r.gross) + '원</b></span><span>공제 합계<b class="ps-minus">' + won(r.dedSum) + '원</b></span></div>' +
-(warn ? '<button type="button" class="ps-warn" onclick="var d=$(\'ps-me-box\');d.open=true;d.scrollIntoView({behavior:\'smooth\',block:\'start\'})">' + esc(warn) + '</button>' : '');
+(warn ? '<button type="button" class="ps-warn" onclick="payTab(\'me\')">' + esc(warn) + '</button>' : '');
 function lines(list) {
 if (!list.length) return '<div class="ps-empty">해당 항목이 없어요.</div>';
 return list.map(function (x) {
@@ -12115,7 +12145,7 @@ return '<div class="ps-line"><div class="ps-line-l"><span>' + esc(x.name) + payH
 }
 payBox.innerHTML = lines(r.pay);
 var inl = $('ps-slip-inline');
-if (inl) inl.innerHTML = (warn ? '<button type="button" class="ps-warn" onclick="var d=$(\'ps-me-box\');d.open=true;d.scrollIntoView({behavior:\'smooth\',block:\'start\'})">' + esc(warn) + '</button>' : '') + paySlipHtml(payState.last);
+if (inl) inl.innerHTML = (warn ? '<button type="button" class="ps-warn" onclick="payTab(\'me\')">' + esc(warn) + '</button>' : '') + paySlipHtml(payState.last);
 paySlipFit(inl);
 dedBox.innerHTML = lines(r.ded);
 $('ps-pay-total').textContent = won(r.gross) + '원';
@@ -21639,6 +21669,14 @@ min-height:76px;padding:10px 6px!important;border-radius:16px!important;text-ali
 .ps-fold>.ps-card-h span::after{content:'';display:inline-block;width:7px;height:7px;margin:0 0 3px 8px;border-right:2px solid #8a96a8;border-bottom:2px solid #8a96a8;transform:rotate(45deg);transition:transform .2s}
 .ps-fold[open]>.ps-card-h span::after{transform:rotate(-135deg);margin-bottom:-1px}
 .ps-fold[open]>.ps-card-h{border-bottom:1px dashed #dbe4f0;margin-bottom:4px}
+.ps-tabbar{display:flex;gap:4px;margin:2px 4px 12px;padding:4px;border-radius:14px;background:#e9eff8;border:1px solid #d6e1f0}
+.ps-tabbar button{flex:1;min-height:42px;border:0;border-radius:10px;background:transparent;color:#3e4d63;font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:background .15s,color .15s;-webkit-tap-highlight-color:transparent}
+.ps-tabbar button.on{background:#2a63b8;color:#fff;box-shadow:0 1px 4px rgba(42,99,184,.3)}
+#payslip-section .ps-tabpane:not(.on){display:none!important}
+@keyframes psInL{from{opacity:.3;transform:translateX(28px)}to{opacity:1;transform:none}}@keyframes psInR{from{opacity:.3;transform:translateX(-28px)}to{opacity:1;transform:none}}
+.ps-tabpane.ps-swipe-l{animation:psInL .22s ease-out}.ps-tabpane.ps-swipe-r{animation:psInR .22s ease-out}
+@media (prefers-reduced-motion:reduce){.ps-tabpane.ps-swipe-l,.ps-tabpane.ps-swipe-r{animation:none}}
+.ps-tabpane.ps-fold>.ps-card-h{cursor:default}.ps-tabpane.ps-fold>.ps-card-h span::after{display:none}.ps-tabpane.ps-fold>.ps-card-h{border-bottom:1px dashed #dbe4f0;margin-bottom:4px}
 .ps-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;font-size:13px;color:#3e4d63;border-bottom:1px solid #f1f4f9}
 .ps-row:last-child{border-bottom:0}
 .ps-row>span:first-child{display:flex;flex-direction:column;min-width:0}
