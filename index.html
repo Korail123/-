@@ -10330,9 +10330,12 @@ var crewMe = getCurrentUser(), crewIsMe = crewMe && String(mem.employeeId || '')
 if (crewIsMe && diaNo && !infoFromNight && !crewSkipDay(diaNo, type, info.status, info.label)) html += crewMatesPiRow(key, diaNo, [train1, train2, train3], mem.name);
 if (diaNo) {
 var gMemXr = !!(groupPlan && groupPlan.rows && groupPlan.rows.length && groupPlan.xrUser && !groupPlan.viaViewer && typeof rdLiveUrl === 'function')   /* R2: 보는 사람이 받아 둔 자료(viaViewer)는 동료 연동 증거 아님 → 예전처럼 시각 없는 기본 그림 */ && !(crewIsMe && (window.rsOfficialRouteRaw || rsOfficialRouteUrl)(diaNo) && rsOfficialRouteUrl(diaNo));   /* 본인 칸은 근무표 상세와 같은 조건 (FB3-04) */   /* ROUTE-DETAIL-003: 근무자가 XROIS 연동자면 그린 행로표 */
-var gOfficial = gMemXr ? '' : (window.rsOfficialRouteRaw || rsOfficialRouteUrl)(diaNo);   /* 연동 안 한 근무자 = 관리자 사진(보는 사람과 무관) */
+var gDraw = (groupPlan && groupPlan.rows && groupPlan.rows.length) ? groupPlan.rows : null;   /* ROUTE-PRIO-001: XROIS 다이아 자료가 있으면 철도비서 그림 우선, 없을 때만 관리자 사진 */
+if (!gDraw) { try { var gVp = (typeof xrGroupPlanGet === 'function') ? xrGroupPlanGet(diaNo, key) : null; if (gVp && gVp.rows && gVp.rows.length) gDraw = gVp.rows; } catch (e) {} }
+if (!gDraw) { try { var gRg = (typeof rpGet === 'function') ? rpGet(diaNo) : null; if (gRg && gRg.rows && gRg.rows.length) gDraw = gRg.rows; } catch (e) {} }
+var gOfficial = (gMemXr || gDraw) ? '' : (window.rsOfficialRouteRaw || rsOfficialRouteUrl)(diaNo);   /* 연동 안 한 근무자 = 관리자 사진(보는 사람과 무관) */
 var gTm = crewIsMe ? undefined : ((groupPlan && groupPlan.xr && !groupPlan.xr.est && (groupPlan.xr.start || groupPlan.xr.end)) ? { start: groupPlan.xr.start || '', end: groupPlan.xr.end || '' } : null);   /* R2: 그림의 출근 · 퇴근은 그 근무자가 공유한 그 날짜 XROIS 시각만(보는 사람 XROIS 자료와 섞지 않음). 그 날짜 자료가 없으면 출근 · 퇴근 없이 그림 */
-var url = gOfficial || ((groupPlan && groupPlan.rows && groupPlan.rows.length && typeof rpUrl === 'function') ? (gMemXr ? rdLiveUrl(key, diaNo, groupPlan.rows, gTm, !!crewIsMe) : rpUrl(diaNo, groupPlan.rows)) : (window.diaImageUrlRaw || diaImageUrl)(diaNo));
+var url = gOfficial || ((gDraw && typeof rpUrl === 'function') ? (gMemXr ? rdLiveUrl(key, diaNo, groupPlan.rows, gTm, !!crewIsMe) : rpUrl(diaNo, gDraw)) : (window.diaImageUrlRaw || diaImageUrl)(diaNo));
 if (gMemXr && url && typeof rdDelayFetch === 'function') (function (u0, dk, d, rr, tmx, me) { rdDelayFetch(dk, rr, function () { var u1 = rdLiveUrl(dk, d, rr, tmx, me); Array.prototype.forEach.call(document.querySelectorAll('.pi-route img'), function (im) { if (im.getAttribute('src') === u0) im.setAttribute('src', u1); }); }); })(url, key, diaNo, groupPlan.rows, gTm, !!crewIsMe);
 if (url) {
 html += '<div class="pi-route">' +
