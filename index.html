@@ -11371,7 +11371,7 @@ p.mutual = Math.min(40, Math.max(0, parseInt(p.mutual, 10) || 0));
 p.cuCrew = p.cuCrew !== false;
 if (!Array.isArray(p.clubs)) p.clubs = [];
 if (!p.extraOh || typeof p.extraOh !== 'object') p.extraOh = {};
-p.insBase = String(p.insBase || '').replace(/[^0-9]/g, '').slice(0, 9); p.empBase = String(p.empBase || '').replace(/[^0-9]/g, '').slice(0, 9);   /* PAY-MATCH-001: 4대보험 기준월액 (비우면 이번 달 과세급여) */   /* PAY-EDU-001: 근무월별 'XROIS 밖 추가 시간'(산업안전교육 등) */
+p.insBase = String(p.insBase || '').replace(/[^0-9]/g, '').slice(0, 9); p.empBase = String(p.empBase || '').replace(/[^0-9]/g, '').slice(0, 9); p.bonusYear = String(p.bonusYear || '').replace(/[^0-9]/g, '').slice(0, 9);   /* PAY-MATCH-001: 4대보험 기준월액 (비우면 이번 달 과세급여) */   /* PAY-EDU-001: 근무월별 'XROIS 밖 추가 시간'(산업안전교육 등) */
 p.clubs = p.clubs.slice(0, 6).map(function (c) { return { n: String((c && c.n) || '').slice(0, 20), a: Math.max(0, parseInt(String((c && c.a) || '').replace(/[^0-9]/g, ''), 10) || 0) }; });
 return p;
 }
@@ -11802,8 +11802,15 @@ if (v > 0) { legalAdd += v; legalNames.push(nm); }
 });
 (T.items || []).forEach(function (it) {   /* PAY-BONUS-001: 명절상여금은 지급 달(설 · 추석)과 상관없이 '1년 치 ÷ 12'를 매달 법정 통상임금에 넣음 (실제 회사 기준) · 평가급은 넣지 않음 */
 if (it.kind !== '지급' || it.calc !== '명절상여' || !(+it.rate > 0) || !payListHas(it.grades, grade)) return;
-var per0 = rateBase * (+it.rate) / 100, cnt0 = paySetNum(S, '명절상여_연횟수', 2), mv0 = per0 * cnt0 / 12;
-if (mv0 > 0) { legalAdd += mv0; legalNames.push(String(it.name || '명절상여금') + ' (1회 ' + won(per0) + '원 × 연 ' + cnt0 + '회 ÷ 12)'); }
+var per0 = rateBase * (+it.rate) / 100, by0 = +prefs.bonusYear || 0, cnt0 = 0, mv0, lb0;
+if (by0 > 0) { mv0 = by0 / 12; lb0 = '최근 1년 실수령 ' + won(by0) + '원 ÷ 12'; }   /* PAY-BONUS-001: 내 명세서 실제 금액이 가장 정확 */
+else {   /* 회사 방식: 최근 1년(이번 달 포함 12달) 동안 입사 뒤에 있었던 설 · 추석만 셈 */
+var py0 = payY || todayKST().y, jd0 = jm ? (+jm[1]) * 10000 + (+jm[2]) * 100 + (+jm[3]) : 0;
+for (var k0 = 0; k0 < 12; k0++) { var yy0 = py0, mm0 = payM - k0; while (mm0 < 0) { mm0 += 12; yy0--; } var ld0 = new Date(Date.UTC(yy0, mm0 + 1, 0)).getUTCDate();
+for (var d0 = 1; d0 <= ld0; d0++) { var hn0 = holidayName(yy0, mm0, d0); if ((hn0 === '설날' || hn0 === '추석') && yy0 * 10000 + (mm0 + 1) * 100 + d0 >= jd0) { cnt0++; break; } } }
+mv0 = per0 * cnt0 / 12; lb0 = '1회 ' + won(per0) + '원 × 최근 1년 ' + cnt0 + '회 ÷ 12';
+}
+if (mv0 > 0) { legalAdd += mv0; legalNames.push(String(it.name || '명절상여금') + ' (' + lb0 + ')'); }
 });
 var legalSet = S['법정차액_통상임금추가'];
 var legalExtra = (legalSet != null && String(legalSet).trim() !== '') ? paySetNum(S, '법정차액_통상임금추가', 0) : legalAdd;
@@ -11988,7 +11995,9 @@ h += '<div class="ps-grp">세금 계산</div>' +
 '<div class="ps-row"><span><em class="ps-nm">소득세 직접 입력' + payHelpBtn(PAY_HELP_UI.taxManual) + '</em><small>실제 명세서 금액을 알면 입력</small></span><input id="ps-tax-manual" class="ps-num" inputmode="numeric" placeholder="자동" value="' + esc(prefs.taxManual) + '" onchange="paySetTaxManual(this.value)"></div>';
 h += '<div class="ps-grp">4대보험 기준월액</div>' +   /* PAY-MATCH-001 */
 '<div class="ps-row"><span><em class="ps-nm">국민연금 · 건강보험' + payHelpBtn('실제 명세서는 이번 달 월급이 아니라 정해진 기준월액(보수월액)으로 4대보험을 떼요. 국민연금 ÷ 4.75%로 알 수 있어요 (예: 137,270원 → 2,890,000원). 비우면 이번 달 과세급여로 어림해요.') + '</em><small>비우면 이번 달 급여로 어림</small></span><input class="ps-num" inputmode="numeric" placeholder="자동" value="' + (prefs.insBase ? (+prefs.insBase).toLocaleString('ko-KR') : '') + '" onchange="payInsBase(\'insBase\',this.value)" onfocus="this.select()"></div>' +
-'<div class="ps-row"><span><em class="ps-nm">고용보험' + payHelpBtn('고용보험 기준월액이에요. 고용보험 ÷ 0.9%로 알 수 있어요 (예: 26,100원 → 2,900,000원). 비우면 위 국민연금 · 건강보험 값을 써요.') + '</em><small>비우면 위와 같은 값</small></span><input class="ps-num" inputmode="numeric" placeholder="위와 같음" value="' + (prefs.empBase ? (+prefs.empBase).toLocaleString('ko-KR') : '') + '" onchange="payInsBase(\'empBase\',this.value)" onfocus="this.select()"></div>';
+'<div class="ps-row"><span><em class="ps-nm">고용보험' + payHelpBtn('고용보험 기준월액이에요. 고용보험 ÷ 0.9%로 알 수 있어요 (예: 26,100원 → 2,900,000원). 비우면 위 국민연금 · 건강보험 값을 써요.') + '</em><small>비우면 위와 같은 값</small></span><input class="ps-num" inputmode="numeric" placeholder="위와 같음" value="' + (prefs.empBase ? (+prefs.empBase).toLocaleString('ko-KR') : '') + '" onchange="payInsBase(\'empBase\',this.value)" onfocus="this.select()"></div>' +
+'<div class="ps-grp">명절상여금 (법정 통상임금)</div>' +   /* PAY-BONUS-001 */
+'<div class="ps-row"><span><em class="ps-nm">최근 1년 받은 명절상여금' + payHelpBtn('법정 통상임금에는 최근 1년 동안 받은 명절상여금 ÷ 12가 매달 들어가요. 명세서의 설 · 추석 상여금을 더해 넣으면 가장 정확해요 (예: 추석 1,211,480원만 받았으면 1,211,480). 비우면 보수표 기준액 × 비율과 입사일로 어림해요.') + '</em><small>비우면 보수표로 어림</small></span><input class="ps-num" inputmode="numeric" placeholder="자동" value="' + (prefs.bonusYear ? (+prefs.bonusYear).toLocaleString('ko-KR') : '') + '" onchange="payInsBase(\'bonusYear\',this.value)" onfocus="this.select()"></div>';
 $('ps-me').innerHTML = h;
 var ed = payState.workEdit[payWorkKey(wm)] || {};
 var w = auto ? '' : '<div class="ps-empty">근무표를 불러오지 못해 0으로 계산해요. 숫자를 눌러 직접 입력할 수 있어요.</div>';
