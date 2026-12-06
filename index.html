@@ -33449,13 +33449,13 @@ var BK_SET_GLOBAL = [   /* 이 폰 공통 화면 설정 */
 'rs_ui', 'rs_wbg', 'rs_icon_theme', 'rs_iconArr', 'rs_dnd', 'rs_topwx', 'rs_main_tab', 'rs_sch_view', 'rs_stats_rest',
 'rs_swap_rest_h', 'rs_xr_rest_code', 'rs_dia_ar', 'rs_pass_base', 'rs_pass_view', 'rs_appupd_auto', 'dstCfg', 'dstPin', 'dstDestRecent'
 ];
-var bkSetMissing = false, bkSetBusy = false, bkSetLastTry = 0;
+var bkSetMissing = false, bkSetBusy = false, bkSetLastTry = 0, bkSetPulled = false, bkSetPullAt = 0;
 function bkSetKey(n, emp) { return 'rs_bkset_' + n + '_' + emp; }
 function bkSetCollect(emp) {
 var u = {}, g = {}, n = 0;
 BK_SET_USER.forEach(function (pf) { try { var v = LS.getItem(pf + emp); if (v != null && v !== '') { u[pf] = v; n++; } } catch (e) {} });
 BK_SET_GLOBAL.forEach(function (k) { try { var v = LS.getItem(k); if (v != null && v !== '') { g[k] = v; n++; } } catch (e) {} });
-var d = { v: 1, u: u, g: g };
+var d = { v: 1, u: u, g: g, k: { u: BK_SET_USER, g: BK_SET_GLOBAL } };   /* SET-SYNC-001: 보낸 쪽이 아는 키 목록 (지운 설정도 맞추기 위함) */
 if (JSON.stringify(d).length > 1500000 && u.rs_dia_known_) { delete u.rs_dia_known_; n--; }   /* 너무 크면 서버에서 다시 받을 수 있는 지난 다이아 기억은 뺌 */
 d.n = n;
 return d;
@@ -33470,13 +33470,14 @@ if (bkSetBusy) return done({ success: false, busy: true });
 var emp = usr.employeeId, d = bkSetCollect(emp), sig = bkSetSig(d);
 var same = false; try { same = LS.getItem(bkSetKey('sig', emp)) === sig; } catch (e) {}
 if (same && !force) return done({ success: true, same: true });
+if (!force && !bkSetPulled) return done({ success: false, wait: true });   /* SET-SYNC-001: 서버 최신 설정을 먼저 받아 본 뒤에 올림 (옛 설정으로 덮어쓰기 방지) */
 if (!force && Date.now() - bkSetLastTry < 30000) return done({ success: false, wait: true });
 bkSetBusy = true; bkSetLastTry = Date.now();
 postApi({ action: 'backupSettings', employeeId: emp, token: usr.token, data: d }, function (r) {
 bkSetBusy = false;
 if (r && r.success) {
 bkSetMissing = false;
-try { LS.setItem(bkSetKey('sig', emp), sig); LS.setItem(bkSetKey('at', emp), String(r.updatedAt || stampNow())); } catch (e) {}
+try { LS.setItem(bkSetKey('sig', emp), sig); LS.setItem(bkSetKey('at', emp), String(r.updatedAt || stampNow())); LS.setItem(bkSetKey('base', emp), JSON.stringify(bkSetHashes(d))); } catch (e) {}   /* SET-SYNC-001 */
 } else if (r && /app_backupsettings|PGRST202|Could not find|schema cache/i.test(String(r.message || '') + String(r.code || ''))) {
 bkSetMissing = true;   /* 서버에 설정 백업 함수가 아직 없음 → 이번 실행 동안 다시 시도하지 않음 */
 }
@@ -33498,7 +33499,47 @@ try { LS.setItem(bkSetKey('sig', emp), bkSetSig(bkSetCollect(emp))); if (r.updat
 done({ success: true, count: n, updatedAt: r.updatedAt || '' });
 });
 }
+function bkSetHashes(d) { var h = {}; BK_SET_USER.forEach(function (pf) { h['u:' + pf] = typeof (d.u || {})[pf] === 'string' ? xrSig(d.u[pf]) : ''; }); BK_SET_GLOBAL.forEach(function (k) { h['g:' + k] = typeof (d.g || {})[k] === 'string' ? xrSig(d.g[k]) : ''; }); return h; }   /* SET-SYNC-001: 마지막으로 서버와 맞춘 값의 지문 (키마다) */
+function bkSetPull(reason) {   /* SET-SYNC-001: 같은 계정이면 웹 · PWA · 앱 어디서든 마지막으로 바꾼 설정을 따라감 (키마다: 다른 기기만 바꾼 건 가져오고, 이 기기에서 바꾼 건 지킴) */
+var usr = getCurrentUser();
+if (!usr || !usr.token || window.rsBgMode) { bkSetPulled = true; return; }
+if (bkSetBusy || Date.now() - bkSetPullAt < 60000) return; bkSetPullAt = Date.now();
+var emp = usr.employeeId;
+api({ action: 'restoreSettings', employeeId: emp, token: usr.token }, function (r) {
+bkSetPulled = true;
+var cu = getCurrentUser(); if (!cu || cu.employeeId !== emp) return;
+if (!r || !r.success || !r.found || !r.data || typeof r.data !== 'object') return;
+var at = String(r.updatedAt || ''), at0 = ''; try { at0 = LS.getItem(bkSetKey('at', emp)) || ''; } catch (e) {}
+if (at && at === at0) return;
+var d = r.data, kk = d.k && typeof d.k === 'object' ? d.k : null, base = null, n = 0;
+try { base = JSON.parse(LS.getItem(bkSetKey('base', emp)) || 'null'); } catch (e) {}
+var cur = bkSetCollect(emp), curH = bkSetHashes(cur), srvH = bkSetHashes(d);
+var DATA_PF = /^u:(rs_dia_known_|rs_myroutes_|rs_myroute_dates_|rs_tempdia_|rs_swap_layer_|rs_team_hist_|rs_xr_|rs_feed_|nxAck_|noticeSeen_|passSync_)/;
+function knows(list, k) { return !!(list && list.indexOf && list.indexOf(k) >= 0); }
+function sync1(hk, key, v, known) {
+if (typeof v !== 'string' && !known) return;   /* 보낸 기기가 모르는 키 → 건드리지 않음 */
+var b0 = base ? (base[hk] || '') : null, localChanged = b0 !== null && curH[hk] !== b0, srvChanged = b0 === null || srvH[hk] !== b0;
+if (!srvChanged || localChanged) return;   /* 이 기기에서 바꾼 건 이 기기 것이 최신 */
+if (DATA_PF.test(hk)) return;   /* 근무 · XROIS 자료는 자동으로 바꾸지 않음 (설정만 계정 것을 따라감 · 자료는 기존 백업/불러오기 그대로) */
+try { var c = LS.getItem(key); if (typeof v === 'string') { if (c !== v) { LS.setItem(key, v); n++; } } else if (c != null) { LS.removeItem(key); n++; } } catch (e) {}
+}
+BK_SET_USER.forEach(function (pf) { if (pf === 'rs_dia_known_' && typeof (d.u || {})[pf] !== 'string') return; sync1('u:' + pf, pf + emp, (d.u || {})[pf], kk && knows(kk.u, pf)); });
+BK_SET_GLOBAL.forEach(function (k) { sync1('g:' + k, k, (d.g || {})[k], kk && knows(kk.g, k)); });
+try { LS.setItem(bkSetKey('base', emp), JSON.stringify(srvH)); LS.setItem(bkSetKey('sig', emp), bkSetSig({ u: d.u || {}, g: d.g || {} })); if (at) LS.setItem(bkSetKey('at', emp), at); } catch (e) {}
+setTimeout(function () { try { bkSetSync(false); } catch (e) {} }, 1500);   /* 이 기기에서 바꾼 게 남아 있으면 올림 */
+if (!n) return;
+var busy = false; try { busy = !!document.querySelector('.dia-modal.active, #alarm-ring-panel.active') || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || ''); } catch (e) {}
+var last = 0; try { last = +sessionStorage.getItem('rs_bkpull_rl') || 0; } catch (e) {}
+if (busy || Date.now() - last < 60000) { showToast('다른 기기에서 바꾼 설정 ' + n + '개를 가져왔어요. 앱을 다시 열면 모두 적용돼요.'); return; }
+try { sessionStorage.setItem('rs_bkpull_rl', String(Date.now())); sessionStorage.setItem('rs_bkpull_msg', String(n)); } catch (e) {}
+setTimeout(function () { location.reload(); }, 300);
+});
+}
 (function () {
+try { var pm = sessionStorage.getItem('rs_bkpull_msg'); if (pm) { sessionStorage.removeItem('rs_bkpull_msg'); setTimeout(function () { showToast('다른 기기에서 바꾼 설정을 적용했어요.'); }, 1500); } } catch (e) {}
+setTimeout(function () { try { bkSetPull('start'); } catch (e) { bkSetPulled = true; } }, 2500);
+setTimeout(function () { bkSetPulled = true; }, 20000);   /* 서버가 늦거나 꺼져 있어도 20초 뒤에는 올리기 허용 */
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { try { bkSetPull('visible'); } catch (e) {} } });
 setTimeout(function () { try { bkSetSync(false); } catch (e) {} }, 8000);
 setInterval(function () { if (!document.hidden) { try { bkSetSync(false); } catch (e) {} } }, 60000);
 document.addEventListener('visibilitychange', function () { if (document.hidden) { try { bkSetSync(false); } catch (e) {} } });
