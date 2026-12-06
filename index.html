@@ -10990,38 +10990,71 @@ res[vk].push(keys[n]);
 }
 return res;
 }
-function vacAddMonths(y, m, d, n) {   /* 그 달에 그 날이 없으면 말일 (예: 1/31 + 1개월 = 2/28) */
-var t = new Date(Date.UTC(y, m - 1 + n, 1)), last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
-return t.getUTCFullYear() + '-' + ('0' + (t.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + Math.min(d, last)).slice(-2);
-}
-function vacBalance(joinDate, todayKey) {   /* VAC-BAL-001: 근로기준법 제60조 입사일 기준 어림 (1년 미만: 1개월 개근마다 1일 · 최대 11일 / 1년마다 15일 + 3년차부터 2년마다 1일 · 최대 25일) */
+function vacBalance(joinDate, todayKey, year) {   /* VAC-BAL-002: 코레일 취업규칙 제23조 (2026.11.27.) — 월 단위는 매월 1일~말일, 연 단위는 1월 1일~12월 31일(⑤) · 1년 미만은 1개월 개근마다 1일(①) · 3년 이상 2년마다 1일 가산 최대 25일(③, 별표 2) · 미사용분은 다음 해 1월에 보상(2025 부속합의서) */
 var m = String(joinDate || '').match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return null;
-var y = +m[1], mo = +m[2], d = +m[3], jk = m[1] + '-' + m[2] + '-' + m[3]; if (todayKey < jk) return null;
-var n = 0; while (n < 60 && vacAddMonths(y, mo, d, (n + 1) * 12) <= todayKey) n++;   /* 다 채운 햇수 */
-var from = vacAddMonths(y, mo, d, n * 12), next = vacAddMonths(y, mo, d, (n + 1) * 12), to = snapShiftKey(next, -1), r = { years: n, from: from, to: to, nextYear: next };
-if (n === 0) { var k = 0; while (k < 11 && vacAddMonths(y, mo, d, k + 1) <= todayKey) k++; r.granted = k; r.nextMonth = k < 11 ? vacAddMonths(y, mo, d, k + 1) : ''; r.nextGrant = 15; }
-else { r.granted = Math.min(25, 15 + Math.floor((n - 1) / 2)); r.nextGrant = Math.min(25, 15 + Math.floor(n / 2)); }
-return r;
+var jy = +m[1], jm = +m[2], jd = +m[3], jk = m[1] + '-' + m[2] + '-' + m[3], Y = +year || +todayKey.slice(0, 4);
+if (Y + '-12-31' < jk) return null;
+function key(y, mo, d) { return y + '-' + ('0' + mo).slice(-2) + '-' + ('0' + d).slice(-2); }
+function addMonths(n) { var t = new Date(Date.UTC(jy, jm - 1 + n, 1)), last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); return key(t.getUTCFullYear(), t.getUTCMonth() + 1, Math.min(jd, last)); }
+var oneYear = addMonths(12);   /* 입사 1년이 되는 날 (이날부터 1년 이상) */
+/* ① 1년 미만 월 단위: 입사 뒤 처음 맞는 온전한 달(1일~말일)부터, 그 달 말일이 1년이 되기 전인 달만 · 다음 달 1일에 1일 생김 · 최대 11일 */
+var y0 = jd === 1 ? jy : (jm === 12 ? jy + 1 : jy), m0 = jd === 1 ? jm : (jm === 12 ? 1 : jm + 1), list = [];
+for (var i = 0; i < 11; i++) {
+var yy = y0 + Math.floor((m0 - 1 + i) / 12), mm = (m0 - 1 + i) % 12 + 1, endK = key(yy, mm, new Date(Date.UTC(yy, mm, 0)).getUTCDate());
+if (endK >= oneYear) break;
+list.push(mm === 12 ? key(yy + 1, 1, 1) : key(yy, mm + 1, 1));   /* 생기는 날 */
+}
+var asOf = todayKey < Y + '-12-31' ? todayKey : Y + '-12-31', monthly = 0, nextMonth = '';
+list.forEach(function (k) { if (k.slice(0, 4) === String(Y)) { if (k <= asOf) monthly++; else if (!nextMonth) nextMonth = k; } });
+/* ③ 연 단위: 1월 1일에 생김. 그 전 해를 온전히 다녔으면 별표 2(근속년수), 그 전 해 중간에 들어왔으면 다닌 날만큼 15일을 나눔 [회사 세부기준 확인 필요] */
+function annual(yr) {
+var prevStart = key(yr - 1, 1, 1), prevEnd = key(yr - 1, 12, 31);
+if (jk > prevEnd) return { d: 0, how: '' };
+if (jk <= prevStart) {
+var n = yr - jy - ((jm > 1 || jd > 1) ? 1 : 0);   /* 1월 1일 기준 다 채운 근속년수 */
+if (n < 1) n = 1;
+return { d: Math.min(25, 15 + Math.floor((n - 1) / 2)), how: '근속 ' + n + '년' };
+}
+var days = Math.round((Date.UTC(yr - 1, 11, 31) - Date.UTC(jy, jm - 1, jd)) / 864e5) + 1, tot = (yr - 1) % 4 === 0 ? 366 : 365;
+return { d: Math.round(15 * days / tot * 10) / 10, how: '작년 ' + days + '일 근무 비례', prorate: true };
+}
+var an = Y + '-01-01' <= todayKey ? annual(Y) : { d: 0, how: '' }, nx = annual(Y + 1);
+return { year: Y, from: Y + '-01-01', to: Y + '-12-31', monthly: monthly, nextMonth: nextMonth, annual: an.d, annualHow: an.how, prorate: !!an.prorate,
+granted: Math.round((monthly + an.d) * 10) / 10, nextJan: key(Y + 1, 1, 1), nextJanDays: Math.round((nx.d + (list.indexOf(key(Y + 1, 1, 1)) >= 0 ? 1 : 0)) * 10) / 10, nextJanProrate: !!nx.prorate, under1: todayKey < oneYear, oneYear: oneYear };
 }
 function vacAdjKey() { return 'rs_vac_adj_' + getCurrentUser().employeeId; }
-function vacAdj(delta) { var v = 0; try { v = parseFloat(LS.getItem(vacAdjKey())) || 0; } catch (e) {} v = Math.max(-30, Math.min(30, Math.round((v + delta) * 2) / 2)); try { if (v) LS.setItem(vacAdjKey(), String(v)); else LS.removeItem(vacAdjKey()); } catch (e) {} try { renderVacation(); } catch (e) { renderVacBalance(); } }
-function vacLeftNow() {   /* VAC-BAL-001: 지금 기준 남은 연차 { left, used, granted, adj, b } (입사일 없으면 null) */
-var t = todayKST(), tk = t.y + '-' + ('0' + (t.m + 1)).slice(-2) + '-' + ('0' + t.d).slice(-2), b = vacBalance(getMyProfile(t.y).joinDate, tk); if (!b) return null;
-var used = (computeLeaveUsage(t.y, b.from, b.to).counts['연차']) || 0, adj = 0; try { adj = parseFloat(LS.getItem(vacAdjKey())) || 0; } catch (e) {}
+function vacAdjGet(y) { var o = null; try { o = JSON.parse(LS.getItem(vacAdjKey()) || 'null'); } catch (e) {} if (typeof o === 'number') { var t = {}; t[todayKST().y] = o; o = t; } return o && typeof o === 'object' ? (parseFloat(o[y]) || 0) : 0; }
+function vacAdj(delta) {
+var y = vacYear || todayKST().y, o = null; try { o = JSON.parse(LS.getItem(vacAdjKey()) || 'null'); } catch (e) {}
+if (typeof o === 'number') { var t = {}; t[todayKST().y] = o; o = t; } if (!o || typeof o !== 'object') o = {};
+var v = Math.max(-30, Math.min(30, Math.round(((parseFloat(o[y]) || 0) + delta) * 2) / 2)); if (v) o[y] = v; else delete o[y];
+try { if (Object.keys(o).length) LS.setItem(vacAdjKey(), JSON.stringify(o)); else LS.removeItem(vacAdjKey()); } catch (e) {}
+try { renderVacation(); } catch (e) { renderVacBalance(); }
+}
+function vacLeftNow(year) {   /* VAC-BAL-002: 그 해(1~12월) 남은 연차 { left, used, granted, adj, b } */
+var t = todayKST(), tk = t.y + '-' + ('0' + (t.m + 1)).slice(-2) + '-' + ('0' + t.d).slice(-2), Y = +year || t.y;
+if (Y > t.y) return null;
+var b = vacBalance(getMyProfile(Y).joinDate, tk, Y); if (!b) return null;
+var used = (computeLeaveUsage(Y).counts['연차']) || 0, adj = vacAdjGet(Y);
 return { left: Math.round((b.granted + adj - used) * 10) / 10, used: used, granted: b.granted, adj: adj, b: b };
 }
 function renderVacBalance() {
 var el = $('vac-bal'); if (!el) return;
-var t = todayKST(), tk = t.y + '-' + ('0' + (t.m + 1)).slice(-2) + '-' + ('0' + t.d).slice(-2), pf = getMyProfile(t.y), b = vacBalance(pf.joinDate, tk);
-if (!b) { el.innerHTML = '<div class="vb-empty">마이페이지에 <b>입사일</b>을 넣으면 남은 연차를 계산해 드려요.</div>'; return; }
-var used = (computeLeaveUsage(t.y, b.from, b.to).counts['연차']) || 0, adj = 0; try { adj = parseFloat(LS.getItem(vacAdjKey())) || 0; } catch (e) {}
-var left = b.granted + adj - used, md = function (k) { var p = k.split('-'); return (+p[0] !== t.y ? p[0].slice(2) + '년 ' : '') + (+p[1]) + '월 ' + (+p[2]) + '일'; };
-var info = b.years === 0 ? ('입사 1년 미만 · 1개월 개근마다 1일' + (b.nextMonth ? ' · 다음 <b>' + md(b.nextMonth) + '</b> +1일' : ''))
-  : ('근속 ' + b.years + '년 · ' + b.granted + '일 발생');
-el.innerHTML = '<div class="vb-top"><span class="vb-l">남은 연차</span><b class="vb-n' + (left < 0 ? ' vb-neg' : '') + '">' + (Math.round(left * 10) / 10) + '<small>일</small></b></div>' +
-'<div class="vb-row"><span>발생 <b>' + b.granted + '</b>' + (adj ? ' <em>' + (adj > 0 ? '+' : '') + adj + '</em>' : '') + '</span><span>사용 <b>' + used + '</b> <small>(예정 포함)</small></span><span>기한 <b>' + md(b.to) + '</b></span></div>' +
-'<div class="vb-info">' + info + ' · <b>' + md(b.nextYear) + '</b>에 ' + b.nextGrant + '일 새로 발생</div>' +
-'<div class="vb-adj"><span>근로기준법 입사일 기준 어림이에요. 회사 기준과 다르면 맞춰 주세요</span><span class="vb-step"><button type="button" onclick="vacAdj(-0.5)" aria-label="발생 일수 0.5일 줄이기">−</button><button type="button" onclick="vacAdj(0.5)" aria-label="발생 일수 0.5일 늘리기">＋</button></span></div>';
+var t = todayKST(), Y = vacYear || t.y;
+if (Y > t.y) { el.innerHTML = ''; return; }
+var v = vacLeftNow(Y);
+if (!v) { el.innerHTML = getMyProfile(t.y).joinDate ? '' : '<div class="vb-empty">마이페이지에 <b>입사일</b>을 넣으면 남은 연차를 계산해 드려요.</div>'; return; }
+var b = v.b, md = function (k) { var p = k.split('-'); return (+p[0] !== t.y ? p[0].slice(2) + '년 ' : '') + (+p[1]) + '월 ' + (+p[2]) + '일'; };
+var parts = [];
+if (b.annual) parts.push('1월 1일 ' + b.annual + '일 (' + b.annualHow + ')');
+if (b.monthly) parts.push('월 개근 ' + b.monthly + '일');
+var info = (parts.length ? parts.join(' + ') : '아직 생긴 연차가 없어요') +
+(Y === t.y && b.nextMonth ? ' · 다음 <b>' + md(b.nextMonth) + '</b> +1일' : '') +
+(Y === t.y && b.nextJanDays ? ' · <b>' + md(b.nextJan) + '</b>에 ' + b.nextJanDays + '일' + (b.nextJanProrate ? '(비례)' : '') + ' 새로 발생' : '');
+el.innerHTML = '<div class="vb-top"><span class="vb-l">' + (Y === t.y ? '남은 연차' : Y + '년 남은 연차') + '</span><b class="vb-n' + (v.left < 0 ? ' vb-neg' : '') + '">' + v.left + '<small>일</small></b></div>' +
+'<div class="vb-row"><span>발생 <b>' + b.granted + '</b>' + (v.adj ? ' <em>' + (v.adj > 0 ? '+' : '') + v.adj + '</em>' : '') + '</span><span>사용 <b>' + v.used + '</b> <small>(예정 포함)</small></span><span>기한 <b>' + md(b.to) + '</b></span></div>' +
+'<div class="vb-info">' + info + '</div>' +
+'<div class="vb-adj"><span>코레일 취업규칙 제23조 기준(1~12월)이에요.' + (b.prorate || b.nextJanProrate ? ' 중간 입사자 1월 1일 비례분은 회사 세부기준 확인이 필요해요.' : '') + ' 남은 연차는 다음 해 1월에 수당으로 보상돼요. 실제와 다르면 맞춰 주세요</span><span class="vb-step"><button type="button" onclick="vacAdj(-0.5)" aria-label="발생 일수 0.5일 줄이기">−</button><button type="button" onclick="vacAdj(0.5)" aria-label="발생 일수 0.5일 늘리기">＋</button></span></div>';
 }
 function selectVacType(key) {
 vacSel = key;
@@ -11064,7 +11097,7 @@ if (!vacTypeByKey(vacSel)) {   /* 처음엔 올해 사용한 첫 종류(없으�
 vacSel = VAC_TYPES[0].key;
 for (var j = 0; j < VAC_TYPES.length; j++) if (usage.counts[VAC_TYPES[j].key]) { vacSel = VAC_TYPES[j].key; break; }
 }
-var html = '', vLeft = null; try { if (vacYear === todayKST().y) vLeft = vacLeftNow(); } catch (e) {}
+var html = '', vLeft = null; try { vLeft = vacLeftNow(vacYear); } catch (e) {}
 for (var i = 0; i < VAC_TYPES.length; i++) {
 var t = VAC_TYPES[i];
 var n = usage.counts[t.key] || 0;
