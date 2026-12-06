@@ -1122,6 +1122,7 @@ html.wbg-on.wbg-night:not(.no-ui-dark):not(#ct1):not(#ct2):not(#ct3):not(#ct4):n
 html.wbg-on.season-autumn:not(.wbg-night):not(.ui-dark):not(.no-ui-dark){--lg-f:rgba(255,248,240,.62)}
 html.wbg-on.season-summer:not(.wbg-night):not(.ui-dark):not(.no-ui-dark){--lg-f:rgba(255,255,255,.40)}
 </style>
+<style id="pay-edu-001">#payslip-section #ps-edu-h{width:64px;box-sizing:border-box;text-align:right;border:1px solid #c9d3e2;border-radius:10px;padding:7px 9px;font:inherit;font-size:15px;font-weight:800;color:#13294b;background:#fff}</style>
 </head>
 <body>
 
@@ -11369,6 +11370,7 @@ p.taxManual = p.taxManual == null ? '' : String(p.taxManual);
 p.mutual = Math.min(40, Math.max(0, parseInt(p.mutual, 10) || 0));
 p.cuCrew = p.cuCrew !== false;
 if (!Array.isArray(p.clubs)) p.clubs = [];
+if (!p.extraOh || typeof p.extraOh !== 'object') p.extraOh = {};   /* PAY-EDU-001: 근무월별 'XROIS 밖 추가 시간'(산업안전교육 등) */
 p.clubs = p.clubs.slice(0, 6).map(function (c) { return { n: String((c && c.n) || '').slice(0, 20), a: Math.max(0, parseInt(String((c && c.a) || '').replace(/[^0-9]/g, ''), 10) || 0) }; });
 return p;
 }
@@ -11535,6 +11537,12 @@ var ed = payState.workEdit[key] || (payState.workEdit[key] = {});
 var n = String(val).replace(/[^0-9.]/g, '');
 if (n === '') delete ed[k]; else ed[k] = parseFloat(n) || 0;
 renderPayslip(true);
+}
+function payExtraOh(val) {   /* PAY-EDU-001: 교육 등 추가 시간 저장 (0~99시간, 소수 둘째 자리) */
+var wm = payWorkMonth((payState.tables || {}).settings), key = payWorkKey(wm), p = payPrefs();
+var n = parseFloat(String(val).replace(/[^0-9.]/g, '')); n = isFinite(n) ? Math.min(99, Math.max(0, Math.round(n * 100) / 100)) : 0;
+if (n > 0) p.extraOh[key] = n; else delete p.extraOh[key];
+savePayPrefs(p); renderPayslip(true);
 }
 function payResetWork() {
 var wm = payWorkMonth((payState.tables || {}).settings);
@@ -11989,6 +11997,11 @@ w += tiles(['days', 'dayN', 'nightN', 'crew'], '근무 횟수');
 w += tiles(['h', 'nh', 'hh', 'oh'], '근무 시간 <small>(시간)</small>');
 w += '<div class="ps-work-foot"><span>' + (wst && wst.src === 'xrois' ? '근무 시간은 <b>XROIS 개인근무명세서</b> 기준 · ' : '') + '✎ 숫자를 누르면 직접 고칠 수 있어요</span>' +
 (Object.keys(ed).length ? '<button type="button" class="ps-reset" onclick="payResetWork()">근무표 값으로</button>' : '') + '</div>';
+var eduV = +(prefs.extraOh || {})[payWorkKey(wm)] || 0;   /* PAY-EDU-001 */
+w += '<div class="ps-sub-h">교육 등 추가 시간 <small>이 폰에만 저장 · ' + (wm.m + 1) + '월 근무</small></div><div class="ps-dedbox">' +
+'<div class="ps-ded-row"><span class="ps-ded-l"><b class="ps-nm">산업안전교육 등' + payHelpBtn('XROIS 개인근무명세서에 안 찍히는 시간(산업안전교육 · 회의 등)을 회사가 시간외로 더해 줄 때 넣어요. 넣은 시간은 초과 근무시간에 더해서 시간외근무수당 · 법정차액을 계산해요. 달마다 따로 저장돼요.') + '</b>' +
+'<small>' + (eduV > 0 ? 'XROIS ' + (+work.oh || 0) + ' + 교육 ' + eduV + ' = 초과 ' + (Math.round(((+work.oh || 0) + eduV) * 100) / 100) + '시간' : '시간외로 인정받은 교육 시간') + '</small></span>' +
+'<span class="ps-club-a"><input id="ps-edu-h" inputmode="decimal" aria-label="교육 등 추가 시간" placeholder="0" value="' + (eduV || '') + '" onchange="payExtraOh(this.value)" onfocus="this.select()">시간</span></div></div>';
 var unit = paySetNum(S, '공제조합_1구좌', 5000), cuFee = paySetNum(S, '신협_승무회비', 30000);
 w += '<div class="ps-sub-h">공제 입력 <small>이 폰에만 저장</small></div><div class="ps-dedbox">' +
 '<div class="ps-ded-row"><span class="ps-ded-l"><b class="ps-nm">공제조합' + payHelpBtn(payHelpFor('공제조합')) + '</b><small>1구좌 ' + won(unit) + '원</small></span>' +
@@ -12013,8 +12026,10 @@ $('ps-pay-total').textContent = $('ps-ded-total').textContent = '';
 $('ps-foot').innerHTML = '';
 return;
 }
-var r = payCalc(T, prefs, work, gs.grade, gs.step, payState.m, payState.y, getMyProfile().joinDate);
-payState.last = { r: r, work: work, wm: wm, y: payState.y, m: payState.m, grade: gs.grade, step: gs.step, payDay: payDay };
+var eduH = +(prefs.extraOh || {})[payWorkKey(wm)] || 0, workC = work;   /* PAY-EDU-001: 교육 등 추가 시간은 시간외(초과)에 더해서 계산 */
+if (eduH > 0) { workC = {}; for (var wk0 in work) workC[wk0] = work[wk0]; workC.oh = Math.round(((+work.oh || 0) + eduH) * 100) / 100; }
+var r = payCalc(T, prefs, workC, gs.grade, gs.step, payState.m, payState.y, getMyProfile().joinDate);
+payState.last = { r: r, work: workC, wm: wm, y: payState.y, m: payState.m, grade: gs.grade, step: gs.step, payDay: payDay };
 var warn = '';
 if (!gs.grade || !gs.step) warn = '직급·호봉을 선택하면 기본급이 들어가요.';
 else if (!r.baseFound) warn = gs.grade + '급 ' + gs.step + '호봉 기본급이 아직 등록되지 않았어요.';
