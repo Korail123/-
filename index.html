@@ -31687,6 +31687,45 @@ $('gf-body').innerHTML = seg + body +
 var gf3Open0 = openGroupFolders;
 window.openGroupFolders = openGroupFolders = function () { gfNewOpen = false; return gf3Open0.apply(this, arguments); };
 </script>
+<style id="gf4-ui">/* GF-TAB-002: 그룹 탭 = 위 칩 + 아래 명단 */
+#gf-panel .gf4-chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
+#gf-panel .gf4-chip{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 13px;border:1.5px solid rgba(47,111,214,.45);border-radius:999px;background:rgba(47,111,214,.08);color:inherit;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#gf-panel .gf4-chip b{font-weight:900;color:#2f6fd6}
+#gf-panel .gf4-chip i{font-style:normal;font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:999px;background:#16a34a;color:#fff}
+#gf-panel .gf4-chip.on{background:#2f6fd6;border-color:#2f6fd6;color:#fff}#gf-panel .gf4-chip.on b{color:#fff}
+#gf-panel .gf4-chip.add{border-style:dashed;background:transparent;font-weight:700}
+#gf-panel .gf4-list{border-radius:14px;border:1px solid rgba(127,140,160,.3);overflow:hidden}
+#gf-panel .gf4-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid rgba(127,140,160,.22)}#gf-panel .gf4-row:first-child{border-top:0}
+#gf-panel .gf4-row b{flex:1;min-width:0;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gf-panel .gf4-row small{font-size:12px;font-weight:700;opacity:.75}
+#gf-panel .gf4-row .gf3-av{margin-left:0;width:28px;height:28px;border:0}
+#gf-panel .gf4-empty{padding:18px 8px;text-align:center;font-size:13px;font-weight:700;opacity:.8}
+#gf-panel .gf4-bot{display:grid;grid-template-columns:1fr 1.3fr;gap:8px;margin-top:12px}#gf-panel .gf4-bot .gf-btn{width:100%;height:44px}
+#gf-panel .gf4-note{font-size:11.5px;font-weight:600;opacity:.7;margin:10px 2px 0;text-align:center}
+html.ui-dark #gf-panel .gf4-chip.on{background:#2f6fd6!important;border-color:#2f6fd6!important;color:#fff!important}html.ui-dark #gf-panel .gf4-chip.on b{color:#fff!important}html.ui-dark #gf-panel .gf4-chip b{color:#8db7ff}
+#gf-panel .gf4-newf{display:flex;gap:6px;margin:0 0 10px}#gf-panel .gf4-newf input{flex:1;min-width:0;height:40px;padding:0 12px;border:1px solid #d6dde6;border-radius:10px;font-size:15px;font-family:inherit}
+</style>
+<script id="gf4-js">var gfPick = null;   /* GF-TAB-002 */
+window.gfRenderList = gfRenderList = function () {
+gfOpenId = null; gf3Head('그룹 탭', false);
+var a = gfAll(), me = getCurrentUser() || {};
+if (!a.some(function (f) { return f.id === gfPick; })) gfPick = (gfActive && gfGet(gfActive)) ? gfActive : (a[0] ? a[0].id : null);
+var chips = a.map(function (f) { var n = (f.members || []).length + 1; return '<button type="button" class="gf4-chip' + (f.id === gfPick ? ' on' : '') + '" aria-pressed="' + (f.id === gfPick) + '" onclick="gfPick=\'' + f.id + '\';gfRenderList()">' + esc(f.name) + ' <b>' + n + '</b>' + (f.id === gfActive ? ' <i>보는 중</i>' : '') + '</button>'; }).join('');
+if (!gfNewOpen) chips += '<button type="button" class="gf4-chip add" onclick="gfNewOpen=true;gfRenderList();setTimeout(function(){var i=$(\'gf-new-name\');if(i)i.focus();},30)">＋ 새 폴더</button>';
+var nf = gfNewOpen ? '<div class="gf4-newf"><input id="gf-new-name" maxlength="20" placeholder="새 폴더 이름 (예: 같이 타는 동기)" onkeydown="if(event.key===\'Enter\')gfCreate()"><button type="button" class="gf-btn" onclick="gfCreate()">만들기</button></div>' : '';
+var f = gfPick ? gfGet(gfPick) : null, body;
+if (!f) body = '<div class="gf4-list"><div class="gf4-empty">아직 폴더가 없어요.<br>＋ 새 폴더로 같이 볼 동료를 모아 보세요.</div></div>';
+else {
+var ms = f.members || [];
+var rows = '<div class="gf4-row"><span class="gf3-av" style="background:' + GF3_COL[0] + '">나</span><b>' + esc(me.name || '나') + '</b><small>나</small></div>' +
+ms.map(function (m, i) { return '<div class="gf4-row"><span class="gf3-av" style="background:' + GF3_COL[(i + 1) % GF3_COL.length] + '">' + esc(String(m.name || '?').charAt(0)) + '</span><b>' + esc(m.name) + '</b><small>' + esc(m.team || '') + '</small></div>'; }).join('');
+body = '<div class="gf4-list">' + rows + (ms.length ? '' : '<div class="gf4-empty">아직 나만 있어요. [명단 편집]에서 동료를 넣어 주세요.</div>') + '</div>' +
+'<div class="gf4-bot"><button type="button" class="gf-btn ghost" onclick="gfOpen(\'' + f.id + '\')">명단 편집</button>' +
+(f.id === gfActive ? '<button type="button" class="gf-btn" onclick="gfShow(null)">원래 근무그룹 보기</button>' : '<button type="button" class="gf-btn" onclick="gfShow(\'' + f.id + '\')">근무그룹에서 보기</button>') + '</div>';
+}
+$('gf-body').innerHTML = '<div class="gf4-chips">' + chips + '</div>' + nf + body + '<div class="gf4-note">이 폰에만 저장돼요</div>';
+};
+</script>
 <script id="new-icons-2026-11-20">/* 새 아이콘 6종 (동병상련 · 예상행로표 · 편승열차조회 · 즐겨찾기메뉴 · 로그아웃 · 근무표저장)
 패밀리(기본): 받은 그림 그대로 / 다른 테마: 없던 아이콘(동병상련 · 편승열차조회 · 로그아웃)을 테마 친구들로 새로 그림 */
 (function () {
