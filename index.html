@@ -7725,7 +7725,7 @@ if (ddCover.rows.length) rsPlan = Object.assign({}, rsPlan || {}, { rows: ddCove
 /* OFFDAY-001: 휴무 · 휴가 날은 휴무 · 휴가만 보여 줌 (근무변경 · 근무교환으로 남은 원래 다이아 정보는 숨김) — 충당(실제 근무) · 야간 다음 비번은 제외 */
 var ddOffTxt = String(info.label || '') + ' ' + String(info.type || '') + ' ' + String(info.status || '') + ' ' + String(info.dutyStatus || '');
 var ddOffOnly = false;
-if (!info.nightCarryover && info.overrideType !== 'combined' && !info.creditStatus && !/충당/.test(ddOffTxt) && /휴무|휴가|연차|공가|병가|경조|(^|\s)휴(\s|$)/.test(ddOffTxt)) {
+if (!info.nightCarryover && info.overrideType !== 'combined' && info.overrideType !== 'dia' && info.overrideType !== 'dia-credit' && !info.creditStatus && !/충당/.test(ddOffTxt) && /휴무|휴가|연차|공가|병가|경조|(^|\s)휴(\s|$)/.test(ddOffTxt)) {
 ddOffOnly = true; isStatus = true; diaNo = ''; diaMeta = null; startTime = ''; endTime = ''; rsStartEstimated = false; rsEndEstimated = false; train1 = ''; train2 = ''; train3 = ''; rsPlan = null; ddCover = null;
 }
 var workType = info.type || (diaMeta && diaMeta.type) || ((typeof rpGet === 'function' && diaNo && rpGet(diaNo)) ? rpGet(diaNo).type || '' : '');
@@ -7822,9 +7822,11 @@ ddRouteHtml = '<div class="cv-rt-cap">행로표' + (isStatus ? '' : ' <em class=
 try {
 var WD = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'], wdi = new Date(selDate.y, selDate.m, selDate.d).getDay();
 var tday = todayKST(), isToday = tday.y === selDate.y && tday.m === selDate.m && tday.d === selDate.d;
-var lbTxt = String(info.label || '') + ' ' + String(workType || '') + ' ' + String(info.status || '');
+var lbTxt = String(info.label || '') + ' ' + String(workType || '') + ' ' + String(info.status || '');   /* CREDIT-TONE-001: 휴무충당·대기충당·운휴충당은 '쉬는 날'이 아니라 근무 → 색 판단에서 뺌 */
+lbTxt = lbTxt.replace(/(휴무|대기|운휴)충당/g, '');
 var ctone = /휴/.test(lbTxt) || (isStatus && !/가일|박/.test(lbTxt)) ? 'off'
 : (info.label === '야' || info.label === '비' || info.label === 'X' || /야간|비번|가일|박/.test(lbTxt) || info.nightCarryover) ? 'night' : 'day';
+if (ctone === 'off' && !isStatus && diaNo) { ctone = (typeof parseHM === 'function' && parseHM(endTime) < parseHM(startTime)) ? 'night' : 'day'; if (!workType) workType = ctone === 'night' ? '야간' : '주간'; }   /* CREDIT-TONE-001: 쉬는 날에 DIA를 넣었으면 그 DIA 시간으로 주간·야간 */
 var kindTxt = workType || (!isStatus && rsLeaderFull(info.label, diaNo)) || ({ '주': '주간', '야': '야간', '비': '비번', '휴': '휴무' }[info.label] || (isStatus ? String(info.status || info.label) : info.label));
 var ddDawn = ctone === 'night' && !/^(야|X)$/i.test(String(info.label || '').trim()) && !/야간/.test(lbTxt) && (info.label === '비' || info.label === '비번' || /비번/.test(lbTxt) || !!info.nightCarryover);   /* CARD-TONE-001: 비번 = 새벽 */
 var cv = '<div class="dd-cover c-' + (ddDawn && false ? 'day' : ctone) + (ddDawn ? ' c-dawn' : '') + (ctone === 'night' && !ddDawn ? ' c-stars' : '') + '"><div class="k"><span class="dd-top-meta">' + (selDate.m + 1) + '.' + selDate.d + ' ' + WD[wdi] + (info.swapPartnerName || info.swapPartnerId ? '<span class="dd-swap-mark" aria-label="교환 상대"><span class="dd-swap-icon" aria-hidden="true">⇄</span>' + esc(String(info.swapPartnerName || info.swapPartnerId).trim()) + '</span>' : (info.manual ? '<span>변경</span>' : '')) + '</span>' + (workDur ? '<span class="kd">구속 ' + esc(workDur) + '</span>' : '') + '</div>' +
