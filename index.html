@@ -37599,5 +37599,82 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body #stats-section .
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body #stats-section .st27-52.over .st27-52h em{color:#d1343a!important;-webkit-text-fill-color:#d1343a!important}
 #stats-section .st27-52n{font-size:11.5px;font-weight:700;opacity:.75;line-height:1.45;word-break:keep-all}
 </style>
+<script id="swipe-all-js">/* SWIPE-ALL-001: 화살표가 있는 달력·화면은 좌우로 밀어 넘기기 · 달력 제목은 한 번=오늘, 꾹=날짜 달력 */
+(function () {
+function $i(id) { return document.getElementById(id); }
+var swAt = 0;
+function hScroll(t, root) { for (var el = t; el && el !== root && el.nodeType === 1; el = el.parentElement) { if (el.scrollWidth > el.clientWidth + 4) { var ox = getComputedStyle(el).overflowX; if (ox === 'auto' || ox === 'scroll') return true; } } return false; }
+function swipe(root, step, ok) {   /* step(+1 다음 / -1 이전) */
+if (!root || root.dataset.rsSwipe) return; root.dataset.rsSwipe = '1';
+var sx = 0, sy = 0, t0 = 0, on = false;
+root.addEventListener('touchstart', function (e) {
+on = false; if (!e.touches || e.touches.length !== 1) return;
+var p = e.touches[0], w = window.innerWidth || 360;
+if (p.clientX < 22 || p.clientX > w - 22) return;   /* 화면 가장자리는 뒤로가기 제스처 */
+if (e.target.closest && e.target.closest('input,select,textarea,[data-noswipe]')) return;
+if (ok && !ok(e.target)) return;
+if (hScroll(e.target, root)) return;
+on = true; sx = p.clientX; sy = p.clientY; t0 = Date.now();
+}, { passive: true });
+root.addEventListener('touchend', function (e) {
+if (!on) return; on = false; var p = e.changedTouches && e.changedTouches[0]; if (!p) return;
+var dx = p.clientX - sx, dy = p.clientY - sy;
+if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - t0 < 800) { swAt = Date.now(); try { step(dx < 0 ? 1 : -1); } catch (er) {} }
+}, { passive: true });
+root.addEventListener('touchcancel', function () { on = false; }, { passive: true });
+root.addEventListener('click', function (e) { if (Date.now() - swAt < 400) { e.preventDefault(); e.stopPropagation(); } }, true);   /* 밀고 난 뒤 손 뗀 자리가 눌리지 않게 */
+}
+function title(root, sel, tap, long) {   /* sel 이 있으면 root 안에서 그 요소만 (다시 그려져도 동작) */
+if (!root || root.dataset.rsTitle) return; root.dataset.rsTitle = '1';
+var tm = null, lp = false, sx = 0, sy = 0, hit = false;
+function inT(t) { return !sel || (t.closest && t.closest(sel) && root.contains(t.closest(sel))); }
+function down(t, x, y) { clearTimeout(tm); lp = false; hit = inT(t); if (!hit) return; sx = x; sy = y; tm = setTimeout(function () { tm = null; lp = true; try { long(); } catch (e) {} if (navigator.vibrate) { try { navigator.vibrate(25); } catch (e) {} } }, 550); }
+function mv(x, y) { if (Math.abs(x - sx) > 12 || Math.abs(y - sy) > 12) { clearTimeout(tm); tm = null; } }
+function up() { clearTimeout(tm); tm = null; }
+root.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' && e.button !== 0) return; down(e.target, e.clientX, e.clientY); });
+root.addEventListener('pointermove', function (e) { mv(e.clientX, e.clientY); });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(function (v) { root.addEventListener(v, up); });
+root.addEventListener('contextmenu', function (e) { if (inT(e.target)) e.preventDefault(); });
+root.addEventListener('click', function (e) {
+if (!inT(e.target)) return;
+e.stopPropagation(); e.preventDefault();
+if (lp) { lp = false; return; }
+try { tap(); } catch (er) {}
+}, true);
+if (!sel) { root.removeAttribute('onclick'); root.onclick = null; root.style.cursor = 'pointer'; root.style.webkitUserSelect = 'none'; root.style.userSelect = 'none'; root.title = '한 번 누르면 오늘, 길게 누르면 날짜 달력'; }
+}
+function pick(cur, fn) { if (typeof window.cbDpOpenFor !== 'function') return; window.cbDpOpenFor('any', cur, function (d) { fn(d.getFullYear(), d.getMonth(), d); }); var p = $i('cbdp-panel'); if (p) p.style.zIndex = '12000'; }   /* 열차정보 등 위에 뜬 화면보다 앞에 */
+function T() { return todayKST(); }
+function boot() {
+/* 근무통계 */
+swipe($i("stats-section"), function (n) { statsMonth(n); });
+title($i('stats-title'), null, function () { statsToday(); }, function () { pick(new Date(statsY, statsM, 1), function (y, m) { statsY = y; statsM = m; statsRender(); }); });
+/* 동료 찾기(같은 열차) */
+swipe($i('mt-cal'), function (n) { matesMonth(n); }); swipe($i('mt-tbl'), function (n) { matesMonth(n); });
+title($i('mt-month'), null, function () { var t = T(); MT.y = t.y; MT.m = t.m; matesMonth(0); }, function () { pick(new Date(MT.y, MT.m, 1), function (y, m) { MT.y = y; MT.m = m; matesMonth(0); }); });
+/* 예상 월급명세서: 화면 밀기는 이미 탭 이동이라 제목만 */
+title($i('ps-title'), null, function () { changePayMonth(0); }, function () { var t = T(); pick(new Date(t.y, t.m, 1), function (y, m) { var cur = ($i('ps-title').textContent || '').match(/(\d{4})\D+(\d{1,2})/); var d = cur ? (y - +cur[1]) * 12 + (m - (+cur[2] - 1)) : 0; if (d) changePayMonth(d); }); });
+/* 일정 팝업: 밀기는 이미 있음 → 제목만 */
+title($i('sch2-title'), null, function () { sch2Today(); }, function () { pick(new Date(sch2Y, sch2M, 1), function (y, m, d) { sch2Y = y; sch2M = m; sch2Move(0); }); });
+/* 열차운행정보 날짜 달력 */
+swipe($i('tq-cal'), function (n) { tqCalMove(n); });
+title($i('tq-cal-title'), null, function () { var t = T(); tqCalY = t.y; tqCalM = t.m; tqCalDraw(); }, function () { pick(new Date(tqCalY, tqCalM, 1), function (y, m) { tqCalY = y; tqCalM = m; tqCalDraw(); }); });
+/* 행로표 만들기 날짜 달력 */
+swipe($i('rp-cal'), function (n) { rpCalMove(n); });
+title($i('rp-cal'), '.rp-cal-top b', function () { var t = T(); rpCal = { y: t.y, m: t.m }; rpCalRender(); }, function () { pick(new Date(rpCal.y, rpCal.m, 1), function (y, m) { rpCal = { y: y, m: m }; rpCalRender(); }); });
+/* 근무비교 기간 달력 */
+swipe($i('cmp-picker'), function (n) { cmpPickerMonth(n); });
+title($i('cmp-picker'), '.cmp-pk-head b', function () { var t = T(); cmpPickMonth = new Date(t.y, t.m, 1); cmpPickerRender(); }, function () { pick(new Date(cmpPickMonth.getFullYear(), cmpPickMonth.getMonth(), 1), function (y, m) { cmpPickMonth = new Date(y, m, 1); cmpPickerRender(); }); });
+/* 근무교환 달력 */
+var sg = document.querySelector('#group-swap-panel .swap-cal-grid'); swipe(sg, function (n) { changeSwapMonth(n); });
+title($i('swap-month-label'), null, function () { if (!swapCalendarMonth) return; var t = T(); var d = (t.y - swapCalendarMonth.getFullYear()) * 12 + (t.m - swapCalendarMonth.getMonth()); if (d) changeSwapMonth(d); }, function () { if (!swapCalendarMonth) return; pick(swapCalendarMonth, function (y, m) { var d = (y - swapCalendarMonth.getFullYear()) * 12 + (m - swapCalendarMonth.getMonth()); if (d) changeSwapMonth(d); }); });
+/* 열차 알림 여러 대 넘기기 · 편승열차 이전/다음 · 행로표 안내 이전/다음 */
+swipe($i('pass-pop-panel'), function (n) { passPage(n); }, function () { var p = $i('pp-pager'); return p && p.style.display !== 'none'; });
+swipe($i('dst-panel'), function (n) { dstShift(n); }, function (t) { var nv = document.querySelector('#dst-panel .nv-nav'); return nv && nv.parentElement && nv.parentElement.contains(t); });
+swipe($i('rpg-stage'), function (n) { rpgStep(n); });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
 </body>
 </html>
