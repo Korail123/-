@@ -2873,30 +2873,36 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
   </div>
 </div>
 <div id="rp-panel" class="dia-modal" onclick="if(event.target===this)closeRoutePlan()">
-  <div class="dia-dialog ns-dialog rp-dialog">
-    <div class="dia-dialog-title ico-title"><img class="title-ico" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="예상행로표" alt="" aria-hidden="true">다이아 행로표 만들기<button type="button" class="rp-guide-btn" onclick="openRpGuide()">사용설명서</button></div>
-    <div class="rp-step"><div class="rp-h"><b>1</b> 사업 내역 텍스트 넣기</div>
-      <div class="rp-note">승무 시스템 화면을 <b>위쪽(대상다이아·사업일자)부터 표 끝까지</b> 복사해 붙여넣으면 DIA·날짜까지 알아서 찾아 근무표에 바로 올려요. 임시다이아처럼 표가 없으면 <b>운전·편승만</b> 한 줄씩 적어도 돼요(예: <b>4655 청량리 10:45 동두천 11:37</b> / 편승은 <b>K</b>).</div>
-      <textarea id="rp-paste" class="rp-text" rows="6" placeholder="예)&#10;1  준비  -  -  10:05  -  10:45&#10;2  운전  4655  청량리  10:45  동두천  11:37&#10;3  입환  9999  동두천  11:37  동두천  12:07"></textarea>
-      <button type="button" class="rp-btn rp-primary rp-read" onclick="rpReadPaste()">텍스트 읽어서 행로표 그리기</button>
-      <div id="rp-ocr-msg" class="rp-msg"></div>
+  <div class="dia-dialog ns-dialog rp-dialog rp9" id="rp-dialog">
+    <div class="dia-dialog-title ico-title rp9-title"><img class="title-ico" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="예상행로표" alt="" aria-hidden="true"><span class="rp9-name">행로표 만들기</span><button type="button" class="rp-guide-btn rp9-q" onclick="openRpGuide()" aria-label="사용설명서">?</button><button type="button" class="rp9-x" onclick="closeRoutePlan()" aria-label="닫기">✕</button></div>
+    <div class="rp9-top"><div id="rp-preview" class="rp-preview"></div><div class="rp9-empty">붙여넣거나 구간을 넣으면 여기에 그려져요</div></div><!-- ROUTE-UI9-001: 미리보기는 위에 늘 보이게 -->
+    <div class="rp9-sheet" id="rp9-sheet">
+      <button type="button" class="rp9-grab" onclick="rpSheetToggle()" aria-label="입력 칸 크게 · 작게"><span></span></button>
+      <div class="rp9-body">
+        <div class="rp-step rp-editor">
+          <label class="rp-dia-row">DIA <input id="rp-dia" class="rp-in" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="예: 12H88" oninput="rpDia=this.value.toUpperCase();rpRender(false)"></label>
+          <div class="rp-type"><span>근무</span><button type="button" data-t="주" onclick="rpSetType('주')">☀ 주간</button><button type="button" data-t="야" onclick="rpSetType('야')">☾ 야간</button><small id="rp-type-hint"></small></div>
+        </div>
+        <div class="rp-step">
+          <textarea id="rp-paste" class="rp-text" rows="3" placeholder="XROIS 사업내역 붙여넣기&#10;예) 4655 청량리 10:45 동두천 11:37 (편승은 K)"></textarea>
+          <button type="button" class="rp-btn rp-primary rp-read" onclick="rpReadPaste()">읽기</button>
+          <div id="rp-ocr-msg" class="rp-msg"></div>
+        </div>
+        <div class="rp-step">
+          <div class="rp-h">구간</div>
+          <div class="rp-head"><span>구분</span><span>열차</span><span>출발역</span><span>시각</span><span>도착역</span><span>시각</span><span></span></div>
+          <div id="rp-rows"></div>
+          <button type="button" class="rp-btn rp-add" onclick="rpAdd()">+ 구간 추가</button>
+        </div>
+        <div class="rp-step"><div class="rp-h">날짜 <small>(선택)</small></div>
+          <input id="rp-date" type="hidden">
+          <div id="rp-cal" class="rp-cal"></div>
+          <div id="rp-cal-sel" class="rp-cal-sel"></div>
+        </div>
+        <div class="rp-step rp-saved" style="display:none" aria-hidden="true"><div class="rp-h">저장한 행로표</div><div id="rp-list"></div></div><!-- RP-LIST-HIDE-001 -->
+      </div>
     </div>
-    <div class="rp-step rp-editor"><div class="rp-h"><b>2</b> 구간 확인 · 고치기</div>
-      <label class="rp-dia-row">DIA 번호 <input id="rp-dia" class="rp-in" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="예: 12H88" oninput="rpDia=this.value.toUpperCase();rpRender(false)"></label>
-      <div class="rp-type"><span>근무</span><button type="button" data-t="주" onclick="rpSetType('주')">☀ 주간</button><button type="button" data-t="야" onclick="rpSetType('야')">☾ 야간</button><small id="rp-type-hint"></small></div>
-      <div class="rp-head"><span>구분</span><span>열차</span><span>출발역</span><span>시각</span><span>도착역</span><span>시각</span><span></span></div>
-      <div id="rp-rows"></div>
-      <button type="button" class="rp-btn rp-add" onclick="rpAdd()">+ 구간 추가</button>
-    </div>
-    <div class="rp-step"><div class="rp-h"><b>3</b> 행로표</div><div id="rp-preview" class="rp-preview"></div></div>
-    <div class="rp-step"><div class="rp-h"><b>4</b> 날짜에 넣기 <small>(선택)</small></div>
-      <input id="rp-date" type="hidden">
-      <div id="rp-cal" class="rp-cal"></div>
-      <div id="rp-cal-sel" class="rp-cal-sel"></div>
-    </div>
-    <div class="rp-actions"><button type="button" class="rp-btn" onclick="rpDownload()">이미지로 저장</button><button type="button" class="rp-btn rp-primary" onclick="rpSave()">저장</button></div>
-    <div class="rp-step rp-saved" style="display:none" aria-hidden="true"><div class="rp-h">저장한 행로표</div><div id="rp-list"></div></div><!-- RP-LIST-HIDE-001: 사용자 요청으로 목록만 숨김 (저장 데이터 · 그리기 · 공유는 그대로) -->
-    <div class="dia-dialog-actions"><button type="button" class="dia-text-btn" onclick="closeRoutePlan()">닫기</button></div>
+    <div class="rp-actions rp9-bar"><button type="button" class="rp-btn" onclick="rpDownload()">이미지</button><button type="button" class="rp-btn rp-primary" onclick="rpSave()">저장</button></div>
   </div>
 </div>
 <div id="rp-guide" class="dia-modal" onclick="if(event.target===this)closeRpGuide()">
@@ -2957,7 +2963,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
       <li><b style="color:#c62828">가장 중요!</b> XCREW 승무다이아 조회 화면에서 <b>대상다이아·사업일자 + 번호 1번부터 마지막 번호까지 표 전체</b>를 빠짐없이 드래그해 복사하세요. <b>열차번호, 출발역·시각, 도착역·시각, 사업시간·사업거리 등 모든 열을 포함</b>해야 합니다.</li>
       <li>임시다이아처럼 표가 없으면 <b>운전·편승만</b> 한 줄씩 적어도 돼요. 예) 4655 청량리 10:45 동두천 11:37 · 편승은 K</li>
       <li><b>주간/야간</b>은 시각을 보고 자동으로 골라요. 다르면 눌러서 바꾸세요. 야간이면 다음 날은 비번으로 들어가요.</li>
-      <li>틀린 역 이름·시각은 2번 칸에서 고치면 행로표가 바로 다시 그려져요.</li>
+      <li>틀린 역 이름·시각은 구간 칸에서 고치면 행로표가 바로 다시 그려져요.</li>
     </ul>
     <div class="dia-dialog-actions"><button type="button" class="dia-text-btn" onclick="rpgStep(-1)">이전</button><button type="button" class="dia-text-btn" onclick="rpgStep(1)">다음</button><button type="button" class="dia-text-btn" onclick="closeRpGuide()">닫기</button></div>
   </div>
@@ -24366,15 +24372,15 @@ rpDia = ($('rp-dia').value || '').toUpperCase();
 rpRows = rows;
 rpSetType(rpGuessType(rows), true);
 rpRender();
-var head = rows.length + '개 구간을 읽었어요.';
+var head = '✓ ' + rows.length + '개 구간 읽음 ·';
 var dm = String(t).match(/사업\s*일자\s*[:\t ]*(\d{4})[.\-\/ ]?(\d{1,2})[.\-\/ ]?(\d{1,2})/);
 if (dm) { var dk = dm[1] + '-' + ('0' + dm[2]).slice(-2) + '-' + ('0' + dm[3]).slice(-2); $('rp-date').value = dk; rpCalOpen(dk); }
 if (rpDia) {
 rpSave(true);
 var dk2 = $('rp-date').value, p2 = dk2 ? dk2.split('-') : null;
-rpOcrMsg(head + ' ' + (p2 ? (+p2[1]) + '월 ' + (+p2[2]) + '일 근무표에 DIA ' + rpDia + ' 행로표를 자동으로 올렸어요.' : 'DIA ' + rpDia + ' 행로표로 자동 저장했어요. 4번 달력에서 날짜를 누르고 [저장]하면 그 날 근무표에 올라가요.'));
+rpOcrMsg(head + ' ' + (p2 ? (+p2[1]) + '월 ' + (+p2[2]) + '일 근무표에 올렸어요.' : 'DIA ' + rpDia + '로 저장했어요. 날짜를 고르면 근무표에 들어가요.'));
 } else {
-rpOcrMsg(head + ' DIA 번호만 2번 칸에 적고 [저장]을 누르면 근무표에 올라가요.', true);
+rpOcrMsg(head + ' DIA 번호를 넣고 [저장]하세요.', true);
 try { $('rp-dia').focus(); } catch (e) {}
 }
 }
@@ -24575,7 +24581,7 @@ h += '<button type="button" class="rp-cal-d' + (k === sel ? ' on' : '') + (isT ?
 }
 box.innerHTML = h + '</div>';
 var sv = $('rp-cal-sel');
-if (sv) { if (sel) { var p = sel.split('-'), inf = days[sel]; sv.innerHTML = '<b>' + (+p[1]) + '월 ' + (+p[2]) + '일</b>에 넣어요' + (inf && rpCalendarDutyLabel(inf) ? ' <small>(지금 근무: ' + rpEsc(rpCalendarDutyLabel(inf)) + ')</small>' : ''); } else sv.textContent = '날짜를 누르면 그 날에 행로표를 넣어요. (선택 안 하면 DIA에만 저장)'; }
+if (sv) { if (sel) { var p = sel.split('-'), inf = days[sel]; sv.innerHTML = '<b>' + (+p[1]) + '월 ' + (+p[2]) + '일</b>에 넣어요' + (inf && rpCalendarDutyLabel(inf) ? ' <small>(지금 근무: ' + rpEsc(rpCalendarDutyLabel(inf)) + ')</small>' : ''); } else sv.textContent = '날짜를 고르면 그날 근무표에 들어가요.'; }
 };
 if (typeof myMonth !== 'undefined' && myMonth && myMonth.y === y && myMonth.m === m) { draw(myMonth.days || {}); return; }
 draw({});
@@ -37241,6 +37247,30 @@ return oApp4(name); };
 try { new MutationObserver(function () { if (iconTheme() === 'pet') { try { applyAppIcons(document); if (typeof renderBottomNav === 'function') renderBottomNav(); applyAppIcons(document); } catch (e) {} } }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
 try { if (iconTheme() === 'pet') { applyAppIcons(document); if (typeof renderBottomNav === 'function') renderBottomNav(); applyAppIcons(document); } } catch (e) {}
 })();
+</script>
+<style id="route-ui9-css">/* ROUTE-UI9-001: 9번 - 위 미리보기 고정 + 아래 시트 */
+#rp-panel .rp9{display:flex;flex-direction:column;height:calc(100dvh - 24px);max-height:calc(100dvh - 24px);overflow:hidden;padding-bottom:10px}
+#rp-panel .rp9-title{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+#rp-panel .rp9-name{flex:1}
+#rp-panel .rp9-q{width:30px;height:30px;padding:0;border-radius:50%;font-weight:900}
+#rp-panel .rp9-x{width:30px;height:30px;border:0;background:transparent;font-size:18px;color:#667085;cursor:pointer}
+#rp-panel .rp9-top{flex:0 1 auto;max-height:44%;overflow:auto;transition:max-height .25s;min-height:70px}
+#rp-panel .rp9-top .rp9-empty{font-size:12px;color:#98a2b3;text-align:center;padding:24px 8px;border:1.5px dashed #d6dde6;border-radius:12px}
+#rp-panel .rp9-top .rp-preview:not(:empty)+.rp9-empty{display:none}
+#rp-panel .rp9.rp9-up .rp9-top{max-height:20%}
+#rp-panel .rp9-sheet{flex:1 1 0;min-height:0;display:flex;flex-direction:column;margin:10px -6px 8px;border-radius:20px 20px 12px 12px;box-shadow:0 -4px 14px rgba(16,24,40,.12);border:1px solid rgba(127,140,160,.22);overflow:hidden}
+#rp-panel .rp9-grab{flex:0 0 auto;border:0;background:transparent;padding:8px 0 4px;cursor:pointer;touch-action:none}
+#rp-panel .rp9-grab span{display:block;width:42px;height:5px;border-radius:3px;background:#c4ccd8;margin:0 auto}
+#rp-panel .rp9-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 10px 10px}
+#rp-panel .rp9-body .rp-step{margin:0 0 10px}
+#rp-panel .rp9-body .rp-text{min-height:64px}
+#rp-panel .rp9-bar{flex:0 0 auto;margin:0}
+</style>
+<script id="route-ui9-js">/* ROUTE-UI9-001: 시트 끌어올리기 · 내리기 (손잡이를 누르거나 위아래로 밀기) */
+function rpSheetToggle(up) { var d = document.getElementById('rp-dialog'); if (!d) return; d.classList.toggle('rp9-up', typeof up === 'boolean' ? up : !d.classList.contains('rp9-up')); }
+(function () { var g = document.querySelector('#rp9-sheet .rp9-grab'); if (!g) return; var y0 = null;
+g.addEventListener('touchstart', function (e) { y0 = e.touches[0].clientY; }, { passive: true });
+g.addEventListener('touchend', function (e) { if (y0 === null) return; var dy = e.changedTouches[0].clientY - y0; y0 = null; if (Math.abs(dy) > 20) { rpSheetToggle(dy < 0); e.preventDefault(); } }); })();
 </script>
 </body>
 </html>
