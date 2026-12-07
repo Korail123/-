@@ -37282,5 +37282,112 @@ function rpSheetToggle(up) { var d = document.getElementById('rp-dialog'); if (!
 g.addEventListener('touchstart', function (e) { y0 = e.touches[0].clientY; }, { passive: true });
 g.addEventListener('touchend', function (e) { if (y0 === null) return; var dy = e.changedTouches[0].clientY - y0; y0 = null; if (Math.abs(dy) > 20) { rpSheetToggle(dy < 0); e.preventDefault(); } }); })();
 </script>
+<script id="freight-illust-js">/* FREIGHT-ILLUST-001: 화물열차 번호 → 화물 종류 · 견인 기관차 → 상태별 일러스트 (사용자 XLSX '철도비서_열차위치_일러스트_열차번호_정리' 화물 시트 기준)
+그림 파일: freight/*.webp (원본 PNG를 잘라 높이 96px로 줄임). 맞는 규칙이 없으면 기존 그림 그대로 */
+(function () {
+var DIM = {"loco4400":[360,96],"loco7400":[358,96],"misc-2":[397,96],"misc-44-run":[573,96],"misc-44-off":[1055,96],"misc-74-run":[724,96],"misc-74-off":[1082,96],"loco7500":[343,96],"loco7600":[428,96],"loco8500":[420,96],"bulk-2":[499,96],"bulk-74-run":[782,96],"bulk-74-off":[1072,96],"bulk-75-run":[682,96],"bulk-75-off":[1046,96],"bulk-76-run":[838,96],"bulk-76-off":[1229,96],"bulk-85-run":[855,96],"bulk-85-off":[1104,96],"oil-2":[533,96],"oil-75-run":[804,96],"oil-75-off":[872,96],"open-2":[671,96],"open-74-run":[773,96],"open-74-off":[1025,96],"open-85-run":[790,96],"open-85-off":[934,96],"tmpcls-2":[570,96],"tmpcls-85-run":[921,96],"tmpcls-85-off":[1176,96],"tmpfr-2":[539,96],"tmpfr-74-run":[827,96],"tmpfr-74-off":[1233,96],"ballast-2":[471,96],"ballast-74-run":[722,96],"ballast-74-off":[974,96],"cont-2":[468,96],"cont-74-run":[790,96],"cont-74-off":[1125,96],"cont-75-run":[579,96],"cont-75-off":[1127,96],"cont-76-run":[868,96],"cont-76-off":[1213,96],"cont-85-run":[859,96],"cont-85-off":[1108,96],"coil-2":[586,96],"coil-74-run":[848,96],"coil-74-off":[1023,96],"coil-75-run":[711,96],"coil-75-off":[916,96],"coil-76-run":[808,96],"coil-76-off":[1051,96],"coil-85-run":[822,96],"coil-85-off":[1021,96]};
+var CATS = [
+ { k: 'cont', r: '3001-3099 3801-3899 6144-6149 6217-6218 6261-6266', d: '74', o: { '75': '3028 3031-3034 3041-3044 3047 3060-3061 3095 3803 3810', '76': '3069-3070 3073-3082 3089-3090 3097-3098', '85': '3003 3005-3007 3021-3023 3025-3026 3053-3054 3056 3072 3085-3086 3099 3802 3804-3809 3811' } },
+ { k: 'bulk', r: '3101-3299 3331-3334 5190-5199 6101-6102 6825-6850', d: '85', o: { '74': '3186 3273-3274', '75': '3271-3272 6825-6850', '76': '3171-3172' } },
+ { k: 'open', r: '3345-3399', d: '85', o: { '74': '3345-3355 6601-6604' } },
+ { k: 'coil', r: '3410-3499 6601-6604', d: '74', o: { '75': '3411 3421-3422', '76': '3441-3448', '85': '3413-3424' } },
+ { k: 'oil', r: '3950-3970 6267-6268', d: '75' },
+ { k: 'ballast', r: '7011-7019 7061-7079', d: '74' },
+ { k: 'misc', r: '3441-3442 3481-3490 6011-6014 6121-6128 6141 6212-6213', d: '74', o: { '44': '6121-6128 6212-6213' } },
+ { k: 'tmp', r: '5001-5999 6517-6518 6601-6699', d: '74', o: { '85': '5201-5299' } },
+ { k: 'sw', r: '6106-6110 6129-6134 6501-6502 6521-6552 6701-6799 6845-6999', d: '74', o: { '75': '6551-6552 6845-6849', '44': '6109-6110 6501-6502 6521-6522' }, single: true }
+];
+var LOCO = { '44': 'loco4400', '74': 'loco7400', '75': 'loco7500', '76': 'loco7600', '85': 'loco8500' };
+function span(list, n) {   /* n 이 들어가는 가장 좁은 구간의 크기 (없으면 -1) */
+var best = -1;
+String(list || '').split(' ').forEach(function (t) { if (!t) return; var p = t.split('-'), a = +p[0], b = +(p[1] || p[0]); if (n >= a && n <= b && (best < 0 || b - a < best)) best = b - a; });
+return best;
+}
+function frParse(no) { var m = String(no || '').toUpperCase().replace(/\s/g, '').match(/^([A-Z]?)0*(\d{4})$/); return m ? { pre: m[1], n: +m[2] } : null; }
+function frRule(no) {   /* { cat, loco, single } : 여러 종별에 걸치면 가장 좁은 구간을 고름 */
+var p = frParse(no); if (!p) return null;
+var hit = null, hs = -1;
+CATS.forEach(function (c) { var s = span(c.r, p.n); if (s >= 0 && (hs < 0 || s < hs)) { hit = c; hs = s; } });
+if (!hit) return null;
+var loco = hit.d, ls = -1;
+Object.keys(hit.o || {}).forEach(function (k) { var s = span(hit.o[k], p.n); if (s >= 0 && (ls < 0 || s < ls)) { loco = k; ls = s; } });
+return { cat: hit.k, loco: loco, single: !!hit.single || p.pre === 'L' || p.pre === 'M', pre: p.pre };
+}
+function frKind(cat, loco) { return cat === 'tmp' ? (loco === '85' ? 'tmpcls' : 'tmpfr') : cat; }
+function frState(d) {   /* 조성 대기 → 기관차만 / 연결 대기 → 화차 2량 + 기관차 / 운행 대기 · 운행 중 · 종료 → 운행 그림 / 운휴 → 운휴 그림 */
+if (!d) return 'run';
+if (d.kind === 'cancel') return 'off';
+if (d.composing || d.phase === 'before') return 'compose';
+if (d.waiting && d.phase !== 'boarding') return 'couple';
+return 'run';
+}
+function frPick(no, st) {
+var r = frRule(no); if (!r) return null;
+var lo = LOCO[r.loco], k = frKind(r.cat, r.loco);
+if (r.single || st === 'compose') return { body: lo, loco: lo };
+if (st === 'couple') return { cars: k + '-2', loco: lo, body: lo };
+var b = k + '-' + r.loco + '-' + (st === 'off' ? 'off' : 'run');
+return DIM[b] ? { body: b, loco: lo } : { body: lo, loco: lo };
+}
+window.frIllustFor = function (no, st) { return frPick(no, st || 'run'); };   /* 시험용: frIllustFor('3262','run') */
+function frKey(file) {
+var key = 'fr:' + file;
+if (!PASS_TRAIN_ART[key]) { PASS_TRAIN_ART[key] = 'freight/' + file + '.webp'; PASS_TRAIN_DIM[key] = DIM[file]; }
+return key;
+}
+var cur = null;   /* 지금 그리는 열차의 그림 고르기 결과 */
+var oReplay = passReplay;
+passReplay = function () {
+cur = null;
+try { var d = passPopData; if (d && (d.trainType || passTrainType(d.trainKind || '', d.train)) === 'freight') { var st = frState(d); var pk = frPick(d.train, st); if (pk) cur = { no: d.train, st: st, pk: pk }; } } catch (e) { cur = null; }
+return oReplay.apply(this, arguments);
+};
+var oKey = passArtKey;
+passArtKey = function (tt, no, kind) {
+if (tt === 'freight' && cur && cur.no === no) return frKey(cur.pk.body);
+return oKey.apply(this, arguments);
+};
+var oHas = passArtHasLoco;
+passArtHasLoco = function (key) {
+if (/^fr:/.test(String(key))) return !!(cur && cur.pk.cars);
+return oHas.apply(this, arguments);
+};
+var FR_H = 25;   /* 기존 화물열차 그림과 같은 높이 */
+var oSize = passArtSize;
+passArtSize = function (key) {
+if (!/^fr:/.test(String(key))) return oSize.apply(this, arguments);
+var dm = PASS_TRAIN_DIM[key] || [96, 96], h = FR_H, w = Math.round(h * dm[0] / dm[1]);
+var tw = 0; try { tw = ($('pp-track') && $('pp-track').clientWidth) || 0; } catch (e) {}
+var cap = Math.max(120, Math.round((tw || 340) * 0.62));
+if (w > cap) { h = Math.round(h * cap / w); w = cap; }
+return { w: w, h: h };
+};
+var oCompose = passBuildCompose;
+passBuildCompose = function (compose, tt, no) {
+var r = oCompose.apply(this, arguments);
+if (!(tt === 'freight' && cur && cur.no === no && cur.pk.cars)) return r;
+try {
+var cd = DIM[cur.pk.cars], ld = DIM[cur.pk.loco], h = FR_H;
+var cw = Math.round(h * cd[0] / cd[1]), lw = Math.round(h * ld[0] / ld[1]);
+var cars = compose.querySelectorAll('.pc-tank');
+for (var i = 0; i < cars.length; i++) {
+if (i === 0) { cars[i].setAttribute('src', 'freight/' + cur.pk.cars + '.webp'); cars[i].style.cssText = 'left:0;width:' + cw + 'px;height:' + h + 'px;display:block'; }
+else cars[i].style.display = 'none';
+}
+var link = compose.querySelector('.pc-link'), hook = compose.querySelector('.pc-hook');
+if (link) link.style.display = 'none';
+if (hook) hook.style.left = (cw - 3) + 'px';
+var loco = compose.querySelector('.pc-loco'), limg = loco && loco.querySelector('img');
+if (limg) limg.setAttribute('src', 'freight/' + cur.pk.loco + '.webp');
+if (loco) loco.style.cssText = 'left:' + (cw + 2) + 'px;width:' + lw + 'px;height:' + h + 'px';
+var box = compose.querySelector('.pc-cars'); if (box) box.style.width = cw + 'px';
+var spark = compose.querySelector('.pc-spark'); if (spark) spark.style.left = (cw - 4) + 'px';
+compose.style.setProperty('height', h + 'px', 'important');
+compose.style.setProperty('width', (cw + 2 + lw) + 'px', 'important');
+} catch (e) {}
+return r;
+};
+})();
+</script>
 </body>
 </html>
