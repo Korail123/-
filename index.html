@@ -30007,15 +30007,16 @@ var rr = { min: 0, known: false };
 try { rr = rsRestFor(key, info.dia); if (!rr.known) { var r2 = rsRestMin(info.dia); if (r2.known && r2.min) rr = r2; } } catch (e) {}
 rest = rr.known ? (rr.min || 0) : 0; restKnown = !!rr.known;
 if (min && rest) min = Math.max(0, min - rest);
-min = 0;   /* 근무시간은 XROIS 개인근무명세서가 있는 날만 (아래에서 채움) */
+var planMin = min; min = 0;   /* 실제 근무시간은 XROIS 개인근무명세서가 있는 날만 (아래에서 채움) · 없으면 근무표 예정시간(STATS-PLAN-001) */
 } else if (tp === '비') { g = 'off'; lab = '비'; }
 else if (tp === '휴') { g = 'rest'; lab = '휴'; }
 else if (tp === 'X') { g = 'x'; lab = 'X'; }
 else lab = tp;
 }
 try { var xs = typeof xrGet === 'function' ? xrGet('spec', {})[key] : null; if (xs && +xs.tot > 0) { min = Math.round(+xs.tot); restKnown = true; rest = +xs.rest || 0; } } catch (e) {}
+var plan = false; if (!min && typeof planMin === 'number' && planMin > 0) { min = planMin; plan = true; }   /* STATS-PLAN-001: XROIS·근무표의 예정 출퇴근으로 계산한 시간 (흐리게 표시) */
 if (typeof rsLabelStyled === 'function' && /^(주|야|비|휴)$/.test(lab)) lab = rsLabelStyled(lab, info);
-return { g: g, lab: lab.length > 3 ? lab.slice(0, 3) : lab, min: min, rest: rest, restKnown: restKnown };
+return { g: g, lab: lab.length > 3 ? lab.slice(0, 3) : lab, min: min, rest: rest, restKnown: restKnown, plan: plan };
 }
 var ST27_COL = { day: '#f5a623', night: '#2f6fd6', off: '#2f6fd6', x: '#2f6fd6', rest: '#e5484d', leave: '#e5484d' };   /* 주간·일근 = 노랑 · 야간·비번·가일·박·X = 파랑 · 휴무·휴가 = 빨강 */
 function st27Render() {
@@ -30033,12 +30034,29 @@ parts.forEach(function (p) { if (!p[1]) return; var a = acc / tot * 100; acc += 
 var bg = seg.length ? 'conic-gradient(' + seg.join(',') + ')' : '#eef2f7';
 var days = {}, totMin = 0, restTot = 0, restDays = 0, missDays = 0;
 for (var dd = 1; dd <= last; dd++) { var kk = getDateKey(y, m, dd), xx = st27Day(kk, mb); days[dd] = xx;
-if (xx && xx.min) { totMin += xx.min; if (xx.restKnown) { restTot += xx.rest; if (xx.rest) restDays++; } else missDays++; } }
+if (xx && xx.min && !xx.plan) { totMin += xx.min; if (xx.restKnown) { restTot += xx.rest; if (xx.rest) restDays++; } else missDays++; } }
 var h = Math.floor(totMin / 60), mm = totMin % 60;
 var leaveTxt = Object.keys(st.leaveKinds || {}).map(function (k) { return esc(k) + ' ' + st.leaveKinds[k]; }).join(' · ');
 var html = '<div class="st27-card"><div class="st27-top"><div class="st27-donut" style="--st27-bg:' + bg + '"><div><small>총 근무</small><b>' + h + '<em>h</em></b><span>' + (mm ? mm + '분' : '') + '</span></div></div>' +
 '<div class="st27-lg">' + parts.map(function (p) { return '<div><i style="background:' + p[2] + '"></i>' + p[0] + '<b>' + p[1] + '</b></div>'; }).join('') + '</div></div>' +
 '<div class="st27-sub"><span>근무일 <b>' + ((st.day || 0) + (st.night || 0)) + '일</b></span><span>근무교환 <b>' + (st.swaps || 0) + '회</b></span><span>휴가 <b>' + (st.leave || 0) + '일</b></span></div></div>';
+function hm(mn) { return Math.floor(mn / 60) + ':' + ('0' + (mn % 60)).slice(-2); }
+window.st27Week = null; var c52 = (function () {   /* STATS-52-001: 이번 달에서 가장 많이 일한 날을 기준으로, 그 날을 포함하는 7일 구간 중 합계가 가장 큰 구간 */
+var best = null;
+for (var d0 = 1; d0 <= last; d0++) { var x0 = days[d0]; if (x0 && x0.min && (!best || x0.min > best.min)) best = { d: d0, min: x0.min }; }
+if (!best) return '<div class="st27-card st27-52"><b>주 52시간 점검</b><span>근무시간 자료가 아직 없어요.</span></div>';
+var memo = {};
+function minOf(dt) { var k = getDateKey(dt.getFullYear(), dt.getMonth(), dt.getDate()); if (!(k in memo)) { var q = (dt.getFullYear() === y && dt.getMonth() === m) ? days[dt.getDate()] : st27Day(k, mb); memo[k] = q && q.min ? { min: q.min, plan: !!q.plan } : { min: 0, plan: false }; } return memo[k]; }
+var top = null;
+for (var s = -6; s <= 0; s++) { var sum = 0, pl = false, st0 = new Date(y, m, best.d + s);
+for (var i = 0; i < 7; i++) { var q = minOf(new Date(y, m, best.d + s + i)); sum += q.min; if (q.plan) pl = true; }
+if (!top || sum > top.sum) top = { sum: sum, s: st0, e: new Date(y, m, best.d + s + 6), plan: pl }; }
+window.st27Week = { from: getDateKey(top.s.getFullYear(), top.s.getMonth(), top.s.getDate()), to: getDateKey(top.e.getFullYear(), top.e.getMonth(), top.e.getDate()) };
+var over = top.sum > 52 * 60, md = function (dt) { return (dt.getMonth() + 1) + '/' + dt.getDate(); };
+return '<div class="st27-card st27-52' + (over ? ' over' : '') + '"><div class="st27-52h"><b>주 52시간 점검</b><em>' + (over ? '52h 초과' : '52h 이내') + '</em></div>' +
+'<div class="st27-52v"><strong>' + Math.floor(top.sum / 60) + '<i>h</i>' + (top.sum % 60 ? ' ' + (top.sum % 60) + '<i>분</i>' : '') + '</strong><span>' + md(top.s) + ' ~ ' + md(top.e) + ' (7일)' + (top.plan ? ' · 예정 포함' : '') + '</span></div>' +
+'<div class="st27-52n">가장 많이 일한 날 <b>' + (m + 1) + '/' + best.d + ' (' + hm(best.min) + ')</b>을 포함한 7일 중 합계가 가장 큰 구간이에요. 달력에 테두리로 표시했어요.</div></div>';
+})();
 var t = todayKST(), cg = '', cells = [];
 var pv = new Date(y, m, 0), nx = new Date(y, m + 1, 1);
 for (var e = first; e > 0; e--) cells.push({ y: pv.getFullYear(), m: pv.getMonth(), d: pv.getDate() - e + 1, o: 1 });
@@ -30051,15 +30069,13 @@ for (var j = 0; j < 7; j++) {
 var cc = cells[w + j], d2 = cc.d;
 var x = cc.o ? st27Day(getDateKey(cc.y, cc.m, cc.d), mb) : days[d2], dow = j, hol = typeof holidayName === 'function' && holidayName(cc.y, cc.m, d2);
 if (x && x.min) { wk += x.min; if (!x.restKnown) wkEst = true; }
-var cls = 'st27-c' + (cc.o ? ' oth' : '') + (dow === 0 ? ' su' : dow === 6 ? ' sa' : '') + (hol ? ' hol' : '') + (t.y === cc.y && t.m === cc.m && t.d === d2 ? ' td' : '');
+var cls = 'st27-c' + (cc.o ? ' oth' : '') + (dow === 0 ? ' su' : dow === 6 ? ' sa' : '') + (hol ? ' hol' : '') + (t.y === cc.y && t.m === cc.m && t.d === d2 ? ' td' : '') + (window.st27Week && getDateKey(cc.y, cc.m, d2) >= window.st27Week.from && getDateKey(cc.y, cc.m, d2) <= window.st27Week.to ? ' wk52' : '');
 cg += '<div class="' + cls + '"><em>' + (cc.o && d2 === 1 ? (cc.m + 1) + '/' : '') + d2 + '</em>' + (x && x.lab ? '<span style="background:' + (ST27_COL[x.g] || '#9aa6b8') + '">' + esc(x.lab) + '</span>' : '') +
-(x && x.min ? '<small class="' + (x.restKnown ? '' : 'est') + '">' + hm(x.min) + '</small>' : '') + '</div>';
+(x && x.min ? '<small class="' + (x.plan ? 'plan' : x.restKnown ? '' : 'est') + '">' + hm(x.min) + '</small>' : '') + '</div>';
 }
-var over = wk > 52 * 60;
-if (!wk) { cg += '<div class="st27-wk none"><b>–</b></div>'; continue; }   /* 명세서 없는 주는 비워 둠 */
-cg += '<div class="st27-wk' + (over ? ' over' : '') + '"><b>' + Math.floor(wk / 60) + '<i>h</i></b>' + (wk % 60 ? '<small>' + (wk % 60) + '분</small>' : '<small>&nbsp;</small>') + '<span>' + (over ? '52h 초과' : '52h 이내') + '</span></div>';
+/* STATS-52-001: 일~토 주 합계 칸은 없앰 (아래 '가장 많이 일한 날 기준 7일' 점검으로 대신) */
 }
-html += '<div class="st27-card"><div class="st27-cw">' + ['일', '월', '화', '수', '목', '금', '토'].map(function (w, i) { return '<b class="' + (i === 0 ? 'su' : i === 6 ? 'sa' : '') + '">' + w + '</b>'; }).join('') + '<b class="wh">주 합계</b></div><div class="st27-cg">' + cg + '</div></div>';
+html += c52 + '<div class="st27-card"><div class="st27-cw">' + ['일', '월', '화', '수', '목', '금', '토'].map(function (w, i) { return '<b class="' + (i === 0 ? 'su' : i === 6 ? 'sa' : '') + '">' + w + '</b>'; }).join('') + '</div><div class="st27-cg">' + cg + '</div></div>';
 box.innerHTML = html;
 }
 (function () {
@@ -37564,5 +37580,24 @@ html:not(.ui-dark):not(.wbg-night):not(.tx-on-dark):not(#z1):not(#z2):not(#z3):n
 <script id="color-stable-js">/* COLOR-STABLE-001: 배경화면 낮↔밤은 앱을 다시 볼 때만 바꿈 */
 document.addEventListener('visibilitychange', function () { if (!document.hidden) window.__rsDnRecheck = true; });
 </script>
+<style id="stats-52-plan">/* STATS-52-001 · STATS-PLAN-001 */
+#stats-section .st27-cw,#stats-section .st27-cg{grid-template-columns:repeat(7,minmax(0,1fr))!important}
+#stats-section .st27-c small.plan{opacity:.55;font-weight:700}
+html.ui-dark #stats-section .st27-c small.plan,html.wbg-night #stats-section .st27-c small.plan,html.tx-on-dark #stats-section .st27-c small.plan{color:#fff!important;opacity:.5}
+#stats-section .st27-c.wk52{box-shadow:inset 0 0 0 2px #2fb36a!important;border-radius:8px}
+#stats-section .st27-52.over .st27-c.wk52,#stats-section .st27-52.over~.st27-card .st27-c.wk52{box-shadow:inset 0 0 0 2px #d1343a}
+#stats-section .st27-52{display:flex;flex-direction:column;gap:6px}
+#stats-section .st27-52h{display:flex;justify-content:space-between;align-items:center}
+#stats-section .st27-52h b{font-size:14px;font-weight:900}
+#stats-section .st27-52h em{font-style:normal;font-size:12px;font-weight:900;color:#1f7a3a!important;background:#e6f4ea;border-radius:10px;padding:2px 9px}
+#stats-section .st27-52.over .st27-52h em{color:#d1343a!important;background:#fde7e8}
+#stats-section .st27-52v{display:flex;align-items:baseline;gap:10px}
+#stats-section .st27-52v strong{font-size:26px;font-weight:900}
+#stats-section .st27-52v strong i{font-style:normal;font-size:13px;margin-left:1px}
+#stats-section .st27-52v span{font-size:12.5px;font-weight:800;opacity:.8}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body #stats-section .st27-52 .st27-52h em{color:#1f7a3a!important;-webkit-text-fill-color:#1f7a3a!important;text-shadow:none!important}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body #stats-section .st27-52.over .st27-52h em{color:#d1343a!important;-webkit-text-fill-color:#d1343a!important}
+#stats-section .st27-52n{font-size:11.5px;font-weight:700;opacity:.75;line-height:1.45;word-break:keep-all}
+</style>
 </body>
 </html>
