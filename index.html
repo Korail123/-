@@ -37761,8 +37761,8 @@ if (R && typeof authgRefreshSet === 'function') authgRefreshSet(u.employeeId, R,
 <script id="pyeon-sheet-js">/* PYEON-SHEET-001: XROIS 다이아(또는 저장 행로표)의 '편승' 구간 — 출발 60분 전 ~ 20분 뒤에 앱을 열면 시트로 가장 빠른 열차 안내
    전철(K): 기존 subway 서버 기능으로 출발역→도착역 실시간 · 번호 열차(KTX · 일반 · 화물): 다이아 시각 + 열차운행정보 바로가기 */
 (function () {
-var POST = 20, cur = null, timer = null, busy = false;
-function PREm() { try { return pyCfg().pre; } catch (e) { return 60; } }
+var POST = 30, cur = null, timer = null, busy = false;
+function PREm() { return 60; }   /* PYEON-PUSH-001: 편승 1시간 전 ~ 30분 후 (사용자 지정, 고정) */
 function $p(id) { return document.getElementById(id); }
 function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function stn(s) { return String(s || '').trim().replace(/\s+/g, '').replace(/역$/, ''); }
@@ -37891,14 +37891,8 @@ try { var ob = closeTopOverlayForBack; closeTopOverlayForBack = function () { va
         <span class="ns-k"><img class="ns-ico" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="편승열차조회" alt="" aria-hidden="true"><span><b class="ns-t">편승 알림</b><small>다이아에 편승이 있으면 가장 빠른 열차를 알려드려요</small></span></span>
         <input type="checkbox" id="py-on" class="ns-switch" aria-label="편승 알림" onchange="pySetChanged()">
       </div>
-      <div class="ns-row">
-        <span class="ns-k"><span><b class="ns-t">미리 알림</b><small>편승 출발 몇 분 전부터 보여줄까요</small></span></span>
-        <select id="py-pre" onchange="pySetChanged()" aria-label="미리 알림 시간" style="min-height:40px;border-radius:10px;padding:0 10px;font:inherit;font-weight:700">
-          <option value="30">30분 전</option><option value="60">60분 전</option><option value="90">90분 전</option>
-        </select>
-      </div>
-      <ul class="ns-points">
-        <li><b>앱을 열면</b> 아래에서 역 전광판 모양으로 올라와요 (편승마다 한 번)</li>
+            <ul class="ns-points">
+        <li><b>편승 1시간 전 ~ 30분 후</b>에 앱을 열면 아래에서 역 전광판 모양으로 올라와요 (편승마다 한 번)</li>
         <li><b>전철(K)</b>은 실시간으로 가장 빠른 열차 3대, <b>일반열차 (717)</b>은 다이아 시각</li>
         <li class="ns-dim">앱이 꺼져 있을 때 오는 알림은 아직 없어요</li>
       </ul>
@@ -37932,16 +37926,16 @@ window.__pySegs = segs;
 }
 window.pySetPreview = function (i) { var s = (window.__pySegs || [])[i]; if (!s) return; closePySettings(); try { pySheetOpen(s); } catch (e) {} };
 window.openPySettings = function () {
-var c = pyCfg(); $p('py-on').checked = c.on; $p('py-pre').value = String(c.pre);
+var c = pyCfg(); $p('py-on').checked = c.on;
 today(); $p('py-panel').classList.add('active');
 };
 window.closePySettings = function () { $p('py-panel').classList.remove('active'); try { qsRender(); } catch (e) {} };
 window.pySetChanged = function () {
-var c = { on: $p('py-on').checked, pre: +$p('py-pre').value || 60 };
+var c = { on: $p('py-on').checked, pre: 60 };
 try { localStorage.setItem(key(), JSON.stringify(c)); } catch (e) {}
 sub();
 try { if (typeof bkSetSync === 'function') setTimeout(function () { bkSetSync(false); }, 1500); } catch (e) {}   /* 다른 기기에도 같은 설정 */
-if (typeof showToast === 'function') showToast(c.on ? '편승 알림을 켰어요 (' + c.pre + '분 전부터)' : '편승 알림을 껐어요');
+if (typeof showToast === 'function') showToast(c.on ? '편승 알림을 켰어요 (1시간 전부터)' : '편승 알림을 껐어요');
 };
 try { var ob = closeTopOverlayForBack; closeTopOverlayForBack = function () { var el = $p('py-panel'); if (el && el.classList.contains('active')) { closePySettings(); return true; } return ob.apply(this, arguments); }; } catch (e) {}
 try {   /* 환경설정 목록의 스위치(다른 알림과 같은 방식) */
