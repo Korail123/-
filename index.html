@@ -16496,10 +16496,17 @@ function dstGetPos(cb) {
 if (dstPos && Date.now() - dstPos.t < 20000) { cb(null, dstPos); return; }
 if (!navigator.geolocation) { cb({ code: -1 }); return; }
 var last = null; try { last = JSON.parse(localStorage.getItem('dstPosLast') || 'null'); } catch (e) {}
+/* GEO-QUIET-001: 앱 열기·로그인·복귀 때 자동으로 부르는 경우엔 위치 허용 창을 띄우지 않음.
+   아이폰 홈화면 앱은 허용을 앱을 켤 때마다 다시 묻기 때문 → 이미 허용됐거나(권한 granted / 이번 실행에서 받은 적 있음) 아니면 마지막 위치를 씀 */
+if (window.__geoQuiet && !(window.rsGeoState === 'granted' || window.rsGeoGot)) {
+if (dstPos) { cb(null, dstPos); return; }
+if (last && last.lat && Date.now() - last.t < 12 * 3600000) { dstPos = last; cb(null, last); return; }
+cb({ code: -2 }); return;
+}
 if (!dstPos && last && Date.now() - last.t < 30 * 60000) {
 dstPos = last; cb(null, last);
 navigator.geolocation.getCurrentPosition(function (p) {
-var np = { lat: p.coords.latitude, lon: p.coords.longitude, t: Date.now() };
+window.rsGeoGot = true; var np = { lat: p.coords.latitude, lon: p.coords.longitude, t: Date.now() };
 var moved = dstMeters(last, np) > 200; dstPos = np;
 try { localStorage.setItem('dstPosLast', JSON.stringify(np)); } catch (e) {}
 if (moved && $('dst-panel').classList.contains('active')) dstQuery(true);
@@ -16508,6 +16515,7 @@ return;
 }
 var done = false;
 navigator.geolocation.getCurrentPosition(function (p) {
+window.rsGeoGot = true;
 dstPos = { lat: p.coords.latitude, lon: p.coords.longitude, t: Date.now() };
 try { localStorage.setItem('dstPosLast', JSON.stringify(dstPos)); } catch (e) {}
 if (!done) { done = true; cb(null, dstPos); }
@@ -17461,7 +17469,7 @@ var c0 = dstCfg();
 (c0.from ? function (cb) { cb(null, null); } : dstGetPos)(function (err, pos) {
 if (err) {
 dstPinBusy = false; dstPinData = null;
-dstPinErr = err.code === 1 ? '위치 권한을 허용하면 편승열차를 보여드려요.' : '현재 위치를 확인하지 못했어요.';
+dstPinErr = err.code === 1 ? '위치 권한을 허용하면 편승열차를 보여드려요.' : err.code === -2 ? '눌러서 현재 위치로 편승열차를 불러오세요.' : '현재 위치를 확인하지 못했어요.';
 dstPinRender(); return;
 }
 dstRequest(dstQ(c0, pos), function (d) {
@@ -37674,6 +37682,13 @@ swipe($i('dst-panel'), function (n) { dstShift(n); }, function (t) { var nv = do
 swipe($i('rpg-stage'), function (n) { rpgStep(n); });
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
+<script id="geo-quiet-js">/* GEO-QUIET-001: 자동 호출(미리 불러오기·메인 고정 카드)은 위치 허용 창을 띄우지 않게 */
+(function () {
+try { if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(function (s) { window.rsGeoState = s.state; s.onchange = function () { window.rsGeoState = s.state; }; }).catch(function () {}); } catch (e) {}
+function quiet(name) { var o = window[name]; if (typeof o !== 'function') return; window[name] = function () { window.__geoQuiet = true; try { return o.apply(this, arguments); } finally { window.__geoQuiet = false; } }; }
+quiet('dstPrefetch'); quiet('dstPinFetch');
 })();
 </script>
 </body>
