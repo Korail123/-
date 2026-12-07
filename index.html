@@ -37743,6 +37743,18 @@ if (R && typeof authgRefreshSet === 'function') authgRefreshSet(u.employeeId, R,
 #py-sheet .py-btns{display:flex;gap:8px}
 #py-sheet .py-btns button{flex:1;min-height:46px;border:0;border-radius:12px;font-family:inherit;font-size:14px;font-weight:700;color:#eef2f8;background:#2a3a55;-webkit-text-fill-color:#eef2f8}
 #py-sheet .py-btns button.pri{flex:2;background:#2a5bd7;color:#fff;font-weight:800}
+#py-sheet .pyb{background:#070a10;border:2px solid #2a3343;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;font-variant-numeric:tabular-nums}
+#py-sheet .pyb-hd{display:flex;justify-content:space-between;gap:8px;color:#ffb547;font-weight:800;font-size:14px}
+#py-sheet .pyb-hd em{font-style:normal;color:#6fe0a2;margin-left:4px}
+#py-sheet .pyb-th,#py-sheet .pyb-tr{display:grid;grid-template-columns:62px minmax(0,1fr) 74px;gap:6px;align-items:center}
+#py-sheet .pyb-th{font-size:11px;color:#8d99ae}
+#py-sheet .pyb-th span:last-child,#py-sheet .pyb-tr .r{text-align:right}
+#py-sheet .pyb-tr{color:#ffd36b;font-size:15px;padding:0 6px}
+#py-sheet .pyb-tr span:nth-child(2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#py-sheet .pyb-tr.first{background:#13202e;border-radius:8px;padding:8px 6px;font-weight:800;font-size:17px}
+#py-sheet .pyb-tr.first .r{color:#6fe0a2}
+#py-sheet .pyb-msg{color:#ffd36b;font-size:14px;line-height:1.5}
+#py-sheet .pyb-ft{border-top:1px solid #2a3343;padding-top:8px;font-size:12px;color:#a9b6c8}
 </style>
 <div id="py-sheet" aria-hidden="true"><div class="py-bg" onclick="pySheetClose()"></div><div class="py-box" role="dialog" aria-label="편승 안내"><div class="py-grab"></div><div id="py-body"></div></div></div>
 <script id="pyeon-sheet-js">/* PYEON-SHEET-001: XROIS 다이아(또는 저장 행로표)의 '편승' 구간 — 출발 60분 전 ~ 20분 뒤에 앱을 열면 시트로 가장 빠른 열차 안내
@@ -37795,38 +37807,39 @@ function due() {
 var now = Date.now();
 return pyTodaySegs().filter(function (s) { return now >= s.depAt - PRE * 60000 && now <= s.depAt + POST * 60000; }).sort(function (a, b) { return a.depAt - b.depAt; })[0] || null;
 }
-function head(s) {
+function head(s) {   /* PYEON-BOARD-001 (S3): 역 발차 전광판 머리 */
 var left = Math.round((s.depAt - Date.now()) / 60000);
-var t = left > 0 ? '편승 ' + left + '분 전이에요' : (left > -1 ? '지금 편승 시간이에요' : '편승 시간이 ' + (-left) + '분 지났어요');
-return '<div class="py-hd"><b>' + esc(t) + '</b><span class="py-dia">다이아 ' + esc(s.dep) + '</span></div>'
-+ '<div class="py-rt">' + esc(s.from) + ' → ' + esc(s.to) + (isMetro(s) ? ' · 전철' : ' · 열차 ' + esc(s.train)) + (s.arr ? ' <span style="color:#a9b6c8">(다이아 도착 ' + esc(s.arr) + ')</span>' : '') + '</div>';
+var st = left > 0 ? left + '분 전' : (left > -1 ? '지금' : (-left) + '분 지남');
+return '<div class="pyb-hd"><span>' + esc(s.from) + ' · ' + esc(s.to) + ' 방면</span><span>편승 ' + esc(s.dep) + ' <em>' + esc(st) + '</em></span></div>';
 }
+function board(inner) { return '<div class="pyb">' + inner + '</div>'; }
+function cols(a, b, c) { return '<div class="pyb-th"><span>' + a + '</span><span>' + b + '</span><span>' + c + '</span></div>'; }
 function btns(extra) { return '<div class="py-btns"><button type="button" onclick="pySheetClose()">닫기</button>' + (extra || '<button type="button" class="pri" onclick="pySheetRefresh()">새로 고침</button>') + '</div>'; }
 function draw(html) { var b = $p('py-body'); if (b) b.innerHTML = html; }
 function drawMetro(s, d, err) {
-if (err) { draw(head(s) + '<div class="py-msg">' + esc(err) + '</div>' + btns()); return; }
+if (err) { draw(board(head(s) + '<div class="pyb-msg">' + esc(err) + '</div>') + btns()); return; }
 var el = d ? (Date.now() - (d._got || Date.now())) / 1000 : 0;
 var list = ((d && d.trains) || []).filter(function (t) { return t.etaSec != null && t.etaSec - el > -30 && !/당역\s*출발/.test(String(t.now || '')); })
 .map(function (t) { return { t: t, eta: Math.max(0, t.etaSec - el) }; }).sort(function (a, b) { return a.eta - b.eta; }).slice(0, 3);
-if (!list.length) { draw(head(s) + '<div class="py-msg">지금 <b>' + esc(s.from) + '</b>에서 <b>' + esc(s.to) + '</b>까지 가는 전철이 보이지 않아요. 막차가 끝났거나 아직 잡히지 않았을 수 있어요.</div>' + btns()); return; }
+if (!list.length) { draw(board(head(s) + '<div class="pyb-msg">지금 ' + esc(s.from) + '에서 ' + esc(s.to) + '까지 가는 전철이 안 보여요.<br>막차가 끝났거나 아직 안 잡혔을 수 있어요.</div>') + btns()); return; }
 var rows = list.map(function (x, i) {
-var at = Date.now() + x.eta * 1000, mins = Math.round(x.eta / 60), diff = Math.round((at - s.depAt) / 60000);
-var sub = (mins <= 0 ? '곧 도착' : mins + '분 뒤') + (x.t.destArrive ? ' · ' + esc(s.to) + ' ' + esc(x.t.destArrive) : '') + (i === 0 ? '<br><span style="color:#ffd58a">다이아보다 ' + (diff === 0 ? '같은 시각' : Math.abs(diff) + '분 ' + (diff < 0 ? '일찍' : '늦게')) + '</span>' : '');
-var line = (typeof dstLine === 'function' ? dstLine(x.t) : '') + (x.t.terminus ? ' ' + esc(x.t.terminus) + '행' : '');
-return '<div class="py-row' + (i === 0 ? ' best' : '') + '"><span class="t">' + hm(at) + '<br><small style="font-size:11px;font-weight:600;color:#a9b6c8">' + esc(line) + '</small></span><span class="s">' + sub + '</span>' + (i === 0 ? '<span class="py-tag">가장 빠름</span>' : '') + '</div>';
+var at = Date.now() + x.eta * 1000, mins = Math.round(x.eta / 60);
+var dest = (x.t.terminus ? esc(x.t.terminus) : esc(s.to)) + (x.t.destArrive ? ' · ' + esc(x.t.destArrive) : '');
+return '<div class="pyb-tr' + (i === 0 ? ' first' : '') + '"><span>' + hm(at) + '</span><span>' + dest + '</span><span class="r">' + (mins <= 0 ? '곧' : mins + '분') + '</span></div>';
 }).join('');
-draw(head(s) + '<div class="py-list">' + rows + '</div>' + btns());
+var diff = Math.round((Date.now() + list[0].eta * 1000 - s.depAt) / 60000);
+draw(board(head(s) + cols('출발', '행선 · ' + esc(s.to) + ' 도착', '남은 시간') + rows + '<div class="pyb-ft">' + (typeof dstLine === 'function' ? esc(dstLine(list[0].t)) + ' · ' : '') + '첫 열차가 다이아보다 ' + (diff === 0 ? '같은 시각' : Math.abs(diff) + '분 ' + (diff < 0 ? '일찍' : '늦게')) + '</div>') + btns());
 }
 function drawTrain(s) {
-draw(head(s) + '<div class="py-list"><div class="py-row best"><span class="t">' + esc(s.dep) + '<br><small style="font-size:11px;font-weight:600;color:#a9b6c8">열차 ' + esc(s.train) + '</small></span><span class="s">' + esc(s.from) + ' 출발' + (s.arr ? '<br>' + esc(s.to) + ' ' + esc(s.arr) + ' 도착 (다이아)' : '') + '</span></div></div>'
-+ '<div class="py-msg">번호가 정해진 열차라 다이아 시각을 보여 드려요. 실시간 위치는 열차운행정보에서 확인할 수 있어요.</div>'
+var mins = Math.round((s.depAt - Date.now()) / 60000);
+draw(board(head(s) + cols('출발', '열차 · ' + esc(s.to) + ' 도착', '남은 시간') + '<div class="pyb-tr first"><span>' + esc(s.dep) + '</span><span>' + esc(s.train) + (s.arr ? ' · ' + esc(s.arr) : '') + '</span><span class="r">' + (mins <= 0 ? '곧' : mins + '분') + '</span></div><div class="pyb-ft">다이아 시각이에요 · 실시간 위치는 열차운행정보</div>')
 + btns('<button type="button" class="pri" onclick="pySheetTrain()">열차운행정보</button>'));
 }
 function load(s) {
 if (!isMetro(s)) { drawTrain(s); return; }
 if (busy || typeof dstRequest !== 'function') return;
 busy = true;
-if (!$p('py-body').innerHTML) draw(head(s) + '<div class="py-msg">가장 빠른 전철을 찾는 중…</div>' + btns());
+if (!$p('py-body').innerHTML) draw(board(head(s) + '<div class="pyb-msg">가장 빠른 전철을 찾는 중…</div>') + btns());
 dstRequest({ station: s.from, dest: s.to }, function (d) {
 busy = false;
 if (!cur || cur.id !== s.id) return;
@@ -37848,6 +37861,7 @@ try {
 if (document.hidden || window.rsBgMode || busy) return;
 var u = getCurrentUser(); if (!u || !u.token) return;
 var el = $p('py-sheet'); if (!el || el.classList.contains('on')) return;
+var ob = $p('onb-pop'); if (ob && getComputedStyle(ob).display !== 'none' && ob.offsetParent !== null) return;   /* 시작하기 팝업이 떠 있으면 기다림 */
 var s = due(); if (!s || shownGet()[s.id]) return;
 pySheetOpen(s);
 } catch (e) {}
