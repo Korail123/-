@@ -37722,5 +37722,148 @@ if (R && typeof authgRefreshSet === 'function') authgRefreshSet(u.employeeId, R,
 } catch (e) {}
 })();
 </script>
+<style id="pyeon-sheet-css">/* PYEON-SHEET-001: 편승 알림 시트 (후보 ②) */
+#py-sheet{position:fixed;inset:0;z-index:11500;display:none}
+#py-sheet.on{display:block}
+#py-sheet .py-bg{position:absolute;inset:0;background:rgba(5,10,20,.55)}
+#py-sheet .py-box{position:absolute;left:0;right:0;bottom:0;max-height:78vh;overflow:auto;background:#17233a;color:#eef2f8;border-radius:24px 24px 0 0;padding:12px 18px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;box-shadow:0 -10px 30px rgba(0,0,0,.35);transition:transform .2s}
+#py-sheet .py-grab{width:40px;height:4px;border-radius:2px;background:#3a4b66;align-self:center}
+#py-sheet .py-hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#py-sheet .py-hd b{font-size:18px;font-weight:800}
+#py-sheet .py-dia{font-size:12px;color:#a9b6c8;white-space:nowrap}
+#py-sheet .py-rt{font-size:15px;color:#cfd8e6}
+#py-sheet .py-list{display:flex;flex-direction:column;gap:8px}
+#py-sheet .py-row{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#13203a;border-radius:14px;padding:10px 14px;font-size:14px}
+#py-sheet .py-row.best{background:#24406e;padding:12px 14px}
+#py-sheet .py-row .t{font-weight:800;font-size:15px}
+#py-sheet .py-row.best .t{font-size:22px}
+#py-sheet .py-row .s{color:#cfd8e6;font-size:13px;text-align:right}
+#py-sheet .py-tag{font-size:11px;font-weight:800;background:#2fb36a;color:#06210f;padding:3px 8px;border-radius:10px;white-space:nowrap}
+#py-sheet .py-msg{font-size:13px;color:#cfd8e6;line-height:1.5;background:#13203a;border-radius:12px;padding:10px 12px}
+#py-sheet .py-btns{display:flex;gap:8px}
+#py-sheet .py-btns button{flex:1;min-height:46px;border:0;border-radius:12px;font-family:inherit;font-size:14px;font-weight:700;color:#eef2f8;background:#2a3a55;-webkit-text-fill-color:#eef2f8}
+#py-sheet .py-btns button.pri{flex:2;background:#2a5bd7;color:#fff;font-weight:800}
+</style>
+<div id="py-sheet" aria-hidden="true"><div class="py-bg" onclick="pySheetClose()"></div><div class="py-box" role="dialog" aria-label="편승 안내"><div class="py-grab"></div><div id="py-body"></div></div></div>
+<script id="pyeon-sheet-js">/* PYEON-SHEET-001: XROIS 다이아(또는 저장 행로표)의 '편승' 구간 — 출발 60분 전 ~ 20분 뒤에 앱을 열면 시트로 가장 빠른 열차 안내
+   전철(K): 기존 subway 서버 기능으로 출발역→도착역 실시간 · 번호 열차(KTX · 일반 · 화물): 다이아 시각 + 열차운행정보 바로가기 */
+(function () {
+var PRE = 60, POST = 20, cur = null, timer = null, busy = false;
+function $p(id) { return document.getElementById(id); }
+function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function stn(s) { return String(s || '').trim().replace(/\s+/g, '').replace(/역$/, ''); }
+function kstMs(key, min) { var p = key.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2], 0, 0) - 9 * 3600000 + min * 60000; }
+function hm(ms) { var d = new Date(ms + 9 * 3600000); return ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2); }
+function tmin(t) { var m = String(t || '').match(/^(\d{1,2}):(\d{2})$/); return m ? +m[1] * 60 + +m[2] : null; }
+function emp() { try { return String((getCurrentUser() || {}).employeeId || ''); } catch (e) { return ''; } }
+function rowsFor(key, dia) {
+var D = String(dia || '').toUpperCase(), r = null;
+try { var a = rpAll(); if (a[D] && a[D].rows && a[D].rows.length) r = a[D].rows; } catch (e) {}
+if (!r) try { var g = xrGroupPlanGet(D, key); if (g && g.rows && g.rows.length) r = g.rows; } catch (e) {}
+if (!r) try { if (crewLinked()) xrGroupPlanFetch(D, key, function (ok) { if (ok) setTimeout(tick, 500); }); } catch (e) {}
+return r || [];
+}
+window.pyTodaySegs = function () {   /* 오늘 · 어제(야간이 오늘로 넘어온 경우) 편승 구간 */
+var out = [];
+try {
+var mb = findMyMember(); if (!mb || !snapshotUsable()) return out;
+var t = todayKST(), today = getDateKey(t.y, t.m, t.d);
+[snapShiftKey(today, -1), today].forEach(function (key, ki) {   /* ki 0 = 어제: 야간의 자정 넘은 편승만 */
+var d = snapDayWithAuto(key, mb, (snapshot.raw && snapshot.raw.dia) || [], snapshot.ovMap);
+if (!d || d.overrideType === 'status' || !d.dia) return;
+var ty = String(d.type || '').trim(); if (ty !== '주' && ty !== '야') return;
+if (ki === 0 && ty !== '야') return;
+var add = 0, prev = null;
+rowsFor(key, d.dia).forEach(function (r) {
+var a = tmin(r.dep), b = tmin(r.arr); if (a == null && b == null) return;
+if (a != null && prev != null && a < prev - 360) add += 1440;   /* 자정 넘김 */
+if (a != null) prev = a;
+if (String(r.kind || '').replace(/\s+/g, '') !== '편승' || !r.from || !r.to || a == null) return;
+if (ki === 0 && add < 1440) return;
+var bb = b == null ? null : b + add + (b < a ? 1440 : 0);
+out.push({ id: key + '|' + d.dia + '|' + r.dep + '|' + stn(r.from), key: key, dia: String(d.dia).toUpperCase(), train: String(r.train || '').toUpperCase().replace(/[()\s]/g, ''), from: stn(r.from), to: stn(r.to), dep: r.dep, arr: r.arr || '', depAt: kstMs(key, a + add), arrAt: bb == null ? null : kstMs(key, bb) });
+});
+});
+} catch (e) {}
+return out;
+};
+function isMetro(s) { return !s.train || s.train === 'K'; }   /* 일반열차는 XROIS에 (717) · (1279)처럼 괄호 — 위에서 괄호 뗌 */
+function shownKey() { return 'rsPyShown_' + emp(); }
+function shownGet() { try { return JSON.parse(localStorage.getItem(shownKey()) || '{}') || {}; } catch (e) { return {}; } }
+function shownSet(id) { try { var o = shownGet(), now = Date.now(); Object.keys(o).forEach(function (k) { if (now - o[k] > 3 * 86400000) delete o[k]; }); o[id] = now; localStorage.setItem(shownKey(), JSON.stringify(o)); } catch (e) {} }
+function due() {
+var now = Date.now();
+return pyTodaySegs().filter(function (s) { return now >= s.depAt - PRE * 60000 && now <= s.depAt + POST * 60000; }).sort(function (a, b) { return a.depAt - b.depAt; })[0] || null;
+}
+function head(s) {
+var left = Math.round((s.depAt - Date.now()) / 60000);
+var t = left > 0 ? '편승 ' + left + '분 전이에요' : (left > -1 ? '지금 편승 시간이에요' : '편승 시간이 ' + (-left) + '분 지났어요');
+return '<div class="py-hd"><b>' + esc(t) + '</b><span class="py-dia">다이아 ' + esc(s.dep) + '</span></div>'
++ '<div class="py-rt">' + esc(s.from) + ' → ' + esc(s.to) + (isMetro(s) ? ' · 전철' : ' · 열차 ' + esc(s.train)) + (s.arr ? ' <span style="color:#a9b6c8">(다이아 도착 ' + esc(s.arr) + ')</span>' : '') + '</div>';
+}
+function btns(extra) { return '<div class="py-btns"><button type="button" onclick="pySheetClose()">닫기</button>' + (extra || '<button type="button" class="pri" onclick="pySheetRefresh()">새로 고침</button>') + '</div>'; }
+function draw(html) { var b = $p('py-body'); if (b) b.innerHTML = html; }
+function drawMetro(s, d, err) {
+if (err) { draw(head(s) + '<div class="py-msg">' + esc(err) + '</div>' + btns()); return; }
+var el = d ? (Date.now() - (d._got || Date.now())) / 1000 : 0;
+var list = ((d && d.trains) || []).filter(function (t) { return t.etaSec != null && t.etaSec - el > -30 && !/당역\s*출발/.test(String(t.now || '')); })
+.map(function (t) { return { t: t, eta: Math.max(0, t.etaSec - el) }; }).sort(function (a, b) { return a.eta - b.eta; }).slice(0, 3);
+if (!list.length) { draw(head(s) + '<div class="py-msg">지금 <b>' + esc(s.from) + '</b>에서 <b>' + esc(s.to) + '</b>까지 가는 전철이 보이지 않아요. 막차가 끝났거나 아직 잡히지 않았을 수 있어요.</div>' + btns()); return; }
+var rows = list.map(function (x, i) {
+var at = Date.now() + x.eta * 1000, mins = Math.round(x.eta / 60), diff = Math.round((at - s.depAt) / 60000);
+var sub = (mins <= 0 ? '곧 도착' : mins + '분 뒤') + (x.t.destArrive ? ' · ' + esc(s.to) + ' ' + esc(x.t.destArrive) : '') + (i === 0 ? '<br><span style="color:#ffd58a">다이아보다 ' + (diff === 0 ? '같은 시각' : Math.abs(diff) + '분 ' + (diff < 0 ? '일찍' : '늦게')) + '</span>' : '');
+var line = (typeof dstLine === 'function' ? dstLine(x.t) : '') + (x.t.terminus ? ' ' + esc(x.t.terminus) + '행' : '');
+return '<div class="py-row' + (i === 0 ? ' best' : '') + '"><span class="t">' + hm(at) + '<br><small style="font-size:11px;font-weight:600;color:#a9b6c8">' + esc(line) + '</small></span><span class="s">' + sub + '</span>' + (i === 0 ? '<span class="py-tag">가장 빠름</span>' : '') + '</div>';
+}).join('');
+draw(head(s) + '<div class="py-list">' + rows + '</div>' + btns());
+}
+function drawTrain(s) {
+draw(head(s) + '<div class="py-list"><div class="py-row best"><span class="t">' + esc(s.dep) + '<br><small style="font-size:11px;font-weight:600;color:#a9b6c8">열차 ' + esc(s.train) + '</small></span><span class="s">' + esc(s.from) + ' 출발' + (s.arr ? '<br>' + esc(s.to) + ' ' + esc(s.arr) + ' 도착 (다이아)' : '') + '</span></div></div>'
++ '<div class="py-msg">번호가 정해진 열차라 다이아 시각을 보여 드려요. 실시간 위치는 열차운행정보에서 확인할 수 있어요.</div>'
++ btns('<button type="button" class="pri" onclick="pySheetTrain()">열차운행정보</button>'));
+}
+function load(s) {
+if (!isMetro(s)) { drawTrain(s); return; }
+if (busy || typeof dstRequest !== 'function') return;
+busy = true;
+if (!$p('py-body').innerHTML) draw(head(s) + '<div class="py-msg">가장 빠른 전철을 찾는 중…</div>' + btns());
+dstRequest({ station: s.from, dest: s.to }, function (d) {
+busy = false;
+if (!cur || cur.id !== s.id) return;
+if (d && d.success) { d._got = Date.now(); drawMetro(s, d); }
+else drawMetro(s, null, (d && d.message) || '전철 정보를 불러오지 못했어요.');
+});
+}
+window.pySheetOpen = function (s) {
+var el = $p('py-sheet'); if (!el || !s) return;
+cur = s; $p('py-body').innerHTML = ''; el.classList.add('on'); el.setAttribute('aria-hidden', 'false');
+shownSet(s.id); load(s);
+clearInterval(timer); timer = setInterval(function () { if (!el.classList.contains('on') || document.hidden) return; if (Date.now() > s.depAt + POST * 60000) { pySheetClose(); return; } load(s); }, 120000);   /* 지하철 조회 한도 아끼려고 2분마다 */
+};
+window.pySheetClose = function () { var el = $p('py-sheet'); if (el) { el.classList.remove('on'); el.setAttribute('aria-hidden', 'true'); } clearInterval(timer); cur = null; };
+window.pySheetRefresh = function () { if (cur) load(cur); };
+window.pySheetTrain = function () { var s = cur; pySheetClose(); try { openTrainQuery(); var i = $p('tq-in'); if (i && s) { i.value = s.train; if (typeof trainQueryInput === 'function') trainQueryInput(); } } catch (e) {} };
+function tick() {
+try {
+if (document.hidden || window.rsBgMode || busy) return;
+var u = getCurrentUser(); if (!u || !u.token) return;
+var el = $p('py-sheet'); if (!el || el.classList.contains('on')) return;
+var s = due(); if (!s || shownGet()[s.id]) return;
+pySheetOpen(s);
+} catch (e) {}
+}
+(function swipe() {   /* 시트를 아래로 밀면 닫힘 */
+var box = null, y0 = 0, dy = 0;
+document.addEventListener('touchstart', function (e) { var b = e.target.closest && e.target.closest('#py-sheet .py-box'); if (!b || b.scrollTop > 0) { box = null; return; } box = b; y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
+document.addEventListener('touchmove', function (e) { if (!box) return; dy = Math.max(0, e.touches[0].clientY - y0); box.style.transform = 'translateY(' + dy + 'px)'; }, { passive: true });
+document.addEventListener('touchend', function () { if (!box) return; var b = box; box = null; b.style.transform = ''; if (dy > 90) pySheetClose(); }, { passive: true });
+})();
+document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(tick, 2500); });
+setInterval(tick, 60000);
+setTimeout(tick, 6000);
+window.pyTick = tick;
+try { var ob = closeTopOverlayForBack; closeTopOverlayForBack = function () { var el = $p('py-sheet'); if (el && el.classList.contains('on')) { pySheetClose(); return true; } return ob.apply(this, arguments); }; } catch (e) {}   /* 뒤로가기로 닫힘 */
+})();
+</script>
 </body>
 </html>
