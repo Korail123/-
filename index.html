@@ -64,7 +64,8 @@ st.textContent = f.fam ? 'html body,html body *:not(code):not(pre):not(kbd):not(
 if (!f.fam) uiLoadFont('pretendard');
 }
 uiApply();
-setInterval(function () { if (uiGet().mode === 'night') uiApply(); }, 60000);
+setInterval(function () { if (uiGet().mode === 'night' && document.hidden) uiApply(); }, 60000);   /* COLOR-STABLE-001: 보고 있는 동안에는 낮/밤 색이 갑자기 바뀌지 않게, 화면을 다시 볼 때 반영 */
+document.addEventListener('visibilitychange', function () { if (!document.hidden && uiGet().mode === 'night') uiApply(); });
 if (uiMq) { var uiMqFn = function () { if (uiGet().mode === 'system') uiApply(); }; if (uiMq.addEventListener) uiMq.addEventListener('change', uiMqFn); else if (uiMq.addListener) uiMq.addListener(uiMqFn); }
 </script>
 <style id="ui-display-style">html.ui-zoomed body{zoom:var(--ui-zoom)}
@@ -26967,7 +26968,7 @@ var SIG = '<i class="rs-sig" aria-hidden="true"><b></b><b></b><b></b></i>';
 var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, SELECT: 1, OPTION: 1, SVG: 1, CODE: 1 };
 function own(el) { var t = ''; for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3) t += n.nodeValue; return t; }
 function deco(el) {
-if (!el || el.nodeType !== 1 || SKIP[el.tagName] || el.closest('.gd-stage,.rs-sig')) return;
+if (!el || el.nodeType !== 1 || SKIP[el.tagName] || el.closest('.gd-stage,.rs-sig,#pass-pop-panel,#trainq-panel')) return;   /* SIG-SKIP-001: 열차운행정보 화면에는 자체 돋보기 · 빙글 표시가 있어 작은 신호등을 붙이지 않음 */
 if (el.classList.contains('rs-ld') || el.querySelector(':scope > .rs-ld, :scope > .rs-sig')) return;
 if (el.childElementCount) return;                       /* 글자만 있는 칸에만 */
 var t = own(el);
@@ -33170,7 +33171,7 @@ if (!om && document.documentElement.classList.contains('wbg-night')) document.do
 else if (om && night && !document.documentElement.classList.contains('wbg-night')) document.documentElement.classList.add('wbg-night');
 if (!on || now - last < 33) return;   /* 30fps · 메인화면이 아니거나 앱이 뒤에 있으면 멈춤 */
 var dt = Math.min(3, (now - last) / 16.7); last = now;
-if (isNight() !== night) baseKey = '';
+if (window.__rsDnRecheck !== false && isNight() !== night) { window.__rsDnRecheck = false; baseKey = ''; }   /* COLOR-STABLE-001: 낮↔밤 전환은 앱을 다시 볼 때만 */
 size();
 if (document.documentElement.classList.contains('season-spring') || document.documentElement.classList.contains('season-summer') || document.documentElement.classList.contains('season-autumn') || document.documentElement.classList.contains('season-heart')) { x.clearRect(0, 0, W, H); return; }   /* 봄 테마는 따로 그림 */
 var iosBlur = iosBlurMode();
@@ -34886,6 +34887,7 @@ function on() { try { return localStorage.getItem('rs_autotx') !== '0'; } catch 
 function lumOf(css) { var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/.exec(css || ''); if (!m || (m[4] !== undefined && +m[4] < .05)) return null; return .2126 * m[1] + .7152 * m[2] + .0722 * m[3]; }
 function sample() {
 var h = document.documentElement, c = document.getElementById(h.classList.contains('season-spring') ? 'sbg-bg' : h.classList.contains('season-summer') ? 'smr-bg' : h.classList.contains('season-autumn') ? 'aut-bg' : h.classList.contains('season-heart') ? 'hrt-bg' : 'wbg-base');
+if (h.classList.contains('wbg-on')) return h.classList.contains('wbg-night') ? 30 : 200;   /* COLOR-STABLE-001: 움직이는 배경 그림 밝기를 재지 않고 낮/밤으로만 정함 (글씨색이 왔다갔다 하지 않게) */
 if (h.classList.contains('wbg-on') && c && c.width) {
 try { var t = document.createElement('canvas'); t.width = t.height = 8; var x = t.getContext('2d'); x.drawImage(c, 0, 0, 8, 8); var d = x.getImageData(0, 0, 8, 8).data, l = 0, n = 0;
 for (var i = 0; i < d.length; i += 4) if (d[i + 3] > 20) { l += .2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2]; n++; }
@@ -37504,9 +37506,7 @@ panel.classList.add('ppf');
 }
 function leave() {
 ['.pp-details-heading', '#pp-info', '#pp-zone', '.pp-btns3'].forEach(function (s) { var e = sc.querySelector(s); if (e) dlg.insertBefore(e, sc); });
-if (sc.parentNode) sc.parentNode.removeChild(sc);
-if (bar.parentNode) bar.parentNode.removeChild(bar);
-panel.classList.remove('ppf', 'ppf-empty');
+panel.classList.remove('ppf', 'ppf-empty');   /* 입력 칸 막대는 문서에 남겨 둠 (떼어 내면 날짜 칸을 못 찾아 다음에 열리지 않음) · 전체 화면이 아닐 때는 CSS로 숨김 */
 }
 window.tqFullOn = function () { return panel.classList.contains('ppf'); };
 var oDay = tqDayRender;
@@ -37553,6 +37553,17 @@ box.insertAdjacentHTML('beforeend', '<div class="pp-row ppf-fr"><span>견인 기
 return r;
 };
 })();
+</script>
+<style id="color-audit-002">/* COLOR-AUDIT-002: 밝은 테마(배경화면 끔)에서 흐린 회색 글씨를 읽기 쉬운 색으로 */
+html:not(.ui-dark):not(.wbg-night):not(.tx-on-dark) #schedule-section .wd:not(.sun):not(.sat){color:#4a5a73!important}
+html:not(.ui-dark):not(.wbg-night):not(.tx-on-dark) #prev-month,html:not(.ui-dark):not(.wbg-night):not(.tx-on-dark) #next-month,html:not(.ui-dark):not(.wbg-night):not(.tx-on-dark) .sch-nav.plain{color:#3f5f8f!important}
+html:not(.ui-dark):not(.wbg-night):not(.tx-on-dark) .sch-note,html:not(.ui-dark):not(.wbg-night):not(.tx-on-dark) #vac-hint{color:#55657c!important}
+html:not(.ui-dark):not(.wbg-night):not(.tx-on-dark) #group-section .group-table thead th.name-col{color:#3d5274!important}
+#main-section .mm-cv.c2{background:linear-gradient(150deg,#244c9e,#2f63c8 60%,#4a7fe0)!important}
+html:not(.ui-dark):not(.wbg-night):not(.tx-on-dark):not(#z1):not(#z2):not(#z3):not(#z4) body #group-section .sch-nav.plain,html:not(.ui-dark):not(.wbg-night):not(.tx-on-dark):not(#z1):not(#z2):not(#z3):not(#z4) body #vacation-management-section .sch-nav.plain{color:#3f5f8f!important}   /* 흰 글씨가 하늘색 끝부분에서 흐려지지 않게 */
+</style>
+<script id="color-stable-js">/* COLOR-STABLE-001: 배경화면 낮↔밤은 앱을 다시 볼 때만 바꿈 */
+document.addEventListener('visibilitychange', function () { if (!document.hidden) window.__rsDnRecheck = true; });
 </script>
 </body>
 </html>
