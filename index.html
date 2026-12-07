@@ -37329,7 +37329,8 @@ if (st === 'couple') return { cars: k + '-2', loco: lo, body: lo };
 var b = k + '-' + r.loco + '-' + (st === 'off' ? 'off' : 'run');
 return DIM[b] ? { body: b, loco: lo } : { body: lo, loco: lo };
 }
-window.frIllustFor = function (no, st) { return frPick(no, st || 'run'); };   /* 시험용: frIllustFor('3262','run') */
+window.frIllustFor = function (no, st) { return frPick(no, st || 'run'); };
+window.frRuleFor = function (no) { return frRule(no); };   /* TQ-FULL-001: 운행 정보 칸에서 사용 */   /* 시험용: frIllustFor('3262','run') */
 function frKey(file) {
 var key = 'fr:' + file;
 if (!PASS_TRAIN_ART[key]) { PASS_TRAIN_ART[key] = 'freight/' + file + '.webp'; PASS_TRAIN_DIM[key] = DIM[file]; }
@@ -37409,6 +37410,147 @@ var k = passTrainNo(no); if (!k) return v;
 if (AK[k]) return AK[k];
 if (String(kind || '').trim() || tt === 'freight') AK[k] = v;
 return v;
+};
+})();
+</script>
+<style id="tq-full-css">/* TQ-FULL-001: 열차조회로 열면 결과 화면을 전체 화면으로 (B안) - 알림 팝업은 그대로 */
+#pass-pop-panel.ppf{padding:0!important;align-items:stretch!important;justify-content:stretch!important;background:#f7f4ee!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.ui-dark #pass-pop-panel.ppf,html.wbg-on.wbg-night #pass-pop-panel.ppf{background:#0b1220!important}
+#pass-pop-panel.ppf .pp-dialog{position:fixed!important;inset:0!important;width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;padding:calc(env(safe-area-inset-top,0px) + 6px) 16px 0!important}
+#pass-pop-panel.ppf .pp-dialog::before{display:none!important}
+#pass-pop-panel .ppf-top,#pass-pop-panel .ppf-bar,#pass-pop-panel .ppf-hint{display:none}
+#pass-pop-panel.ppf .ppf-top{display:flex;align-items:center;gap:8px;height:44px;flex:none;font-size:19px;font-weight:900;color:#13294b}
+html.ui-dark #pass-pop-panel.ppf .ppf-top,html.wbg-on.wbg-night #pass-pop-panel.ppf .ppf-top{color:#e8edf5}
+#pass-pop-panel .ppf-back{border:0;background:transparent;font-size:28px;line-height:1;color:#2f6fd6;padding:0 6px 4px 0;cursor:pointer}
+#pass-pop-panel.ppf .pp-kicker{font-size:0!important}
+#pass-pop-panel.ppf .pp-kicker::after{content:'실시간';font-size:14px;font-weight:900;letter-spacing:1px}
+#pass-pop-panel.ppf #pp-live{display:none!important}
+#pass-pop-panel.ppf .pp-head,#pass-pop-panel.ppf .pp-track-caption,#pass-pop-panel.ppf #pp-track,#pass-pop-panel.ppf #pp-cancel-scene{flex:none}
+#pass-pop-panel.ppf .ppf-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:8px}
+#pass-pop-panel.ppf .pp-b-nx,#pass-pop-panel.ppf .pp-b-x{display:none!important}
+#pass-pop-panel.ppf .pp-btns3{display:flex!important;margin-top:10px!important}
+#pass-pop-panel.ppf .pp-b-tt{flex:1!important}
+#pass-pop-panel.ppf .ppf-bar{display:block;flex:none;position:relative;margin:0 -16px;padding:10px 16px calc(env(safe-area-inset-bottom,0px) + 12px);background:rgba(255,255,255,.92);border-top:1px solid #e3e8ef;box-shadow:0 -4px 14px rgba(16,24,40,.08)}
+html.ui-dark #pass-pop-panel.ppf .ppf-bar,html.wbg-on.wbg-night #pass-pop-panel.ppf .ppf-bar{background:rgba(20,28,45,.95);border-top-color:#2a3650}
+#pass-pop-panel .ppf-row{display:flex;gap:8px;align-items:center}
+#pass-pop-panel .ppf-row #tq-day-btn{flex:1.1;min-width:0;margin:0}
+#pass-pop-panel .ppf-row #tq-in{flex:1;min-width:0;margin:0}
+#pass-pop-panel .ppf-go{flex:none;width:72px;height:46px;border:0;border-radius:12px;background:#2f6fd6;color:#fff;font:inherit;font-size:16px;font-weight:900;cursor:pointer}
+#pass-pop-panel .ppf-bar #tq-cal{position:absolute;left:16px;right:16px;bottom:100%;margin-bottom:6px;z-index:5}
+#pass-pop-panel .ppf-bar #tq-msg:empty{display:none}
+#pass-pop-panel .ppf-bar .tq-cal{background:#fff!important;box-shadow:0 10px 26px rgba(16,24,40,.22)!important}
+html.ui-dark #pass-pop-panel .ppf-bar .tq-cal,html.wbg-on.wbg-night #pass-pop-panel .ppf-bar .tq-cal,html.rs-early-dark #pass-pop-panel .ppf-bar .tq-cal{background:#1b2436!important}
+#pass-pop-panel .ppf-bar #tq-day-btn{height:46px!important;min-height:46px!important;padding:0 10px!important;font-size:13.5px!important;white-space:nowrap!important;overflow:hidden!important}
+#pass-pop-panel .ppf-bar #tq-day-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#pass-pop-panel .ppf-bar #tq-in{height:46px!important;min-height:46px!important}
+#pass-pop-panel .ppf-bar .ppf-go{background:#2f6fd6!important;color:#fff!important;border:0!important}
+#pass-pop-panel .ppf-bar #tq-msg{margin-top:6px}
+#pass-pop-panel.ppf.ppf-empty .pp-head>*:not(.pp-kicker),#pass-pop-panel.ppf.ppf-empty .pp-track-caption,#pass-pop-panel.ppf.ppf-empty #pp-track,#pass-pop-panel.ppf.ppf-empty #pp-cancel-scene,#pass-pop-panel.ppf.ppf-empty .ppf-scroll>*{display:none!important}
+#pass-pop-panel.ppf.ppf-empty .ppf-hint{display:block!important;text-align:center;padding:40px 10px;font-size:14px;font-weight:700;color:#5b6b82;line-height:1.6;word-break:keep-all}
+</style>
+<style id="tq-full-css2">/* TQ-FULL-001: 옮긴 입력 칸에 기존 열차조회 모양 그대로 */
+#pass-pop-panel .ppf-bar .tq-field{display:block;width:100%;box-sizing:border-box;margin:0 0 12px;padding:11px 13px;border:1px solid #d6dde6;border-radius:12px;font-size:15px;background:#fff;color:#1b2b45;min-height:46px;-webkit-appearance:none;appearance:none}
+#pass-pop-panel .ppf-bar .tq-msg{min-height:16px;margin:-4px 2px 0;font-size:12px;color:#d64545;font-weight:700}
+#pass-pop-panel .ppf-bar .tq-cal-grid{row-gap:0}
+#pass-pop-panel .ppf-bar .tq-day{height:34px!important;width:34px!important}
+#pass-pop-panel .ppf-bar .tq-daybtn{display:flex;align-items:center;justify-content:space-between;text-align:left;cursor:pointer;font-weight:700}
+#pass-pop-panel .ppf-bar .tq-daybtn small{margin-left:4px;padding:1px 7px;border-radius:999px;background:#eef4ff;color:#2f6fd6;font-size:11px;font-weight:800;vertical-align:1px}
+#pass-pop-panel .ppf-bar .tq-daybtn svg{width:20px;height:20px;flex:none;fill:none;stroke:#2f6fd6;stroke-width:2;stroke-linecap:round}
+#pass-pop-panel .ppf-bar .tq-daybtn.open{border-color:#2f6fd6;box-shadow:0 0 0 3px rgba(47,111,214,.12)}
+#pass-pop-panel .ppf-bar .tq-cal{margin:-6px 0 12px;padding:10px 8px 8px;background:#fff;border:1px solid #dfe6f0;border-radius:14px;box-shadow:0 6px 18px rgba(20,40,80,.08)}
+#pass-pop-panel .ppf-bar .tq-cal[hidden]{display:none}
+#pass-pop-panel .ppf-bar .tq-cal-head{display:flex;align-items:center;justify-content:space-between;margin:0 2px 6px}
+#pass-pop-panel .ppf-bar .tq-cal-head b{font-size:15px;color:#1b2b45}
+#pass-pop-panel .ppf-bar .tq-cal-head button{width:34px;height:34px;border:0;border-radius:50%;background:#f1f5fb;color:#2f6fd6;font-size:20px;font-weight:800;cursor:pointer;line-height:1}
+#pass-pop-panel .ppf-bar .tq-cal-wd,#pass-pop-panel .ppf-bar .tq-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+#pass-pop-panel .ppf-bar .tq-cal-wd span{font-size:11.5px;font-weight:800;color:#8a96a8;padding:4px 0}
+#pass-pop-panel .ppf-bar .tq-cal-wd .sun,#pass-pop-panel .ppf-bar .tq-day.sun{color:#e5484d}
+#pass-pop-panel .ppf-bar .tq-cal-wd .sat,#pass-pop-panel .ppf-bar .tq-day.sat{color:#2f6fd6}
+#pass-pop-panel .ppf-bar .tq-cal-grid{row-gap:2px}
+#pass-pop-panel .ppf-bar .tq-day{height:36px;margin:0 auto;width:36px;border:0;border-radius:50%;background:none;font-size:14px;font-weight:700;color:#1b2b45;cursor:pointer}
+#pass-pop-panel .ppf-bar .tq-day.today{box-shadow:inset 0 0 0 1.5px #2f6fd6}
+#pass-pop-panel .ppf-bar .tq-day.sel{background:#2f6fd6;color:#fff!important}
+#pass-pop-panel .ppf-bar .tq-cal-foot{display:flex;justify-content:flex-end;margin-top:4px}
+#pass-pop-panel .ppf-bar .tq-cal-foot button{border:0;background:#eef4ff;color:#2f6fd6;font-weight:800;font-size:12.5px;padding:6px 12px;border-radius:999px;cursor:pointer}
+html.wbg-on:not(#f1):not(#f2):not(#f3):not(#f4):not(#f5) body #pass-pop-panel .ppf-bar .tq-daybtn small,html.wbg-on:not(#f1):not(#f2):not(#f3):not(#f4):not(#f5) body #pass-pop-panel .ppf-bar .tq-cal-foot button,html.wbg-on:not(#f1):not(#f2):not(#f3):not(#f4):not(#f5) body #pass-pop-panel .ppf-bar .tq-day.today,html.wbg-on:not(#f1):not(#f2):not(#f3):not(#f4):not(#f5) body #pass-pop-panel .ppf-bar .tq-day.sel,html.wbg-on:not(#f1):not(#f2):not(#f3):not(#f4):not(#f5) body #pass-pop-panel .ppf-bar .tq-day.on{background:#2f8cf0!important;background-image:none!important;color:#fff!important;border-color:#7cc4ff!important}
+#pass-pop-panel .ppf-bar .tq-field{margin:0!important}
+#pass-pop-panel .ppf-bar .tq-cal{margin:0 0 6px!important}
+</style>
+<script id="tq-full-js">/* TQ-FULL-001 */
+(function () {
+var panel = $('pass-pop-panel'); if (!panel) return;
+var dlg = panel.querySelector('.pp-dialog'); if (!dlg) return;
+var top = document.createElement('div'); top.className = 'ppf-top';
+top.innerHTML = '<button type="button" class="ppf-back" onclick="closePassPop()" aria-label="뒤로">‹</button><span>열차운행정보</span>';
+dlg.insertBefore(top, dlg.firstChild);
+var sc = document.createElement('div'); sc.className = 'ppf-scroll';
+sc.innerHTML = '<div class="ppf-hint">날짜와 열차번호를 넣고<br>[조회]를 눌러 주세요.</div>';
+var bar = document.createElement('div'); bar.className = 'ppf-bar';
+bar.innerHTML = '<div class="ppf-row"></div>';
+var moved = false, homes = [];
+function enter() {
+if (!moved) {   /* 입력 칸(날짜 · 달력 · 열차번호 · 안내)을 아래 막대로 옮김 (id · 동작 그대로) */
+var row = bar.querySelector('.ppf-row');
+['tq-day-btn', 'tq-in'].forEach(function (id) { var e = $(id); if (e) row.appendChild(e); });
+var go = document.createElement('button'); go.type = 'button'; go.className = 'ppf-go'; go.textContent = '조회'; go.onclick = function () { trainQueryInput(); }; row.appendChild(go);
+var cal = $('tq-cal'); if (cal) bar.appendChild(cal);
+var msg = $('tq-msg'); if (msg) bar.appendChild(msg);
+moved = true;
+}
+['.pp-details-heading', '#pp-info', '#pp-zone', '.pp-btns3'].forEach(function (s) { var e = dlg.querySelector(s); if (e && e.parentNode !== sc) sc.appendChild(e); });
+if (!sc.parentNode) dlg.appendChild(sc);
+if (!bar.parentNode) dlg.appendChild(bar);
+panel.classList.add('ppf');
+}
+function leave() {
+['.pp-details-heading', '#pp-info', '#pp-zone', '.pp-btns3'].forEach(function (s) { var e = sc.querySelector(s); if (e) dlg.insertBefore(e, sc); });
+if (sc.parentNode) sc.parentNode.removeChild(sc);
+if (bar.parentNode) bar.parentNode.removeChild(bar);
+panel.classList.remove('ppf', 'ppf-empty');
+}
+window.tqFullOn = function () { return panel.classList.contains('ppf'); };
+var oDay = tqDayRender;
+tqDayRender = function () {   /* 아래 막대에서는 날짜를 짧게: 12.07 (월) */
+var r = oDay.apply(this, arguments);
+try { if (panel.classList.contains('ppf')) { var p = tqParse($('tq-day').value); if (p) { var t = todayKST(), dd = new Date(Date.UTC(p.y, p.m, p.d)), today = p.y === t.y && p.m === t.m && p.d === t.d; $('tq-day-txt').innerHTML = pad2(p.m + 1) + '.' + pad2(p.d) + ' (' + '일월화수목금토'.charAt(dd.getUTCDay()) + ')'; } } } catch (e) {}
+return r;
+};
+openTrainQuery = function () {
+if (!passAllowed()) { alert('로그인 후 이용할 수 있습니다.'); return; }
+if (!$('tq-day').value) $('tq-day').value = trainQueryToday();
+tqDayRender(); $('tq-cal').hidden = true; passWarmUp(); $('tq-msg').textContent = '';
+enter(); tqDayRender();
+if (!(passPopData && window.__rsTrainQuery)) panel.classList.add('ppf-empty');
+panel.classList.add('active');
+};
+var oClose = closePassPop;
+closePassPop = function () {
+if (panel.classList.contains('ppf')) { tqBackOnClose = false; try { closeTrainQuery(); } catch (e) {} var r = oClose.apply(this, arguments); leave(); return r; }
+return oClose.apply(this, arguments);
+};
+var oInput = trainQueryInput;
+trainQueryInput = function () {
+var r = oInput.apply(this, arguments);
+if (panel.classList.contains('ppf')) tqBackOnClose = false;
+return r;
+};
+var CAT = { cont: '컨테이너', bulk: '양회(벌크)', open: '유연탄 · 석탄(무개)', coil: '코일(냉연)', oil: '유류', ballast: '자갈', misc: '소운전', sw: '입환기(단행)' };
+var oDraw = passDraw;
+passDraw = function (d, quiet) {
+var full = panel.classList.contains('ppf');
+if (full && d && !(d.kind === 'err' && d.loading) && !window.__rsTrainQuery) { /* 열차조회 중 알림이 오면 예전 팝업으로 */ leave(); }
+var r = oDraw.apply(this, arguments);
+if (panel.classList.contains('ppf') && d) panel.classList.remove('ppf-empty');
+try {   /* 운행 정보: 견인 기관차 · 화차 종류 (화물 일러스트 규칙과 같은 기준) */
+if (d && d.kind !== 'cancel' && d.kind !== 'err' && typeof window.frRuleFor === 'function') {
+var ru = window.frRuleFor(d.train), box = $('pp-info');
+if (ru && box && !box.querySelector('.ppf-fr')) {
+var car = ru.single ? '없음 (기관차 단행)' : (ru.cat === 'tmp' ? (ru.loco === '85' ? '임시 · 갑종(전동차)' : '임시 화물') : CAT[ru.cat] || '-');
+box.insertAdjacentHTML('beforeend', '<div class="pp-row ppf-fr"><span>견인 기관차</span><b>' + ru.loco + '00호대</b></div><div class="pp-row ppf-fr"><span>화차 종류</span><b>' + car + '</b></div>');
+}
+}
+} catch (e) {}
+return r;
 };
 })();
 </script>
