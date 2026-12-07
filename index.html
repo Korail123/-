@@ -14081,6 +14081,9 @@ return authgIdbDel('refresh_' + emp).catch(function () {});
 }
 /* 보내는 중인 다음 갱신 값: 갱신 열쇠(R)와 짝. R 이 바뀌면 무시. 원문 열쇠와 같은 보관소 규칙(LocalStorage 아님) */
 var authgPendMem = {};
+/* AUTH-RETRYLATE-001: 같은 N 으로는 두 번 바꾸지 않음(해시만 저장) · 시도/성공/실패 횟수(원문 열쇠 없음) */
+function authgPromoGuard(emp, n) { return authgSha('rs-promo|' + n).then(function (h) { var k = 'rsAuthPromo_' + emp; var last = null; try { last = LS.getItem(k); } catch (e) {} if (last === h) return false; try { LS.setItem(k, h); } catch (e) {} return true; }); }
+function authgB1Stat(what) { try { var s = JSON.parse(LS.getItem('rsAuthB1') || '{}') || {}; s[what] = (s[what] || 0) + 1; s.at = Date.now(); s.last = what; LS.setItem('rsAuthB1', JSON.stringify(s)); } catch (e) {} }
 function authgPendGet(emp) {   /* 메모리 → sessionStorage → IndexedDB(앱을 껐다 켠 경우, Fable G-04) */
 if (authgPendMem[emp]) return Promise.resolve(authgPendMem[emp]);
 try { var v = SS.getItem('rsAuthP_' + emp); if (v) return Promise.resolve(JSON.parse(v)); } catch (e) {}
@@ -14162,7 +14165,7 @@ function done(v) { var l = authgRefreshing; authgRefreshing = null; l.forEach(fu
 var u = getCurrentUser(), emp = u.employeeId, dev = authgDevId(emp);
 if (window.rsBgMode) { var d0 = done; done = function (v) { d0(v === false ? null : v); }; }   /* AUTH-KEEP-001 */
 if (u.mode !== 'pin' || !dev) return done(false);
-var tok0 = u.token;
+var tok0 = u.token, promoted = false;   /* AUTH-RETRYLATE-001 (B-1′): expired 때 이미 가진 다음 열쇠 N 으로 갱신 — 이번 갱신에서 1회만 */
 function attempt(tries) {
 if (!tries) { var u1 = getCurrentUser(); if (String(u1.employeeId) === String(emp) && u1.token && u1.token !== tok0 && (Number(u1.accessExp) || 0) - Date.now() > 5 * 60000) return done(true); }   /* AUTH-KEEP-001-R2 */
 Promise.all([authgDevKey(), authgRefreshGet(emp), authgPendGet(emp)]).then(function (a) {
@@ -14173,7 +14176,20 @@ return authgSign(k.priv, 'rs-refresh-v2|' + dev + '|' + h[1] + '|' + h[0] + '|' 
 authgPost({ op: 'refresh', deviceId: dev, refresh: R, nextHash: h[0], ts: ts, sig: sig }, function (r) {
 if (!r) return done(null);
 if (r.errorCode === 'REFRESH_CONFLICT' && tries < 2) return setTimeout(function () { attempt(tries + 1); }, 1500);
-if (!r.success) return done(r.errorCode === 'AUTH' ? false : null);
+if (!r.success) {
+if (r.errorCode === 'AUTH' && r.reason === 'expired' && !promoted && pend && pend.R === R) {   /* B-1′: 서버는 이미 N 으로 회전했는데 응답을 못 받은 경우(refresh_retry_late). 기기 만료·폐기면 N 으로도 expired 만 옴(폐기 없음) */
+promoted = true;
+return authgPromoGuard(emp, N).then(function (ok) {
+if (!ok) { authgB1Stat('dup'); return done(false); }
+authgB1Stat('try');
+return authgRefreshSet(emp, N, !!getCurrentUser().remember).then(function () { return authgPendSet(emp, null); }).then(function () { attempt(tries + 1); });
+}).catch(function () { authgB1Stat('err'); done(null); });
+}
+if (promoted) authgB1Stat(r.errorCode === 'AUTH' ? 'fail' : 'net');
+if (promoted && r.errorCode === 'AUTH') authgPendSet(emp, null);
+return done(r.errorCode === 'AUTH' ? false : null);
+}
+if (promoted) authgB1Stat('ok');
 var cur = getCurrentUser();
 if (String(cur.employeeId) !== String(emp)) {   /* AUTH-KEEP-001-R3 (임시검증 F-03): 갱신 도중 로그아웃 · 다른 사번 로그인 → 사용자 정보는 쓰지 않고, 열쇠가 그대로 있을 때만 회전된 새 열쇠를 같은 자리에 보관 */
 var inSS = false; try { inSS = !!SS.getItem('rsAuthR_' + emp); } catch (e) {}
