@@ -37389,5 +37389,28 @@ return r;
 };
 })();
 </script>
+<script id="pass-art-lock-js">/* PASS-ART-LOCK-001: 같은 열차번호는 앱을 켜 둔 동안 열차 종류 · 그림(모델 · 색)을 한 번 정한 그대로 (조회 · 새로고침 · 다시 조회해도 안 바뀜).
+화물 일러스트(FREIGHT-ILLUST-001)는 같은 기관차 · 같은 화차로 상태(조성 · 연결 · 운행)만 바뀜 */
+(function () {
+var TT = {}, AK = {};
+var oType = passTrainType;
+passTrainType = function (kind, no) {
+var k = passTrainNo(no); var v = oType.apply(this, arguments);
+if (!k) return v;
+if (TT[k]) return TT[k];
+if (String(kind || '').trim()) TT[k] = v;   /* 열차 종류를 알 때 한 번 정함 */
+return v;
+};
+var oKey = passArtKey;
+passArtKey = function (tt, no, kind) {
+var v = oKey.apply(this, arguments);
+if (/^fr:/.test(String(v))) return v;
+var k = passTrainNo(no); if (!k) return v;
+if (AK[k]) return AK[k];
+if (String(kind || '').trim() || tt === 'freight') AK[k] = v;
+return v;
+};
+})();
+</script>
 </body>
 </html>
