@@ -13039,8 +13039,7 @@ msg.textContent = (isAuto ? '자동 로그인 실패: ' : '') + ((r && r.message
 if (isAuto && r && r.errorCode === 'LOGIN_FAILED') writeSavedLogin(id, name, false);
 return;
 }
-if (window.RsApp || $('remember').checked) writeSavedLogin(id, name, true);   /* AUTH-KEEP-001-R2 */
-else clearSavedLogin();
+writeSavedLogin(id, name, true);   /* AUTH-KEEP-001-R2 · AUTO-LOGIN-ALL-001: 항상 */
 var authHold = authHoldGet();
 if (authHold && authHold.employeeId !== String(r.employeeId)) { try { userDataReset(authHold.employeeId); } catch (e) {} }   /* 001-D: 다른 사람이 로그인할 때만 이전 사람 데이터 정리 */
 authHoldClear();
@@ -14137,7 +14136,7 @@ setTimeout(adminCodeInit, 1500);
 }
 function authgLogin(emp, pin) {
 var msg = $('login-message'), btn = $('login-btn'), loading = $('login-loading');
-var remember = window.RsApp ? true : ($('remember') ? $('remember').checked : true);   /* AUTH-KEEP-001: 앱은 항상 자동 로그인 */
+var remember = true;   /* AUTO-LOGIN-ALL-001: 아이폰·갤럭시·웹 모두 항상 자동 로그인 (체크박스 없앰) */
 msg.textContent = ''; btn.disabled = true; loading.textContent = '로그인 확인 중...'; loading.style.display = 'block';
 var R = authgRand(), dev = authgDevId(emp), ts = Date.now();
 $('login-pin').value = '';   /* 원문은 남기지 않음 */
@@ -37689,6 +37688,22 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 try { if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(function (s) { window.rsGeoState = s.state; s.onchange = function () { window.rsGeoState = s.state; }; }).catch(function () {}); } catch (e) {}
 function quiet(name) { var o = window[name]; if (typeof o !== 'function') return; window[name] = function () { window.__geoQuiet = true; try { return o.apply(this, arguments); } finally { window.__geoQuiet = false; } }; }
 quiet('dstPrefetch'); quiet('dstPinFetch');
+})();
+</script>
+<style id="auto-login-all-css">/* AUTO-LOGIN-ALL-001: 자동 로그인 체크박스 숨김 (기본값 = 자동 로그인) */
+#login-form .remember-me{display:none!important}
+#login-form .login-options{justify-content:flex-end}
+</style>
+<script id="auto-login-all-js">/* AUTO-LOGIN-ALL-001: 예전에 체크를 끄고 로그인한 사람 → 창 닫으면 사라지는 주머니(sessionStorage)의 열쇠를 금고(IndexedDB)로 옮김 */
+(function () {
+try { var cb = document.getElementById('remember'); if (cb) cb.checked = true; } catch (e) {}
+try {
+var u = getCurrentUser();
+if (u && u.mode === 'pin' && u.employeeId && !u.remember) {
+var R = null; try { R = sessionStorage.getItem('rsAuthR_' + u.employeeId); } catch (e) {}
+if (R && typeof authgRefreshSet === 'function') authgRefreshSet(u.employeeId, R, true).then(function () { var c = getCurrentUser(); if (String(c.employeeId) === String(u.employeeId)) { c.remember = true; setCurrentUser(c); } }).catch(function () {});
+}
+} catch (e) {}
 })();
 </script>
 </body>
