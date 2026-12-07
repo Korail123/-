@@ -2549,6 +2549,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
       <button type="button" class="set-tile" onclick="openPassSettings()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="열차통과알림" alt="" aria-hidden="true" decoding="async"><span class="set-label">열차통과/도착 알림</span><span class="tile-sw" data-qs="pass" role="switch" aria-checked="false" aria-label="열차통과/도착 알림 켜기/끄기" tabindex="0"><i></i></span></button>
       <button type="button" class="set-tile" onclick="openPermPanel()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="알람설정" alt="" aria-hidden="true" decoding="async"><span class="set-label">출근/출무 알림 설정</span><small id="perm-sub" class="set-sub" hidden></small><span class="tile-sw" data-qs="perm" role="switch" aria-checked="false" aria-label="출근/출무 알림 켜기/끄기" tabindex="0"><i></i></span></button>
       <button type="button" class="set-tile" onclick="openNxSettings()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="열차운휴알림" alt="" aria-hidden="true" decoding="async"><span class="set-label">열차 운휴 알림</span><small id="nx-sub" class="set-sub" hidden></small><span class="tile-sw" data-qs="nx" role="switch" aria-checked="false" aria-label="열차 운휴 알림 켜기/끄기" tabindex="0"><i></i></span></button>
+      <button type="button" class="set-tile" onclick="openPySettings()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="편승열차조회" alt="" aria-hidden="true" decoding="async"><span class="set-label">편승열차 알림</span><small id="py-set-sub" class="set-sub" hidden></small><span class="tile-sw" data-qs="py" role="switch" aria-checked="false" aria-label="편승열차 알림 켜기/끄기" tabindex="0"><i></i></span></button>
     </div>
   </section>
   <section class="settings-category">
@@ -33655,7 +33656,7 @@ html.wbg-on.menu-list body #main-section .menu-grid.mm-grid {background:rgba(255
 var BK_SET_USER = [   /* 이 폰에 '이름_사번'으로 저장되는 사용자별 설정 */
 'rs_team_', 'rs_team_hist_', 'rs_work_start_', 'rs_first_set_', 'rs_label_style_', 'rs_dia_known_',
 'rs_myroutes_', 'rs_myroute_dates_', 'rs_tempdia_', 'rs_swap_layer_',
-'alarmCfg_', 'notiPrefs_', 'midCfg_', 'nxCfg_', 'nxView_', 'nxAck_', 'passCfg_', 'passSync_', 'rs_feed_',
+'alarmCfg_', 'notiPrefs_', 'midCfg_', 'nxCfg_', 'nxView_', 'nxAck_', 'pyCfg_', 'passCfg_', 'passSync_', 'rs_feed_',
 'briefOn_', 'briefParts_', 'briefWx_', 'briefDay_', 'noticeSeen_', 'rs_onb_done_',
 'favMenu_', 'animPrefs_', 'rs_vac_adj_', 'rs_gfolders_', 'rs_mark_order_', 'mpCollapsed_', 'rs_wgline_',
 'rs_xr_info_', 'rs_xr_kept_', 'rs_xr_pending_', 'rs_xr_spec_', 'rs_xr_mid_', 'rs_xr_midMeta_', 'rs_xr_gplan_', 'rs_xr_weekFill_', 'rs_xr_seen_'
@@ -37760,7 +37761,8 @@ if (R && typeof authgRefreshSet === 'function') authgRefreshSet(u.employeeId, R,
 <script id="pyeon-sheet-js">/* PYEON-SHEET-001: XROIS 다이아(또는 저장 행로표)의 '편승' 구간 — 출발 60분 전 ~ 20분 뒤에 앱을 열면 시트로 가장 빠른 열차 안내
    전철(K): 기존 subway 서버 기능으로 출발역→도착역 실시간 · 번호 열차(KTX · 일반 · 화물): 다이아 시각 + 열차운행정보 바로가기 */
 (function () {
-var PRE = 60, POST = 20, cur = null, timer = null, busy = false;
+var POST = 20, cur = null, timer = null, busy = false;
+function PREm() { try { return pyCfg().pre; } catch (e) { return 60; } }
 function $p(id) { return document.getElementById(id); }
 function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function stn(s) { return String(s || '').trim().replace(/\s+/g, '').replace(/역$/, ''); }
@@ -37805,7 +37807,8 @@ function shownGet() { try { return JSON.parse(localStorage.getItem(shownKey()) |
 function shownSet(id) { try { var o = shownGet(), now = Date.now(); Object.keys(o).forEach(function (k) { if (now - o[k] > 3 * 86400000) delete o[k]; }); o[id] = now; localStorage.setItem(shownKey(), JSON.stringify(o)); } catch (e) {} }
 function due() {
 var now = Date.now();
-return pyTodaySegs().filter(function (s) { return now >= s.depAt - PRE * 60000 && now <= s.depAt + POST * 60000; }).sort(function (a, b) { return a.depAt - b.depAt; })[0] || null;
+var pre = PREm();
+return pyTodaySegs().filter(function (s) { return now >= s.depAt - pre * 60000 && now <= s.depAt + POST * 60000; }).sort(function (a, b) { return a.depAt - b.depAt; })[0] || null;
 }
 function head(s) {   /* PYEON-BOARD-001 (S3): 역 발차 전광판 머리 */
 var left = Math.round((s.depAt - Date.now()) / 60000);
@@ -37860,6 +37863,7 @@ function tick() {
 try {
 if (document.hidden || window.rsBgMode || busy) return;
 var u = getCurrentUser(); if (!u || !u.token) return;
+try { if (!pyCfg().on) return; } catch (e) {}
 var el = $p('py-sheet'); if (!el || el.classList.contains('on')) return;
 var ob = $p('onb-pop'); if (ob && getComputedStyle(ob).display !== 'none' && ob.offsetParent !== null) return;   /* 시작하기 팝업이 떠 있으면 기다림 */
 var s = due(); if (!s || shownGet()[s.id]) return;
@@ -37877,6 +37881,74 @@ setInterval(tick, 60000);
 setTimeout(tick, 6000);
 window.pyTick = tick;
 try { var ob = closeTopOverlayForBack; closeTopOverlayForBack = function () { var el = $p('py-sheet'); if (el && el.classList.contains('on')) { pySheetClose(); return true; } return ob.apply(this, arguments); }; } catch (e) {}   /* 뒤로가기로 닫힘 */
+})();
+</script>
+<div id="py-panel" class="dia-modal" onclick="if(event.target===this)closePySettings()">
+  <div class="dia-dialog ns-dialog">
+    <div class="dia-dialog-title ico-title"><img class="title-ico" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="편승열차조회" alt="" aria-hidden="true">편승열차 알림</div>
+    <div class="ns-card">
+      <div class="ns-row">
+        <span class="ns-k"><img class="ns-ico" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="편승열차조회" alt="" aria-hidden="true"><span><b class="ns-t">편승 알림</b><small>다이아에 편승이 있으면 가장 빠른 열차를 알려드려요</small></span></span>
+        <input type="checkbox" id="py-on" class="ns-switch" aria-label="편승 알림" onchange="pySetChanged()">
+      </div>
+      <div class="ns-row">
+        <span class="ns-k"><span><b class="ns-t">미리 알림</b><small>편승 출발 몇 분 전부터 보여줄까요</small></span></span>
+        <select id="py-pre" onchange="pySetChanged()" aria-label="미리 알림 시간" style="min-height:40px;border-radius:10px;padding:0 10px;font:inherit;font-weight:700">
+          <option value="30">30분 전</option><option value="60">60분 전</option><option value="90">90분 전</option>
+        </select>
+      </div>
+      <ul class="ns-points">
+        <li><b>앱을 열면</b> 아래에서 역 전광판 모양으로 올라와요 (편승마다 한 번)</li>
+        <li><b>전철(K)</b>은 실시간으로 가장 빠른 열차 3대, <b>일반열차 (717)</b>은 다이아 시각</li>
+        <li class="ns-dim">앱이 꺼져 있을 때 오는 알림은 아직 없어요</li>
+      </ul>
+    </div>
+    <div class="ns-card">
+      <div class="ns-card-title">오늘 편승</div>
+      <div id="py-today" style="display:flex;flex-direction:column;gap:8px;font-size:14px"></div>
+    </div>
+    <button type="button" class="dia-text-btn" onclick="closePySettings()">닫기</button>
+  </div>
+</div>
+<script id="pyeon-set-js">/* PYEON-SET-001: 환경설정 › 편승열차 알림 (pyCfg_<사번> = {on, pre}) */
+(function () {
+function $p(id) { return document.getElementById(id); }
+function key() { try { return 'pyCfg_' + String((getCurrentUser() || {}).employeeId || ''); } catch (e) { return 'pyCfg_'; } }
+window.pyCfg = function () { var c = null; try { c = JSON.parse(localStorage.getItem(key()) || 'null'); } catch (e) {} c = c || {}; return { on: c.on !== false, pre: [30, 60, 90].indexOf(+c.pre) >= 0 ? +c.pre : 60 }; };
+function sub() { var s = $p('py-set-sub'); if (s) s.textContent = pyCfg().on ? '켜짐' : '꺼짐'; }
+function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function today() {
+var el = $p('py-today'); if (!el) return;
+var segs = []; try { segs = pyTodaySegs(); } catch (e) {}
+var now = Date.now();
+segs = segs.filter(function (s) { return s.depAt > now - 3 * 3600000; });
+if (!segs.length) { el.innerHTML = '<span style="opacity:.75">오늘 다이아에 편승이 없어요. (XROIS 다이아나 저장한 행로표 기준)</span>'; return; }
+el.innerHTML = segs.map(function (s, i) {
+return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b>' + esc(s.dep) + '</b> ' + esc(s.from) + ' → ' + esc(s.to) + ' <small style="opacity:.75">' + (s.train === 'K' || !s.train ? '전철' : '열차 ' + esc(s.train)) + '</small></span>'
++ '<button type="button" class="dia-text-btn" style="margin:0;min-height:40px;padding:0 12px" onclick="pySetPreview(' + i + ')">미리 보기</button></div>';
+}).join('');
+window.__pySegs = segs;
+}
+window.pySetPreview = function (i) { var s = (window.__pySegs || [])[i]; if (!s) return; closePySettings(); try { pySheetOpen(s); } catch (e) {} };
+window.openPySettings = function () {
+var c = pyCfg(); $p('py-on').checked = c.on; $p('py-pre').value = String(c.pre);
+today(); $p('py-panel').classList.add('active');
+};
+window.closePySettings = function () { $p('py-panel').classList.remove('active'); try { qsRender(); } catch (e) {} };
+window.pySetChanged = function () {
+var c = { on: $p('py-on').checked, pre: +$p('py-pre').value || 60 };
+try { localStorage.setItem(key(), JSON.stringify(c)); } catch (e) {}
+sub();
+try { if (typeof bkSetSync === 'function') setTimeout(function () { bkSetSync(false); }, 1500); } catch (e) {}   /* 다른 기기에도 같은 설정 */
+if (typeof showToast === 'function') showToast(c.on ? '편승 알림을 켰어요 (' + c.pre + '분 전부터)' : '편승 알림을 껐어요');
+};
+try { var ob = closeTopOverlayForBack; closeTopOverlayForBack = function () { var el = $p('py-panel'); if (el && el.classList.contains('active')) { closePySettings(); return true; } return ob.apply(this, arguments); }; } catch (e) {}
+try {   /* 환경설정 목록의 스위치(다른 알림과 같은 방식) */
+var oS = qsState; qsState = function (k) { if (k === 'py') { try { return pyCfg().on; } catch (e) { return true; } } return oS.apply(this, arguments); };
+var oT = qsSet; qsSet = function (k, on) { if (k !== 'py') return oT.apply(this, arguments); var c = pyCfg(); c.on = !!on; try { localStorage.setItem(key(), JSON.stringify(c)); } catch (e) {} sub(); try { if (typeof bkSetSync === 'function') setTimeout(function () { bkSetSync(false); }, 1500); } catch (e) {} if (typeof showToast === 'function') showToast(on ? '편승 알림을 켰어요' : '편승 알림을 껐어요'); setTimeout(qsRender, 50); };
+setTimeout(function () { try { qsRender(); } catch (e) {} }, 0);
+} catch (e) {}
+sub(); setTimeout(sub, 3000);
 })();
 </script>
 </body>
