@@ -39341,11 +39341,12 @@ function fit(box, items, fs, wt, W, ff) {
 cv = cv || document.createElement('canvas').getContext('2d'); cv.font = wt + ' ' + fs + 'px ' + ff;
 var n = items.length;
 box.style.height = (fs + 4) + 'px'; box.style.fontSize = fs + 'px';
-box.innerHTML = items.map(function (o, i) {
+var hh = items.map(function (o, i) {
 var w = cv.measureText(o.t).width + 1, l = i === 0 ? o.x : i === n - 1 ? o.x - w : o.x - w / 2;
 l = Math.max(0, Math.min(W - w, l));
 return '<span style="left:' + l.toFixed(1) + 'px;top:0' + (o.c ? ';color:' + o.c : '') + '"' + (o.b ? ' class="b"' : '') + '>' + dstEsc(o.t) + '</span>';
 }).join('');
+if (box.__h !== hh || !box.firstChild) { box.innerHTML = hh; box.__h = hh; }   /* FLICKER-003: 같은 내용이면 다시 그리지 않음 */
 }
 window.dstTlLayout = dstTlLayout = function () {
 var tl = document.querySelector('#dst-out .nv-tl'); if (!tl) return;
@@ -39380,5 +39381,16 @@ html.wbg-on:not(#sb1):not(#sb2):not(#sb3):not(#sb4):not(#sb5):not(#sb6):not(#sb7
 <style id="dnm-zoom-top">/* DNM-ZOOM-TOP-002: 내 위치 · + · − 버튼은 지도 위(열차 아이콘 · 번호표 · 역 이름)보다 위, 팝업 · 시트(열차 정보 · 역 시트 · 경로 안내)보다는 아래 */
 #dst-net-panel .dnm-zoom{z-index:6!important}
 </style>
+<script id="no-redraw-js">/* FLICKER-003: 깜빡임 근본 해결 — 경로 안내(#dst-out)는 5초마다 같은 내용을 통째로 다시 그려서, 그때마다 새 칸이 생기고
+   배경화면 유리 · 파란 칠 도우미가 다시 칠하며 깜빡였음 → 내용이 똑같으면 아예 다시 그리지 않음(칸 · 색 그대로 유지) */
+(function () {
+var D = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML'); if (!D || !D.set) return;
+function guard(el) {
+if (!el || el.__ng) return; el.__ng = 1;
+Object.defineProperty(el, 'innerHTML', { configurable: true, get: function () { return D.get.call(this); }, set: function (v) { v = String(v); if (v === this.__last && this.firstChild) return; this.__last = v; D.set.call(this, v); } });
+}
+guard(document.getElementById('dst-out'));
+})();
+</script>
 </body>
 </html>
