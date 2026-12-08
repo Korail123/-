@@ -37616,11 +37616,13 @@ passArtHasLoco = function (key) {
 if (/^fr:/.test(String(key))) return !!(cur && cur.pk.cars);
 return oHas.apply(this, arguments);
 };
-var FR_H = 13;   /* FR-SCALE-002: 기관차 · 화차를 여객 객차 차체 높이(약 14px)와 비슷하게 — 예전 25는 객차보다 2배 가까이 컸음 */
+var FR_H = 14;   /* FR-SCALE-003: 무궁화호 그림의 기관차(8200호대) 크기에 맞춤 — 무궁화 그림(높이 20)에서 기관차 몸통+바퀴 ≈ 14px, 집전장치 포함 ≈ 17px
+   화물 그림은 기관차 · 화차가 위아래 꽉 찬 그림이라: 디젤(7400 · 7500 · 7600) 14 · 전기(8500, 집전장치 포함) 17 · 입환기(4400) 12 */
+function frH(file) { file = String(file || ''); return /(^|[^0-9])85|8500/.test(file) ? 17 : /(^|[^0-9])44|4400/.test(file) ? 12 : 14; }
 var oSize = passArtSize;
 passArtSize = function (key) {
 if (!/^fr:/.test(String(key))) return oSize.apply(this, arguments);
-var dm = PASS_TRAIN_DIM[key] || [96, 96], h = FR_H, w = Math.round(h * dm[0] / dm[1]);
+var dm = PASS_TRAIN_DIM[key] || [96, 96], h = frH(key), w = Math.round(h * dm[0] / dm[1]);
 var tw = 0; try { tw = ($('pp-track') && $('pp-track').clientWidth) || 0; } catch (e) {}
 var cap = Math.max(120, Math.round((tw || 340) * 0.62));
 if (w > cap) { h = Math.round(h * cap / w); w = cap; }
@@ -37629,9 +37631,22 @@ return { w: w, h: h };
 var oCompose = passBuildCompose;
 passBuildCompose = function (compose, tt, no) {
 var r = oCompose.apply(this, arguments);
-if (!(tt === 'freight' && cur && cur.no === no && cur.pk.cars)) return r;
+if (tt !== 'freight') return r;
+var pkc = cur && cur.no === no ? cur.pk : frPick(no, 'compose');   /* FR-OLD-003: 조성 대기(기관차만) 장면도 옛날 탱크화차 · 기관차 그림 대신 새 그림 */
+if (!pkc) return r;
+if (!pkc.cars) { try {
+var lf = pkc.loco || pkc.body, ldm = DIM[lf] || [358, 96], lh = frH(lf), lw0 = Math.round(lh * ldm[0] / ldm[1]);
+[].forEach.call(compose.querySelectorAll('.pc-tank'), function (c) { c.style.display = 'none'; });
+['.pc-link', '.pc-hook', '.pc-spark', '.pc-tag'].forEach(function (q) { var e = compose.querySelector(q); if (e) e.style.display = 'none'; });
+var cb0 = compose.querySelector('.pc-cars'); if (cb0) cb0.style.width = '0px';
+var lo0 = compose.querySelector('.pc-loco'), li0 = lo0 && lo0.querySelector('img');
+if (li0) li0.setAttribute('src', 'freight/' + lf + '.webp');
+if (lo0) lo0.style.cssText = 'left:0;width:' + lw0 + 'px;height:' + lh + 'px';
+compose.style.setProperty('height', lh + 'px', 'important'); compose.style.setProperty('width', lw0 + 'px', 'important');
+} catch (e) {} return r; }
+if (!(cur && cur.no === no)) cur = { no: no, st: 'couple', pk: pkc };
 try {
-var cd = DIM[cur.pk.cars], ld = DIM[cur.pk.loco], h = FR_H, ch = FR_H;   /* 화차도 기관차와 같은 비율(같은 높이) */   /* FR-CARS-HALF-001: 연결 대기 화차 그림은 1/2 크기(바닥 맞춤) */
+var cd = DIM[cur.pk.cars], ld = DIM[cur.pk.loco], h = frH(cur.pk.loco), ch = FR_H;   /* 기관차는 종류별 높이, 화차는 객차 크기(14) */   /* FR-CARS-HALF-001: 연결 대기 화차 그림은 1/2 크기(바닥 맞춤) */
 var cw = Math.round(ch * cd[0] / cd[1]), lw = Math.round(h * ld[0] / ld[1]);
 var cars = compose.querySelectorAll('.pc-tank');
 for (var i = 0; i < cars.length; i++) {
