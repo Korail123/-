@@ -38961,14 +38961,16 @@ if (o && o.sc >= sc && o.cid !== cid) return;
 trains[key] = { key: key, no: r.no, g: r.g || '', cid: cid, s: r.s, ymd: d.ymd, sc: sc };
 });
 }
-function load() {   /* 노선마다 한 번씩 차례로(서버가 하루치를 저장) · 30분마다 새로 */
-if (busy || typeof dstRequest !== 'function') return; busy = true;
-var ids = Object.keys(C).filter(function (id) { return !got[id] || Date.now() - got[id] > 30 * 60000; }), n = 0, wait = 0;
-(function next() {
-if (n >= ids.length) { busy = false; draw(); kick(); if (wait) setTimeout(load, 20000); return; }
-var id = ids[n++];
-dstRequest({ railLive: { st: C[id].st } }, function (d) { if (d && d.success && d.trains && !d.pending) { got[id] = Date.now(); take(id, d); draw(); kick(); } else { wait = 1; } next(); });   /* 서버가 '준비 중'이거나 실패 → 20초 뒤 그 노선만 다시 */
-})();
+function load() {   /* RAIL-FAST-001: 노선 9개를 한꺼번에 요청(서버는 하루치를 저장해 둠) · 30분마다 새로 · '준비 중'인 노선만 20초 뒤 다시 */
+if (busy || typeof dstRequest !== 'function') return;
+var ids = Object.keys(C).filter(function (id) { return !got[id] || Date.now() - got[id] > 30 * 60000; }), left = ids.length, wait = 0;
+if (!left) return; busy = true;
+ids.forEach(function (id) {
+dstRequest({ railLive: { st: C[id].st } }, function (d) {
+if (d && d.success && d.trains && !d.pending) { got[id] = Date.now(); take(id, d); draw(); kick(); } else if (d && (d.pending || d.net)) wait = 1;
+if (--left) return; busy = false; if (wait) setTimeout(load, 20000);
+});
+});
 }
 function box() { return document.getElementById('dnm-trains'); }
 function draw() {
@@ -39042,7 +39044,8 @@ return oT.apply(this, arguments);
 };
 try { var oB = closeTopOverlayForBack; closeTopOverlayForBack = function () { var el = document.getElementById('dnm-trs-rl'), p = document.getElementById('dst-net-panel'); if (p && p.classList.contains('active') && el && !el.hidden) { dnmTrainSheet(''); return true; } return oB.apply(this, arguments); }; } catch (e) {}
 var oA = window.dnmApply; if (typeof oA === 'function') window.dnmApply = function () { var r = oA.apply(this, arguments); try { draw(); kick(); } catch (e) {} return r; };
-var oO = window.openDstNet; if (typeof oO === 'function') window.openDstNet = function () { var r = oO.apply(this, arguments); clearInterval(T); setTimeout(load, 600); T = setInterval(load, 5 * 60000); return r; };
+var oO = window.openDstNet; if (typeof oO === 'function') window.openDstNet = function () { var r = oO.apply(this, arguments); clearInterval(T); load(); kick(); T = setInterval(load, 5 * 60000); return r; };
+setTimeout(function () { try { var u = getCurrentUser(); if (u && u.token) load(); } catch (e) {} }, 6000);   /* RAIL-FAST-001: 앱을 켜고 6초 뒤 미리 받아 둠 → 노선도를 열면 바로 보임 */
 var oC = window.closeDstNet; if (typeof oC === 'function') window.closeDstNet = function () { clearInterval(T); if (raf) cancelAnimationFrame(raf); raf = 0; sel = ''; follow = false; var el = document.getElementById('dnm-trs-rl'); if (el) el.hidden = true; return oC.apply(this, arguments); };
 document.addEventListener('visibilitychange', function () { if (!document.hidden) kick(); });
 window.dnmRailLiveState = function () { var n = 0; Object.keys(trains).forEach(function (k) { if (trains[k].q) n++; }); return { all: Object.keys(trains).length, running: n, got: Object.keys(got).length }; };
