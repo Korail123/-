@@ -28001,7 +28001,7 @@ html.ui-dark #dst-net-panel .dnm-od-sep{background:#2b323d}
 #dst-net-panel .dnm-tr{position:absolute;left:0;top:0;display:flex;align-items:center;gap:4px;height:20px;padding:0 7px 0 5px;border-radius:10px;background:#0b1220;color:#fff;font-size:11px;font-weight:800;white-space:nowrap;border:2px solid var(--c);box-shadow:0 2px 6px rgba(0,0,0,.25);pointer-events:auto;cursor:pointer;will-change:transform}
 #dst-net-panel .dnm-tr i{width:7px;height:7px;border-radius:50%;background:var(--c);animation:dnmBlink 1.2s infinite}
 #dst-net-panel .dnm-tr em{font-style:normal;font-size:9.5px;padding:0 4px;border-radius:5px;background:#e8890c;color:#fff}
-#dst-net-panel .dnm-tr.mv{transition:transform 2.4s linear}
+#dst-net-panel .dnm-me{position:absolute;left:0;top:0;width:18px;height:18px;border-radius:50%;background:#2f80ed;border:3px solid #fff;box-sizing:border-box;box-shadow:0 0 0 6px rgba(47,128,237,.22),0 2px 6px rgba(0,0,0,.25);pointer-events:none}
 @keyframes dnmBlink{50%{opacity:.3}}
 @media (prefers-reduced-motion:reduce){#dst-net-panel .dnm-tr.mv{transition:none}#dst-net-panel .dnm-tr i{animation:none}}
 
@@ -38208,8 +38208,8 @@ if (!box || !DNM || !DNM.proj || !DNM.W) return;
 var k = DNM.k, kx = Math.cos(37.55 * Math.PI / 180) * 1110, dpr = Math.min(2, window.devicePixelRatio || 1);
 var z = Math.round(Math.log2(kx * k * 360 / 256 * dpr));
 if (z < 7) { box.innerHTML = ''; cache = {}; svg.classList.remove('dnm-on-map'); at.textContent = ''; return; }
-z = Math.min(19, z);
 var vw = useVw(), tpl = vw ? VW : ST;
+z = Math.min(vw ? 19 : 13, z);   /* 예비 지도(Esri)는 한국 14단계부터 비어 있음 → 13단계 그림을 늘려 씀 */
 /* 화면 네 귀퉁이 → 위경도 (노선도 식의 반대) */
 var lonA = 126.98 + (-DNM.tx / k) / kx, lonB = 126.98 + ((DNM.W - DNM.tx) / k) / kx, latA = 37.55 - (-DNM.ty / k) / 1110, latB = 37.55 - ((DNM.H - DNM.ty) / k) / 1110;
 var x0 = Math.floor(lon2t(lonA, z)), x1 = Math.floor(lon2t(lonB, z)), y0 = Math.floor(lat2t(latA, z)), y1 = Math.floor(lat2t(latB, z));
@@ -38269,18 +38269,20 @@ var o = window.openDstNet; if (typeof o === 'function') window.openDstNet = func
 })();
 </script>
 <script id="dnm-live-js">/* LIVE-POS-001: 노선도 위 실시간 열차 (서울시 실시간 열차 위치 → subway 서버 positions)
-   - 노선도가 열려 있고 화면이 보일 때만 20초마다 · 화면 안 노선 최대 6개
-   - 위치: 지금 역 + 상태(진입 · 도착 · 출발 · 전역출발) + 행선 쪽 다음 역으로 역 사이 어디쯤인지 계산, 바뀔 때 부드럽게 이동
+   - 노선도가 열려 있고 화면이 보일 때만 20초마다 · 화면 안 노선 최대 6개(한국철도공사 노선 먼저)
+   - LIVE-POS-002: 확대하면 열차 칩이 역 사이를 계속 지나감 — 받은 순간의 위치(역 · 진입/도착/출발)에서 역 사이 거리로 시간을 짐작해 다음 역 쪽으로 이동,
+     다음 자료가 오면 1.5초에 걸쳐 새 위치로 이어 붙임 (자료 없이 너무 멀리 가지 않게 상한)
    - 서버가 아직 positions를 모르면(배포 전) 아무것도 안 보이고 5분 뒤 다시 확인 · 지연(분)은 이 자료에 없어 표시 안 함 */
 (function () {
-var T = 0, busy = false, off = 0, trains = {}, els = {};
+var T = 0, busy = false, off = 0, trains = {}, els = {}, raf = 0, lastFrame = 0;
 function box() { return document.getElementById('dnm-trains'); }
-function lineNb(lid) {
-var nb = {}; (DNM.edges || []).forEach(function (e) { if (+e.line !== +lid) return; (nb[e.a] = nb[e.a] || []).push(e.b); (nb[e.b] = nb[e.b] || []).push(e.a); }); return nb;
-}
 var nbCache = {};
-function nbOf(lid) { return nbCache[lid] || (nbCache[lid] = lineNb(lid)); }
-function nextToward(lid, from, term) {   /* from에서 term(행선) 쪽 첫 이웃 역 */
+function nbOf(lid) {
+if (nbCache[lid]) return nbCache[lid];
+var nb = {}; (DNM.edges || []).forEach(function (e) { if (+e.line !== +lid) return; (nb[e.a] = nb[e.a] || []).push(e.b); (nb[e.b] = nb[e.b] || []).push(e.a); });
+return (nbCache[lid] = nb);
+}
+function nextToward(lid, from, term) {
 var nb = nbOf(lid); if (!nb[from] || !term || from === term) return null;
 var q = [from], prev = {}; prev[from] = null;
 while (q.length) { var c = q.shift(); if (c === term) break; (nb[c] || []).forEach(function (n) { if (!(n in prev)) { prev[n] = c; q.push(n); } }); }
@@ -38288,34 +38290,49 @@ if (!(term in prev)) return null;
 var c2 = term; while (prev[c2] !== from && prev[c2] != null) c2 = prev[c2];
 return prev[c2] === from ? c2 : null;
 }
-function place(lid, r) {
+function seg(lid, r) {   /* {ax,ay,bx,by,f0,cap,wait,dur} : A → B 사이 f */
 var o = dnmFind(r.st, lid); if (!o) return null;
 var t = r.tm ? dnmFind(r.tm, lid) : null;
 var nx = t ? nextToward(lid, o.name, t.name) : null, nb = nbOf(lid)[o.name] || [];
 var pv = nb.filter(function (n) { return n !== nx; })[0] || null;
 var N = nx && DNM.byName[nx], P = pv && DNM.byName[pv];
-var x = o.x, y = o.y, f;
-if (r.s === 2 && N) { f = 0.22; x = o.x + (N.x - o.x) * f; y = o.y + (N.y - o.y) * f; }
-else if (r.s === 0 && P) { f = 0.8; x = P.x + (o.x - P.x) * f; y = P.y + (o.y - P.y) * f; }
-else if (r.s === 3 && P) { f = 0.35; x = P.x + (o.x - P.x) * f; y = P.y + (o.y - P.y) * f; }
-return { x: x, y: y };
+function mk(A, B, f0, cap, wait) { var L = Math.sqrt(Math.pow(B.x - A.x, 2) + Math.pow(B.y - A.y, 2)); return { ax: A.x, ay: A.y, bx: B.x, by: B.y, f0: f0, cap: cap, wait: wait || 0, dur: Math.max(45, L / 9 * 60) * 1000 }; }   /* 1단위 ≈ 100m, 분당 약 900m */
+if (r.s === 1) return N ? mk(o, N, 0, 0.55, 25000) : mk(o, o, 0, 0);
+if (r.s === 2) return N ? mk(o, N, 0.15, 0.9) : mk(o, o, 0, 0);
+if (r.s === 0) return P ? mk(P, o, 0.8, 1) : mk(o, o, 0, 0);
+if (r.s === 3) return P ? mk(P, o, 0.2, 0.95) : mk(o, o, 0, 0);
+return mk(o, o, 0, 0);
 }
-function draw(move) {
+function posAt(t, now) {
+var g = t.g, f = g.f0; if (g.cap > g.f0) f = Math.min(g.cap, g.f0 + Math.max(0, now - t.t0 - g.wait) / g.dur);
+var x = g.ax + (g.bx - g.ax) * f, y = g.ay + (g.by - g.ay) * f;
+if (t.from) { var b = Math.min(1, (now - t.t0) / 1500); x = t.from[0] + (x - t.from[0]) * b; y = t.from[1] + (y - t.from[1]) * b; if (b >= 1) t.from = null; }
+t.cx = x; t.cy = y; return [x, y];
+}
+function moving() { return DNM.k >= (DNM.k0 || 1) * 1.6; }   /* 확대했을 때만 계속 지나감 */
+function draw() {
 var b = box(); if (!b || !DNM.W) return;
-var k = DNM.k, show = k >= (DNM.k0 || 1) * 1.15, seen = {};
+var k = DNM.k, show = k >= (DNM.k0 || 1) * 1.15, seen = {}, now = Date.now();
 if (show) Object.keys(trains).forEach(function (key) {
 var t = trains[key]; if (DNM.hide[t.lid]) return;
-var sx = t.x * k + DNM.tx, sy = t.y * k + DNM.ty; if (sx < -60 || sx > DNM.W + 60 || sy < -30 || sy > DNM.H + 30) return;
+var p = posAt(t, now), sx = p[0] * k + DNM.tx, sy = p[1] * k + DNM.ty; if (sx < -60 || sx > DNM.W + 60 || sy < -30 || sy > DNM.H + 30) return;
 var el = els[key];
-if (!el) { el = document.createElement('button'); el.type = 'button'; el.className = 'dnm-tr'; el.setAttribute('aria-label', t.label); el.onclick = function () { showToast(trains[key] ? trains[key].label : ''); }; b.appendChild(el); els[key] = el; move = false; }
-el.style.setProperty('--c', dnmLineColor(t.lid));
-el.innerHTML = '<i></i>' + dstEsc(t.no) + (t.ex ? '<em>급행</em>' : '') + (t.lt ? '<em>막차</em>' : '');
-el.classList.toggle('mv', !!move);
+if (!el) { el = document.createElement('button'); el.type = 'button'; el.className = 'dnm-tr'; el.onclick = function () { showToast(trains[key] ? trains[key].label : ''); }; b.appendChild(el); els[key] = el; el._h = ''; }
+var h = '<i></i>' + dstEsc(t.no) + (t.ex ? '<em>급행</em>' : '') + (t.lt ? '<em>막차</em>' : '');
+if (el._h !== h) { el.innerHTML = h; el._h = h; el.setAttribute('aria-label', t.label); el.style.setProperty('--c', dnmLineColor(t.lid)); }
 el.style.transform = 'translate(' + (sx - 10).toFixed(1) + 'px,' + (sy - 10).toFixed(1) + 'px)';
 seen[key] = 1;
 });
 Object.keys(els).forEach(function (key) { if (!seen[key]) { els[key].remove(); delete els[key]; } });
 }
+function loop(ts) {
+raf = 0;
+var p = document.getElementById('dst-net-panel');
+if (!p || !p.classList.contains('active') || document.hidden || !moving() || !Object.keys(trains).length) return;
+if (ts - lastFrame > 90) { lastFrame = ts; draw(); }   /* 초당 약 10번 */
+raf = requestAnimationFrame(loop);
+}
+function kick() { if (!raf && moving()) raf = requestAnimationFrame(loop); }
 function wanted() {
 if (!DNM.net) return [];
 var cnt = {};
@@ -38331,24 +38348,56 @@ busy = true;
 dstRequest({ positions: ids }, function (d) {
 busy = false;
 if (!d || !d.success || !d.positions || typeof d.positions !== 'object') { off = Date.now() + 5 * 60000; return; }   /* 서버 준비 전 · 오류 */
-var now = {};
+var now = {}, t0 = Date.now();
 Object.keys(d.positions).forEach(function (lid) {
 (d.positions[lid] || []).forEach(function (r) {
-var q = place(lid, r); if (!q) return;
+var g = seg(lid, r); if (!g) return;
+var key = lid + '|' + r.no, old = trains[key];
 var st = ['진입', '도착', '출발', '전역 출발'][r.s] || '';
-now[lid + '|' + r.no] = { lid: +lid, no: r.no, x: q.x, y: q.y, ex: r.ex, lt: r.lt, label: dnmLineName(+lid) + ' ' + r.no + ' · ' + r.st + ' ' + st + (r.tm ? ' · ' + r.tm + '행' : '') + (r.ex ? ' (급행)' : '') + (r.lt ? ' · 막차' : '') };
+now[key] = { lid: +lid, no: r.no, g: g, t0: t0, from: old && old.cx != null ? [old.cx, old.cy] : null, ex: r.ex, lt: r.lt, label: dnmLineName(+lid) + ' ' + r.no + ' · ' + r.st + ' ' + st + (r.tm ? ' · ' + r.tm + '행' : '') + (r.ex ? ' (급행)' : '') + (r.lt ? ' · 막차' : '') };
 });
 });
 ids.forEach(function (lid) { Object.keys(trains).forEach(function (k) { if (+trains[k].lid === lid && !now[k]) delete trains[k]; }); });
 Object.keys(now).forEach(function (k) { trains[k] = now[k]; });
-draw(true);
+draw(); kick();
 });
 }
-window.dnmLiveDraw = function () { draw(false); };
-var oA = window.dnmApply; if (typeof oA === 'function') window.dnmApply = function () { var r = oA.apply(this, arguments); try { draw(false); } catch (e) {} return r; };
+window.dnmLiveDraw = function () { draw(); kick(); };
+var oA = window.dnmApply; if (typeof oA === 'function') window.dnmApply = function () { var r = oA.apply(this, arguments); try { draw(); kick(); } catch (e) {} return r; };
 var oO = window.openDstNet; if (typeof oO === 'function') window.openDstNet = function () { var r = oO.apply(this, arguments); nbCache = {}; clearInterval(T); setTimeout(poll, 1500); T = setInterval(poll, 20000); return r; };
-var oC = window.closeDstNet; if (typeof oC === 'function') window.closeDstNet = function () { clearInterval(T); return oC.apply(this, arguments); };
-document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(poll, 1000); });
+var oC = window.closeDstNet; if (typeof oC === 'function') window.closeDstNet = function () { clearInterval(T); if (raf) cancelAnimationFrame(raf); raf = 0; return oC.apply(this, arguments); };
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { setTimeout(poll, 1000); kick(); } });
+})();
+</script>
+<script id="dnm-me-js">/* DNM-ME-001: 노선도는 항상 내 위치에서 시작 (경로를 보여 줄 때는 예전처럼 경로 전체) · 파란 점 = 나 · ◎ 버튼 = 내 위치로
+   위치는 dstGetPos(위치 허용 창 규칙 GEO-QUIET-001 그대로) · 노선망에서 6km 넘게 떨어져 있으면 예전처럼 전체 화면 */
+(function () {
+var me = null, want = 0;
+function dot() {
+var b = document.getElementById('dnm-trains'); if (!b || !me || !DNM.W) return;
+var el = document.getElementById('dnm-me'); if (!el) { el = document.createElement('div'); el.id = 'dnm-me'; el.className = 'dnm-me'; el.setAttribute('aria-label', '내 위치'); b.appendChild(el); }
+var p = DNM.proj([me.lat, me.lon]); el.style.transform = 'translate(' + (p[0] * DNM.k + DNM.tx - 9).toFixed(1) + 'px,' + (p[1] * DNM.k + DNM.ty - 9).toFixed(1) + 'px)';
+}
+function near(p) { var best = 1e9; DNM.st.forEach(function (o) { var d = Math.abs(o.x - p[0]) + Math.abs(o.y - p[1]); if (d < best) best = d; }); return best < 60; }
+function center() {
+if (!me || !DNM.net || !DNM.W) return false;
+var p = DNM.proj([me.lat, me.lon]); if (!near(p)) return false;
+DNM.k = Math.min(14, Math.max((DNM.k0 || 1) * 2.4, DNM.W / 40));   /* 화면 가로 약 4km */
+DNM.tx = DNM.W / 2 - p[0] * DNM.k; DNM.ty = DNM.H * 0.55 - p[1] * DNM.k;
+dnmApply(true); return true;
+}
+function locate(then) { try { dstGetPos(function (e, pos) { if (!e && pos && pos.lat) { me = { lat: pos.lat, lon: pos.lon }; } if (then) then(!!me); dot(); }); } catch (e) { if (then) then(false); } }
+window.dnmGoMe = function () { locate(function (ok) { if (!ok || !center()) { showToast(ok ? '노선도 밖이라 전체 화면을 보여 드려요' : '위치를 알 수 없어요'); dnmFit(null); } }); };
+var oF = window.dnmFit; if (typeof oF === 'function') window.dnmFit = function (names) { var r = oF.apply(this, arguments); if (!names && want && Date.now() - want < 15000 && me) { if (center()) want = 0; } dot(); return r; };
+var oA = window.dnmApply; if (typeof oA === 'function') window.dnmApply = function () { var r = oA.apply(this, arguments); try { dot(); } catch (e) {} return r; };
+var oO = window.openDstNet; if (typeof oO === 'function') window.openDstNet = function (route) {
+want = route ? 0 : Date.now();
+var r = oO.apply(this, arguments);
+if (!route) locate(function (ok) { if (ok && want && Date.now() - want < 15000 && center()) want = 0; });
+return r;
+};
+document.addEventListener('DOMContentLoaded', function () { var f = document.querySelector('#dst-net-panel .dnm-zoom .fit'); if (f) { f.setAttribute('onclick', 'dnmGoMe()'); f.setAttribute('aria-label', '내 위치로'); } });
+var f0 = document.querySelector('#dst-net-panel .dnm-zoom .fit'); if (f0) { f0.setAttribute('onclick', 'dnmGoMe()'); f0.setAttribute('aria-label', '내 위치로'); }
 })();
 </script>
 </body>
