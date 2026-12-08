@@ -28020,6 +28020,8 @@ html.ui-dark #dst-net-panel .dnm-od-sep{background:#2b323d}
 #dst-net-panel .dnm-stage{position:relative;flex:1;overflow:hidden;touch-action:none;background:#fbfcfd}
 #dst-net-panel #dnm-svg{width:100%;height:100%;display:block;user-select:none;position:relative}
 #dst-net-panel .dnm-tiles{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#dst-net-panel .dnm-gl{position:absolute;inset:0;pointer-events:none;background:#f8f4f0}
+html.ui-dark #dst-net-panel .dnm-gl{filter:brightness(.7) contrast(.95)}
 #dst-net-panel .dnm-trains{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
 #dst-net-panel .dnm-tr{position:absolute;left:0;top:0;display:flex;align-items:center;gap:4px;height:20px;padding:0 7px 0 5px;border-radius:10px;background:#0b1220;color:#fff;font-size:11px;font-weight:800;white-space:nowrap;border:2px solid var(--c);box-shadow:0 2px 6px rgba(0,0,0,.25);pointer-events:auto;cursor:pointer;will-change:transform}
 #dst-net-panel .dnm-tr i{width:7px;height:7px;border-radius:50%;background:var(--c);animation:dnmBlink 1.2s infinite}
@@ -28054,7 +28056,10 @@ html.ui-dark #dst-net-panel .dnm-trs{background:#1a1f27;color:#e4e7ec}
 #dst-net-panel .dnm-tiles img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none}
 #dnm-osml{display:none}#dnm-svg.dnm-on-vw #dnm-osml{display:inline}#dnm-osml path{fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;opacity:.9}
 /* VWORLD-MAP-003: 브이월드 바탕에 지하철 노선이 있으니 지도가 보일 땐 철도비서 노선 · 역 그림은 숨김 (역 누르기 · 경로 · 고른 역 표시는 그대로) */
-#dnm-svg.dnm-on-vw #dnm-wl,#dnm-svg.dnm-on-vw .dnm-st:not(.sel),#dnm-svg.dnm-on-vw .dnm-lb:not(.b){display:none}
+#dnm-svg.dnm-on-vw #dnm-wl{display:none}
+/* STATION-ON-MAP-001: 새 지도(지도 자체 역 이름 없음 · 도로 이름 뺌) 위에 철도비서 역 점 · 역 이름을 다시 보이게 · 이름은 흰 테두리로 또렷하게 */
+#dnm-svg.dnm-on-vw .dnm-lb{paint-order:stroke;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round}
+html.ui-dark #dnm-svg.dnm-on-vw .dnm-lb{stroke:#1a1f27}
 html.ui-dark #dst-net-panel .dnm-tiles{filter:brightness(.7) contrast(.95)}
 #dst-net-panel .dnm-attr{position:absolute;left:6px;bottom:4px;z-index:2;font-size:10px;color:#5b6472;background:rgba(255,255,255,.75);padding:1px 5px;border-radius:4px;pointer-events:none}
 #dst-net-panel .dnm-attr:empty{display:none}
@@ -38257,7 +38262,10 @@ var box = document.getElementById('dnm-tiles'), svg = document.getElementById('d
 if (!box || !DNM || !DNM.proj || !DNM.W) return;
 var k = DNM.k, kx = Math.cos(37.55 * Math.PI / 180) * 1110, dpr = Math.min(2, window.devicePixelRatio || 1);
 var z = Math.round(Math.log2(kx * k * 360 / 256 * dpr));
-if (z < 7) { box.innerHTML = ''; cache = {}; svg.classList.remove('dnm-on-map', 'dnm-on-vw'); at.textContent = ''; return; }
+if (z < 7) { box.innerHTML = ''; cache = {}; svg.classList.remove('dnm-on-map', 'dnm-on-vw'); at.textContent = ''; var gl = document.getElementById('dnm-gl'); if (gl) gl.style.visibility = 'hidden'; return; }
+var gl2 = document.getElementById('dnm-gl'); if (gl2) gl2.style.visibility = '';
+try { window.dnmGlSync && dnmGlSync(); } catch (e) {}
+if (window.DNM_GL_ON) { box.innerHTML = ''; cache = {}; svg.classList.add('dnm-on-map', 'dnm-on-vw'); at.textContent = '© OpenFreeMap © OpenMapTiles © OpenStreetMap 기여자'; try { osmLines(); } catch (e) {} return; }   /* OSM-MAP-002: 새 지도가 그려지면 그림 지도는 안 받음 */
 var vw = useVw(), tpl = vw ? VW : ST;
 z = Math.min(vw ? 19 : 13, z);   /* 예비 지도(Esri)는 한국 14단계부터 비어 있음 → 13단계 그림을 늘려 씀 */
 /* 화면 네 귀퉁이 → 위경도 (노선도 식의 반대) */
@@ -38292,6 +38300,7 @@ if (!g) {
 var ns = 'http://www.w3.org/2000/svg', h = '';
 g = document.createElementNS(ns, 'g'); g.id = 'dnm-osml';
 Object.keys(window.DNM_RAIL).forEach(function (lid) {
+if (!DNM.lines || !DNM.lines[lid]) return;   /* 노선도에 없는 노선은 그리지 않음(회색 선 방지) */
 var c = dnmLineColor(+lid); if (!/^#[0-9a-f]{3,6}$/i.test(c || '')) return;
 var d = '';
 window.DNM_RAIL[lid].forEach(function (s) { var v = s.split(',').map(Number), x = v[0], y = v[1]; d += 'M' + (x / 100).toFixed(2) + ' ' + (y / 100).toFixed(2); for (var i = 2; i < v.length; i += 2) { x += v[i]; y += v[i + 1]; d += 'L' + (x / 100).toFixed(2) + ' ' + (y / 100).toFixed(2); } });
@@ -38655,6 +38664,58 @@ var c = Math.max(0, Math.min(1, f)) * R.L, p = at(R, c), q = at(R, Math.min(R.L,
 var dx = q[0] - o[0], dy = q[1] - o[1];
 return [p[0], p[1], dx || dy ? Math.atan2(dy, dx) * 180 / Math.PI : null];
 };
+})();
+</script>
+<script id="dnm-gl-js">/* OSM-MAP-002: 노선도 바탕 지도 = OpenFreeMap 'bright'(오픈스트리트맵 자료로 그린 밝은 지도) · 글씨는 한글 · 도로 이름 · 번지 글씨는 뺌
+   - 지도 그리는 프로그램(MapLibre)은 노선도를 처음 열 때만 불러옴 · 노선도 좌표(DNM.k · tx · ty)에 맞춰 지도를 따라 움직임(지도는 손가락 조작을 받지 않음)
+   - 못 불러오거나(인터넷 · WebGL 없음) 8초 안에 안 그려지면 예전 그림 지도(오픈스트리트맵 → Esri)로 */
+(function () {
+var V = 'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl', ST = 'https://tiles.openfreemap.org/styles/bright';
+var state = '', map = null, div = null;
+function fail() { state = 'fail'; window.DNM_GL_ON = false; if (div) div.style.display = 'none'; try { dnmTiles(); } catch (e) {} }
+function start() {
+if (state) return; state = 'load';
+var stage = document.getElementById('dnm-stage'); if (!stage) { state = 'fail'; return; }
+var t = setTimeout(function () { if (state !== 'ready') fail(); }, 8000);
+var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = V + '.css'; document.head.appendChild(css);
+var js = document.createElement('script'); js.src = V + '.js'; js.async = true;
+js.onerror = function () { clearTimeout(t); fail(); };
+js.onload = function () {
+try {
+if (!window.maplibregl || (maplibregl.supported && !maplibregl.supported())) { clearTimeout(t); fail(); return; }
+div = document.createElement('div'); div.id = 'dnm-gl'; div.className = 'dnm-gl'; div.setAttribute('aria-hidden', 'true');
+stage.insertBefore(div, stage.firstChild);
+var c = view();
+map = new maplibregl.Map({ container: div, style: ST, center: c ? c.center : [127, 37.55], zoom: c ? c.zoom : 11, interactive: false, attributionControl: false, fadeDuration: 0 });
+map.on('error', function () {});
+map.on('load', function () {
+try {
+map.getStyle().layers.forEach(function (l) {
+var sl = l['source-layer'];
+if (sl === 'transportation_name' || sl === 'housenumber' || /rail/.test(l.id)) { map.setLayoutProperty(l.id, 'visibility', 'none'); return; }   /* 도로 이름 · 번지 빼기 · 지도 자체 철길(회색)도 빼고 철도비서 노선 색 선만 */
+if (l.type === 'symbol' && l.layout && l.layout['text-field']) map.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:ko'], ['get', 'name']]);
+});
+} catch (e) {}
+clearTimeout(t); state = 'ready'; window.DNM_GL_ON = true; sync(); try { dnmTiles(); } catch (e) {}
+});
+} catch (e) { clearTimeout(t); fail(); }
+};
+document.head.appendChild(js);
+}
+function view() {
+if (!window.DNM || !DNM.W || !DNM.k) return null;
+var kx = Math.cos(37.55 * Math.PI / 180) * 1110, k = DNM.k;
+var lon = 126.98 + ((DNM.W / 2 - DNM.tx) / k) / kx, lat = 37.55 - ((DNM.H / 2 - DNM.ty) / k) / 1110;
+var zoom = Math.log2(kx * k * 360 / 512) + Math.log2(Math.cos(lat * Math.PI / 180) / Math.cos(37.55 * Math.PI / 180));   /* 가운데 위도에서 크기를 맞춤 */
+return { center: [lon, lat], zoom: zoom };
+}
+function sync() {
+if (state !== 'ready' || !map) return;
+var c = view(); if (!c) return;
+div.style.display = c.zoom < 6 ? 'none' : '';
+try { map.resize(); map.jumpTo(c); } catch (e) {}
+}
+window.dnmGlSync = function () { if (!state) start(); else sync(); };
 })();
 </script>
 </body>
