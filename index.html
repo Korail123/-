@@ -39227,11 +39227,28 @@ var on = false, lastR = '';
 function $i(id) { return document.getElementById(id); }
 function head() {
 var d = document.querySelector('#dst-panel .dst-dialog'); if (!d || $i('dnm-plan-h')) return;
-d.insertAdjacentHTML('afterbegin', '<div id="dnm-plan-h" class="dnm-plan-h"><b id="dnm-plan-t">경로</b><button type="button" class="dnm-plan-x" onclick="dnmPlanClose()" aria-label="경로 안내 닫기">✕</button></div>');
+d.insertAdjacentHTML('afterbegin', '<div id="dnm-plan-h" class="dnm-plan-h" role="slider" aria-label="경로 안내 크기 (위로 끌면 크게, 아래로 끌면 작게 · 끝까지 내리면 닫힘)" tabindex="0"><b id="dnm-plan-t">경로</b><i class="dnm-plan-grip" aria-hidden="true"></i></div>');
+grip($i('dnm-plan-h'), d);
+}
+function grip(h, d) {   /* DNM-PLAN-GRIP-001: ✕ 대신 ㅡ 손잡이 — 위로 끌면 크게, 아래로 끌면 작게, 끝까지 내리면 닫힘 · 손을 떼면 가까운 높이(작게 · 보통 · 크게)로 */
+var y0 = 0, h0 = 0, drag = false, moved = 0;
+function vh(p) { return Math.round(window.innerHeight * p); }
+function set(px, anim) { d.style.transition = anim ? 'max-height .2s, height .2s' : 'none'; d.style.setProperty('max-height', px + 'px', 'important'); d.style.setProperty('height', px + 'px', 'important'); }
+h.addEventListener('pointerdown', function (e) { drag = true; moved = 0; y0 = e.clientY; h0 = d.offsetHeight; try { h.setPointerCapture(e.pointerId); } catch (x) {} });
+h.addEventListener('pointermove', function (e) { if (!drag) return; var dy = e.clientY - y0; moved = Math.max(moved, Math.abs(dy)); set(Math.max(60, Math.min(vh(.88), h0 - dy)), false); });
+function up(e) {
+if (!drag) return; drag = false; var cur = d.offsetHeight;
+if (moved < 6) { var nx = h0 < vh(.4) ? vh(.5) : h0 < vh(.7) ? vh(.85) : 150; set(nx, true); return; }   /* 톡 누르면 작게 → 보통 → 크게 → 작게 */
+if (cur < 100) { d.style.removeProperty('max-height'); d.style.removeProperty('height'); dnmPlanClose(); return; }
+var snaps = [150, vh(.5), vh(.85)], best = snaps.reduce(function (a, b) { return Math.abs(b - cur) < Math.abs(a - cur) ? b : a; });
+set(best, true);
+}
+h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+h.addEventListener('keydown', function (e) { if (e.key === 'ArrowUp') set(Math.min(vh(.85), d.offsetHeight + 120), true); if (e.key === 'ArrowDown') set(Math.max(150, d.offsetHeight - 120), true); if (e.key === 'Escape') dnmPlanClose(); });
 }
 function title() { try { var c = dstCfg(), t = $i('dnm-plan-t'); if (t) t.textContent = (c.from || '내 위치') + ' → ' + (c.dest || ''); } catch (e) {} }
-function mount() { head(); on = true; document.documentElement.classList.add('dnm-plan-on'); title(); }
-function unmount() { on = false; lastR = ''; document.documentElement.classList.remove('dnm-plan-on'); restore(); }
+function mount() { head(); if (!on) { var dg0 = document.querySelector('#dst-panel .dst-dialog'); if (dg0) { dg0.style.removeProperty('max-height'); dg0.style.removeProperty('height'); } } on = true; document.documentElement.classList.add('dnm-plan-on'); title(); }
+function unmount() { try { var dg1 = document.querySelector('#dst-panel .dst-dialog'); if (dg1) { dg1.style.removeProperty('max-height'); dg1.style.removeProperty('height'); dg1.style.removeProperty('transition'); } } catch (e) {} on = false; lastR = ''; document.documentElement.classList.remove('dnm-plan-on'); restore(); }
 var savedHide = null;
 function only(route) {   /* DNM-PLAN-002: 경로를 고르면 지도에는 그 경로의 노선(과 그 노선 열차)만 */
 if (!DNM.net) return; var keep = {}; route.forEach(function (g) { if (g.lineId) keep[+g.lineId] = 1; });
@@ -39274,7 +39291,7 @@ var oCP = window.closeDstPanel;
 window.closeDstPanel = closeDstPanel = function () { if (on && !arguments[0]) unmount(); return oCP.apply(this, arguments); };
 try { var oB = closeTopOverlayForBack; closeTopOverlayForBack = function () { if (on) { var p = $i('dst-net-panel'), trs = $i('dnm-trs'), trl = $i('dnm-trs-rl'); if (p && p.classList.contains('active') && !(trs && !trs.hidden) && !(trl && !trl.hidden)) { dnmPlanClose(); return true; } } return oB.apply(this, arguments); }; } catch (e) {}
 window.dnmPlanState = function () { return { on: on, route: !!DNM.route }; };
-try { var ro = new ResizeObserver(function () { var d = document.querySelector('#dst-panel .dst-dialog'); document.documentElement.style.setProperty('--dnm-plan-h', (on && d ? d.offsetHeight : 0) + 'px'); }); var dd0 = document.querySelector('#dst-panel .dst-dialog'); if (dd0) ro.observe(dd0); } catch (e) {}   /* 시트 높이 → 지도 버튼 위치 */
+try { var ro = new ResizeObserver(function () { var d = document.querySelector('#dst-panel .dst-dialog'); var hh = on && d ? d.offsetHeight : 0; document.documentElement.style.setProperty('--dnm-plan-h', hh + 'px'); document.documentElement.classList.toggle('dnm-plan-tall', hh > window.innerHeight * 0.6); }); var dd0 = document.querySelector('#dst-panel .dst-dialog'); if (dd0) ro.observe(dd0); } catch (e) {}   /* 시트 높이 → 지도 버튼 위치 */
 var oDD = window.dnmDraw;   /* DNM-PLAN-003: 경로 선을 역과 역 사이 실제 선로 모양으로 (예전엔 역끼리 곧게 이은 선) */
 if (typeof oDD === 'function') window.dnmDraw = dnmDraw = function () {
 var r = oDD.apply(this, arguments);
@@ -39309,6 +39326,12 @@ html.dnm-plan-on:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not
 html.dnm-plan-on.wbg-night:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .dnm-plan-h{background:#141c2e!important}html.dnm-plan-on.wbg-night:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel #dst-pref{box-shadow:0 -6px 0 6px #141c2e,0 6px 0 3px #141c2e!important;background:#262f42!important}
 html.dnm-plan-on.ui-dark:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .dnm-plan-h{background:#141c2e!important}html.dnm-plan-on.ui-dark:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel #dst-pref{box-shadow:0 -6px 0 6px #141c2e,0 6px 0 3px #141c2e!important;background:#262f42!important}
 html.dnm-plan-on.tx-on-dark:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .dnm-plan-h{background:#141c2e!important}html.dnm-plan-on.tx-on-dark:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel #dst-pref{box-shadow:0 -6px 0 6px #141c2e,0 6px 0 3px #141c2e!important;background:#262f42!important}
+html.dnm-plan-on:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .dnm-plan-h{justify-content:center!important;height:24px!important;padding:6px 0 4px!important;cursor:grab;touch-action:none!important}
+html.dnm-plan-on:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .dnm-plan-grip{display:block;width:44px;height:5px;border-radius:3px;background:#c4cad4}
+html.dnm-plan-on:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .dnm-plan-x{display:none!important}
+html.dnm-plan-on.wbg-night:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .dnm-plan-grip{background:rgba(255,255,255,.35)}
+html.dnm-plan-on.ui-dark:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .dnm-plan-grip{background:rgba(255,255,255,.35)}
+html.dnm-plan-on.tx-on-dark:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .dnm-plan-grip{background:rgba(255,255,255,.35)}
 </style>
 <script id="dst-tl-cols-js">/* DST-TL-COLS-001: 경로 막대 위 시각 · 아래 역 이름을 '역마다 한 칸(열)'으로 맞춰 정렬
    출발역 = 첫 구간 시작 · 환승역 = 두 구간 사이 가운데(다시 타는 시각) · 도착역 = 마지막 구간 끝. 시각과 역 이름이 같은 세로줄에 */
@@ -39357,6 +39380,7 @@ html.wbg-on:not(#sb1):not(#sb2):not(#sb3):not(#sb4):not(#sb5):not(#sb6):not(#sb7
 <style id="dnm-zoom-top">/* DNM-ZOOM-TOP-001: 내 위치 · + · − 버튼은 지도 위 모든 것(열차 · 역 이름 · 경로)보다 위 · 경로 시트가 열리면 시트 바로 위로 올라감 */
 #dst-net-panel .dnm-zoom{z-index:20!important}
 html.dnm-plan-on #dst-net-panel .dnm-zoom{bottom:calc(var(--dnm-plan-h, 0px) + 12px)!important;transition:bottom .2s}
+html.dnm-plan-on.dnm-plan-tall #dst-net-panel .dnm-zoom{display:none!important}
 </style>
 </body>
 </html>
