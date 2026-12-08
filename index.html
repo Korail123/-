@@ -38599,7 +38599,7 @@ function center() { var t = trains[selKey]; if (!t || t.cx == null) return; DNM.
 setInterval(function () { if (follow && selKey) center(); }, 1000);
 window.dnmLiveDraw = function () { draw(); kick(); };
 var oA = window.dnmApply; if (typeof oA === 'function') window.dnmApply = function () { var r = oA.apply(this, arguments); try { draw(); kick(); } catch (e) {} return r; };
-var oO = window.openDstNet; if (typeof oO === 'function') window.openDstNet = function () { var r = oO.apply(this, arguments); nbCache = {}; clearInterval(T); setTimeout(poll, 1500); T = setInterval(poll, 15000); return r; };
+var oO = window.openDstNet; if (typeof oO === 'function') window.openDstNet = function () { var r = oO.apply(this, arguments); nbCache = {}; clearInterval(T); setTimeout(poll, 200); T = setInterval(poll, 15000); return r; };
 var oC = window.closeDstNet; if (typeof oC === 'function') window.closeDstNet = function () { clearInterval(T); if (raf) cancelAnimationFrame(raf); raf = 0; return oC.apply(this, arguments); };
 document.addEventListener('visibilitychange', function () { if (!document.hidden) { setTimeout(poll, 1000); kick(); } });
 })();
@@ -38750,7 +38750,7 @@ stage.insertBefore(div, stage.firstChild);
 var c = view();
 map = new maplibregl.Map({ container: div, style: ST, center: c ? c.center : [127, 37.55], zoom: c ? c.zoom : 11, interactive: false, attributionControl: false, fadeDuration: 0, pixelRatio: Math.min(2, window.devicePixelRatio || 1) });
 map.on('error', function () {});
-map.on('load', function () {
+map.once('style.load', function () {   /* MAP-SPEED-001: 지도 모양만 오면 바로 보여 주고 조각은 들어오는 대로 채움 (예전: 첫 화면 조각 · 글꼴까지 다 받을 때까지 빈 화면) */
 if (state === 'fail') { try { map.remove(); div.remove(); } catch (e) {} return; }
 try {
 map.getStyle().layers.forEach(function (l) {
