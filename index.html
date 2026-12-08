@@ -14444,7 +14444,7 @@ if (old) return;
 var host = document.getElementById('settings-section'); if (!host) return;
 /* 사용자 요청: 환경설정 '카테고리'로 · 관리자만 · 제목 '인증코드 발급' · 문구는 짧게 */
 var sec = document.createElement('section'); sec.className = 'settings-category ac-sec'; sec.id = 'admin-code-sec';
-sec.innerHTML = '<h2 class="settings-category-title"><span class="settings-category-mark other"></span>관리자</h2><div class="setting-grid"><button type="button" class="set-tile" id="ac-open" onclick="adminCodeOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="비밀번호" alt="" aria-hidden="true"><span class="set-label">인증코드 발급</span></button></div>';
+sec.innerHTML = '<h2 class="settings-category-title"><span class="settings-category-mark other"></span>관리자</h2><div class="setting-grid"><button type="button" class="set-tile" id="ac-open" onclick="adminCodeOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="비밀번호" alt="" aria-hidden="true"><span class="set-label">인증코드 발급</span></button><button type="button" class="set-tile" id="al-open" onclick="accessLogOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="근무통계" alt="" aria-hidden="true"><span class="set-label">접속 이력 확인</span></button></div>';   /* ACCESS-LOG-001 */
 var ver = document.getElementById('app-version'); if (ver && ver.parentNode === host) host.insertBefore(sec, ver); else host.appendChild(sec);
 if (!document.getElementById('admin-code-pop')) {   /* 팝업은 한 번만 만들고 다시 쓰기 (입력 중인 칸이 지워지지 않게 · 같은 id 두 개 방지) */
 var pop = document.createElement('div'); pop.id = 'admin-code-pop'; pop.className = 'dia-modal'; pop.setAttribute('onclick', 'if(event.target===this)adminCodeClose()');
@@ -38764,6 +38764,83 @@ div.style.display = c.zoom < 6 ? 'none' : '';
 try { if (DNM.W !== lw || DNM.H !== lh) { lw = DNM.W; lh = DNM.H; map.resize(); } map.jumpTo(c); if (map.redraw) map.redraw(); } catch (e) {}
 }
 window.dnmGlSync = function () { if (!state) start(); else sync(); };
+})();
+</script>
+<style id="access-log-css">/* ACCESS-LOG-001: 관리자 '접속 이력 확인' */
+#al-pop .al-card{max-width:440px;width:100%;max-height:88vh;display:flex;flex-direction:column;gap:10px}
+#al-pop .al-nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#al-pop .al-nav button{width:40px;height:40px;border:0;border-radius:10px;background:#eef2f7;font-size:20px;font-weight:800;color:#344054}
+#al-pop .al-nav button:disabled{opacity:.35}
+#al-pop .al-nav b{font-size:16px}
+#al-pop .al-sum{display:flex;gap:8px}
+#al-pop .al-sum div{flex:1;background:#f4f6fa;border-radius:12px;padding:8px 10px;text-align:center}
+#al-pop .al-sum small{display:block;font-size:11.5px;color:#667085}
+#al-pop .al-sum b{font-size:20px}
+#al-pop .al-bars{display:flex;align-items:flex-end;gap:3px;height:56px;padding:0 2px}
+#al-pop .al-bars button{flex:1;border:0;padding:0;background:#c7d4ea;border-radius:4px 4px 0 0;min-height:3px;position:relative}
+#al-pop .al-bars button.on{background:#2f6fd6}
+#al-pop .al-list{overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:80px}
+#al-pop .al-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;border:1px solid #e6e9ef;border-radius:12px;padding:8px 12px}
+#al-pop .al-row b{font-size:15px}
+#al-pop .al-row b small{font-weight:600;color:#98a2b3;margin-left:6px;font-size:12px}
+#al-pop .al-row .t{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+#al-pop .al-row .m{grid-column:1/-1;font-size:12px;color:#667085}
+#al-pop .al-msg{font-size:13px;color:#667085;text-align:center;padding:14px 0}
+html.ui-dark #al-pop .al-nav button,html.ui-dark #al-pop .al-sum div{background:#232a35;color:#e4e7ec}
+html.ui-dark #al-pop .al-row{border-color:#2f3744}
+</style>
+<script id="access-log-js">/* ACCESS-LOG-001: 환경설정 › 관리자 › '접속 이력 확인' — 날짜별로 누가 언제 앱에 들어왔는지(처음 · 마지막 · 횟수 · 기기)
+   서버: public.app_accesslog(p) (관리자만, 읽기 전용) · 자료: public.access_log(앱 접속 기록, 회원 · 하루 한 줄) */
+(function () {
+var day = '', busy = false;
+function $a(id) { return document.getElementById(id); }
+function E(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function today() { var t = todayKST(); return getDateKey(t.y, t.m, t.d); }
+function shift(k, n) { var p = k.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)); return d.toISOString().slice(0, 10); }
+function wd(k) { var p = k.split('-'); return '일월화수목금토'[new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay()]; }
+function hm(iso) { if (!iso) return ''; var d = new Date(new Date(iso).getTime() + 9 * 3600000); return ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2); }
+function nameOf(emp) {
+try { var ms = (snapshot && snapshot.raw && snapshot.raw.members) || []; for (var i = 0; i < ms.length; i++) if (String(ms[i].employeeId) === String(emp)) return ms[i].name || ''; } catch (e) {}
+return '';
+}
+function pop() {
+var el = $a('al-pop'); if (el) return el;
+el = document.createElement('div'); el.id = 'al-pop'; el.className = 'dia-modal'; el.setAttribute('onclick', 'if(event.target===this)accessLogClose()');
+el.innerHTML = '<div class="dia-dialog al-card"><div class="dia-dialog-title">접속 이력 확인</div>'
++ '<div class="al-nav"><button type="button" onclick="accessLogDay(-1)" aria-label="전날">‹</button><b id="al-day"></b><button type="button" id="al-next" onclick="accessLogDay(1)" aria-label="다음 날">›</button></div>'
++ '<div class="al-sum"><div><small>접속한 사람</small><b id="al-n">-</b></div><div><small>접속 횟수</small><b id="al-c">-</b></div></div>'
++ '<div id="al-bars" class="al-bars" aria-label="최근 14일 접속한 사람 수"></div>'
++ '<div id="al-list" class="al-list"></div>'
++ '<div class="dia-dialog-actions"><button type="button" class="dia-text-btn" onclick="accessLogClose()">닫기</button></div></div>';
+document.body.appendChild(el); return el;
+}
+function load() {
+var u = getCurrentUser(); if (!u || !u.token) return;
+$a('al-day').textContent = day.slice(5).replace('-', '월 ') + '일 (' + wd(day) + ')' + (day === today() ? ' · 오늘' : '');
+$a('al-next').disabled = day >= today();
+$a('al-list').innerHTML = '<div class="al-msg">불러오는 중…</div>';
+if (busy) return; busy = true;
+var want = day;
+api({ action: 'accesslog', employeeId: u.employeeId, token: u.token, day: want }, function (r) {
+busy = false; if (want !== day) { load(); return; }
+if (!r || !r.success) { $a('al-list').innerHTML = '<div class="al-msg">' + E((r && r.message) || '불러오지 못했어요.') + '</div>'; $a('al-n').textContent = '-'; $a('al-c').textContent = '-'; return; }
+var rows = r.rows || [], tot = 0; rows.forEach(function (x) { tot += +x.cnt || 0; });
+$a('al-n').textContent = rows.length + '명'; $a('al-c').textContent = tot + '회';
+var ds = {}, mx = 1; (r.days || []).forEach(function (x) { ds[x.day] = x; if (x.n > mx) mx = x.n; });
+var b = ''; for (var i = 13; i >= 0; i--) { var k = shift(day, -i), x = ds[k], n = x ? x.n : 0; b += '<button type="button" class="' + (k === day ? 'on' : '') + '" style="height:' + Math.max(4, Math.round(n / mx * 100)) + '%" onclick="accessLogGo(\'' + k + '\')" title="' + k + ' · ' + n + '명" aria-label="' + k.slice(5) + ' ' + n + '명"></button>'; }
+$a('al-bars').innerHTML = b;
+$a('al-list').innerHTML = rows.length ? rows.map(function (x) {
+var nm = nameOf(x.emp), id = String(x.emp || '');
+var meta = [x.mode, x.device, x.browser].filter(Boolean).join(' · ');
+return '<div class="al-row"><b>' + E(nm || '이름 모름') + '<small>' + E(id) + '</small></b><span class="t">' + hm(x.last) + '</span><span class="m">처음 ' + hm(x.first) + ' · ' + (+x.cnt || 1) + '회' + (meta ? ' · ' + E(meta) : '') + '</span></div>';
+}).join('') : '<div class="al-msg">이날은 접속 기록이 없어요.</div>';
+});
+}
+window.accessLogOpen = function () { pop().classList.add('active'); day = today(); load(); };
+window.accessLogClose = function () { var el = $a('al-pop'); if (el) el.classList.remove('active'); };
+window.accessLogDay = function (n) { var k = shift(day, n); if (k > today()) return; day = k; load(); };
+window.accessLogGo = function (k) { if (k > today()) return; day = k; load(); };
+try { var ob = closeTopOverlayForBack; closeTopOverlayForBack = function () { var el = $a('al-pop'); if (el && el.classList.contains('active')) { accessLogClose(); return true; } return ob.apply(this, arguments); }; } catch (e) {}
 })();
 </script>
 </body>
