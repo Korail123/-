@@ -38898,8 +38898,8 @@ var el = $a('al-pop'); if (el) return el;
 el = document.createElement('div'); el.id = 'al-pop'; el.className = 'dia-modal'; el.setAttribute('onclick', 'if(event.target===this)accessLogClose()');
 el.innerHTML = '<div class="dia-dialog al-card"><div class="dia-dialog-title">접속 이력 확인</div>'
 + '<div class="al-nav"><button type="button" onclick="accessLogDay(-1)" aria-label="전날">‹</button><b id="al-day"></b><button type="button" id="al-next" onclick="accessLogDay(1)" aria-label="다음 날">›</button></div>'
-+ '<div class="al-sum"><div><small>접속한 사람</small><b id="al-n">-</b></div><div><small>접속 횟수</small><b id="al-c">-</b></div></div>'
-+ '<div id="al-bars" class="al-bars" aria-label="최근 14일 접속한 사람 수"></div>'
++ '<div class="al-sum"><div><small>사람</small><b id="al-n">-</b></div><div><small>횟수</small><b id="al-c">-</b></div><div><small>많은 시간</small><b id="al-h">-</b></div></div>'
++ '<div id="al-bars" class="al-bars" hidden></div>'
 + '<div id="al-list" class="al-list"></div>'
 + '<div class="dia-dialog-actions"><button type="button" class="dia-text-btn" onclick="accessLogClose()">닫기</button></div></div>';
 document.body.appendChild(el); return el;
@@ -38913,17 +38913,19 @@ if (busy) return; busy = true;
 var want = day;
 api({ action: 'accesslog', employeeId: u.employeeId, token: u.token, day: want }, function (r) {
 busy = false; if (want !== day) { load(); return; }
-if (!r || !r.success) { $a('al-list').innerHTML = '<div class="al-msg">' + E((r && r.message) || '불러오지 못했어요.') + '</div>'; $a('al-n').textContent = '-'; $a('al-c').textContent = '-'; return; }
+if (!r || !r.success) { $a('al-list').innerHTML = '<div class="al-msg">' + E((r && r.message) || '불러오지 못했어요.') + '</div>'; $a('al-n').textContent = '-'; $a('al-c').textContent = '-'; $a('al-h').textContent = '-'; return; }
 var rows = r.rows || [], tot = 0; rows.forEach(function (x) { tot += +x.cnt || 0; });
 $a('al-n').textContent = rows.length + '명'; $a('al-c').textContent = tot + '회';
+var hc = {}, hb = -1; rows.forEach(function (x) { [x.first, x.last].forEach(function (t) { if (!t) return; var hh = +hm(t).slice(0, 2); hc[hh] = (hc[hh] || 0) + 1; if (hb < 0 || hc[hh] > hc[hb]) hb = hh; }); });   /* AL-UI-003: 접속이 가장 몰린 시간(처음 · 마지막 접속 시각 기준) */
+$a('al-h').textContent = hb < 0 ? '-' : ('0' + hb).slice(-2) + '시';
 var ds = {}, mx = 1; (r.days || []).forEach(function (x) { ds[x.day] = x; if (x.n > mx) mx = x.n; });
 var b = ''; for (var i = 13; i >= 0; i--) { var k = shift(day, -i), x = ds[k], n = x ? x.n : 0; b += '<button type="button" class="' + (k === day ? 'on' : '') + '" style="height:' + Math.max(4, Math.round(n / mx * 100)) + '%" onclick="accessLogGo(\'' + k + '\')" title="' + k + ' · ' + n + '명" aria-label="' + k.slice(5) + ' ' + n + '명"></button>'; }
 $a('al-bars').innerHTML = b;
-$a('al-list').innerHTML = rows.length ? rows.map(function (x) {
+$a('al-list').innerHTML = rows.length ? '<table class="al-tb"><thead><tr><th>이름</th><th>처음</th><th>마지막</th><th>횟수</th></tr></thead><tbody>' + rows.map(function (x) {   /* AL-UI-003: 후보 3번 — 요약 3칸 + 표 */
 var nm = nameOf(x.emp), id = String(x.emp || '');
-var meta = [x.mode, x.device, x.browser].filter(Boolean).join(' · ');
-return '<div class="al-row"><b>' + E(nm || '이름 모름') + '<small>' + E(id) + '</small></b><span class="t">' + hm(x.last) + '</span><span class="m">처음 ' + hm(x.first) + ' · ' + (+x.cnt || 1) + '회' + (meta ? ' · ' + E(meta) : '') + '</span></div>';
-}).join('') : '<div class="al-msg">이날은 접속 기록이 없어요.</div>';
+var meta = [x.device, x.mode, x.browser].filter(Boolean).join(' · ');
+return '<tr><td><b>' + E(nm || '이름 모름') + '</b><small>' + E(id) + (meta ? ' · ' + E(meta) : '') + '</small></td><td class="f">' + hm(x.first) + '</td><td class="l">' + hm(x.last) + '</td><td class="c">' + (+x.cnt || 1) + '</td></tr>';
+}).join('') + '</tbody></table>' : '<div class="al-msg">이날은 접속 기록이 없어요.</div>';
 });
 }
 window.accessLogOpen = function () { pop().classList.add('active'); day = today(); load(); };
@@ -39628,6 +39630,31 @@ html.wbg-on:not(.theme-day) #cbdp-panel .cbdp-rg,html.ui-dark #cbdp-panel .cbdp-
 #cbdp-panel .cbdp-rg p{flex-basis:100%;margin:4px 0 0;text-align:center;font-size:12px;font-weight:700;opacity:.8}
 #group-table-card{overflow-x:auto!important;-webkit-overflow-scrolling:touch}
 #group-schedule-table.g-wide{table-layout:fixed}
+</style>
+<style id="al-ui3-css">/* AL-UI-003: 접속 이력 확인 — 요약 3칸 + 표 (낮 · 밤) */
+#al-pop .al-sum{display:grid!important;grid-template-columns:repeat(3,1fr);gap:6px}
+html:not(#a1):not(#a2):not(#a3):not(#a4):not(#a5):not(#a6):not(#a7):not(#a8) body #al-pop .al-sum div{background:rgba(47,111,214,.07)!important;border-radius:12px;padding:7px 4px}
+#al-pop .al-bars[hidden]{display:none!important}
+#al-pop .al-sum small{font-size:11.5px}
+#al-pop .al-sum b{font-size:18px;font-variant-numeric:tabular-nums}
+#al-pop .al-tb{width:100%;border-collapse:collapse;font-size:14px}
+#al-pop .al-tb th{position:sticky;top:0;z-index:1;background:inherit;text-align:left;font-size:11.5px;font-weight:700;color:#667085;padding:6px 6px;border-bottom:1px solid #e6e9ef}
+#al-pop .al-tb th:nth-child(n+2),#al-pop .al-tb td:nth-child(n+2){text-align:center;width:56px}
+#al-pop .al-tb th:last-child,#al-pop .al-tb td:last-child{text-align:right;width:42px}
+#al-pop .al-tb td{padding:8px 6px;border-top:1px solid #eef0f3;font-variant-numeric:tabular-nums;vertical-align:middle}
+#al-pop .al-tb tbody tr:nth-child(even){background:rgba(47,111,214,.035)}
+#al-pop .al-tb td b{display:block;font-size:14.5px;font-weight:800}
+#al-pop .al-tb td small{display:block;font-size:11px;color:#98a2b3;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+#al-pop .al-tb td.f{color:#667085;font-weight:700}
+#al-pop .al-tb td.l,#al-pop .al-tb td.c{font-weight:800}
+#al-pop .al-list{display:block!important}
+#al-pop .al-tb thead th{background:#fff}
+html.ui-dark:not(#a1):not(#a2):not(#a3):not(#a4):not(#a5):not(#a6):not(#a7):not(#a8):not(#a9) body #al-pop .al-sum div,html.wbg-on:not(.theme-day):not(#a1):not(#a2):not(#a3):not(#a4):not(#a5):not(#a6):not(#a7):not(#a8):not(#a9) body #al-pop .al-sum div{background:rgba(255,255,255,.08)!important;color:#e8eefc}
+html.ui-dark #al-pop .al-tb thead th,html.wbg-on:not(.theme-day) #al-pop .al-tb thead th{background:#16213a;color:#a9b4c8;border-bottom-color:rgba(255,255,255,.14)}
+html.ui-dark #al-pop .al-tb td,html.wbg-on:not(.theme-day) #al-pop .al-tb td{border-top-color:rgba(255,255,255,.1);color:#e8eefc}
+html.ui-dark #al-pop .al-tb td.f,html.wbg-on:not(.theme-day) #al-pop .al-tb td.f{color:#a9b4c8}
+html.ui-dark #al-pop .al-tb td small,html.wbg-on:not(.theme-day) #al-pop .al-tb td small{color:#8592a8}
+html.ui-dark #al-pop .al-tb tbody tr:nth-child(even),html.wbg-on:not(.theme-day) #al-pop .al-tb tbody tr:nth-child(even){background:rgba(255,255,255,.04)}
 </style>
 </body>
 </html>
