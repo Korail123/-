@@ -271,3 +271,31 @@ self.addEventListener('notificationclick', function (e) {
     return self.clients.openWindow(url);
   }));
 });
+/* ------------------------------------------------------------
+   MAP-CACHE-001: 노선도 지도 저장 — OpenFreeMap(지도 조각 · 지도 모양 · 글꼴 · 아이콘)과 지도 프로그램(MapLibre)을 폰에 저장
+   - 한 번 본 곳은 다음부터 인터넷을 안 거치고 바로 뜸(지하 · 인터넷 약할 때도)
+   - 지도 조각은 주소에 버전이 들어 있어 저장본을 그대로 씀 · 지도 모양 파일만 저장본을 먼저 보여 주고 뒤에서 새로 받음
+   - 최대 1500개(약 수십 MB)를 넘으면 오래된 것부터 지움 · 앱 화면 저장(rs-shell-)과는 따로라 서로 영향 없음
+   ------------------------------------------------------------ */
+var MAP_CACHE = 'rs-map-v1', MAP_MAX = 1500, mapTrimT = 0;
+function mapKind(u) {
+  if (u.hostname === 'tiles.openfreemap.org') return /^\/styles\/|^\/planet\/?$/.test(u.pathname) ? 'style' : 'tile';   /* 지도 모양 · 조각 목록(planet)은 새로 받아 둠 */
+  if (u.hostname === 'cdn.jsdelivr.net' && u.pathname.indexOf('/npm/maplibre-gl@4.7.1/') === 0) return 'lib';
+  return '';
+}
+function mapTrimSoon(c) {
+  if (mapTrimT) return;
+  mapTrimT = setTimeout(function () { mapTrimT = 0; c.keys().then(function (ks) { var n = ks.length - MAP_MAX; for (var i = 0; i < n; i++) c.delete(ks[i]); }).catch(function () {}); }, 5000);
+}
+self.addEventListener('fetch', function (e) {
+  var req = e.request; if (req.method !== 'GET') return;
+  var u; try { u = new URL(req.url); } catch (x) { return; }
+  var k = mapKind(u); if (!k) return;
+  e.respondWith(caches.open(MAP_CACHE).then(function (c) {
+    return c.match(req, { ignoreVary: true }).then(function (hit) {
+      function net() { return fetch(req).then(function (r) { if (r && (r.ok || (k === 'lib' && r.type === 'opaque'))) { c.put(req, r.clone()).catch(function () {}); mapTrimSoon(c); } return r; }); }
+      if (hit) { if (k === 'style') e.waitUntil(net().catch(function () {})); return hit; }   /* 저장본이 있으면 조각 · 프로그램은 인터넷을 안 씀 */
+      return net();
+    });
+  }).catch(function () { return fetch(req); }));
+});
