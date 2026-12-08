@@ -39455,5 +39455,46 @@ var pre = false, o = window.openTrainQuery;
 if (typeof o === 'function') window.openTrainQuery = openTrainQuery = function () { if (!pre) { pre = true; ['loco7400', 'loco7500', 'loco7600', 'loco8500', 'loco4400'].forEach(function (f) { var i = new Image(); i.src = 'freight/' + f + '.webp'; }); } return o.apply(this, arguments); };
 })();
 </script>
+<script id="slide-nav-js">/* SLIDE-NAV-001: 모든 달력 · 기간의 ‹ › 화살표와 손가락 좌우 밀기 → 넘어갈 때 옆으로 미끄러지는 애니메이션 (다음 = 오른쪽에서 들어옴, 이전 = 왼쪽에서)
+   - 화살표 함수를 감싸서, 내용이 바뀐 뒤 그 칸만 0.22초 미끄러져 들어오게 (화살표 · 밀기 둘 다)
+   - 이미 밀기 애니메이션이 있는 곳(근무표 · 근무그룹 · 휴가 · 크루보드)은 밀기 중엔 겹치지 않게 건너뜀
+   - 밀기가 없던 달력(날짜 고르기 달력 · 접속 이력)에도 좌우 밀기 추가 · 저장 데이터 · 계산은 그대로 */
+(function () {
+var reduce = false; try { reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+function slide(el, dir) {
+if (!el || reduce || !el.animate || !el.offsetWidth) return;
+for (var a = el; a && a !== document.body; a = a.parentElement) if (a.style && /translate3d|translateX/.test(a.style.transform || '')) return;   /* 다른 밀기 애니메이션 진행 중 */
+try { (el.getAnimations ? el.getAnimations() : []).forEach(function (x) { if (x.id === 'rs-slide') x.cancel(); }); var an = el.animate([{ transform: 'translateX(' + (dir > 0 ? 26 : -26) + 'px)', opacity: 0.3 }, { transform: 'translateX(0)', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.22,.8,.3,1)' }); an.id = 'rs-slide'; } catch (e) {}
+}
+var MAP = {
+changeMonth: ['calendar-grid', 'sch-table-wrap'], changeGroupWeek: ['group-schedule-table'], changeVacMonth: ['vac-cal-grid'], changeVacYear: ['vac-cards', 'vac-bal'],
+changePayMonth: ['ps-me-box', 'ps-work-box', 'ps-summary'], cbMove: ['cb-list'], cbDpMove: ['cbdp-g'], accessLogDay: ['al-bars', 'al-list'],
+statsMonth: ['stats-sum'], matesMonth: ['mt-cal', 'mt-tbl'], tqCalMove: ['tq-cal-grid'], rpCalMove: ['rp-cal'], cmpPickerMonth: ['cmp-picker'],
+changeSwapMonth: ['.swap-cal-grid'], sch2Move: ['sch2-grid']
+};
+function els(list) { var out = []; list.forEach(function (q) { if (q.charAt(0) === '.') [].forEach.call(document.querySelectorAll(q), function (e) { out.push(e); }); else { var e = document.getElementById(q); if (e) out.push(e); } }); return out; }
+function wrap(name) {
+var o = window[name]; if (typeof o !== 'function' || o.__slide) return;
+var w = function (n) { var r = o.apply(this, arguments); var d = +n; if (d && isFinite(d)) { var ts = els(MAP[name]); setTimeout(function () { ts.forEach(function (e) { slide(e, d); }); }, 0); } return r; };
+w.__slide = 1; window[name] = w;
+}
+function boot() { Object.keys(MAP).forEach(wrap); }
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+setTimeout(boot, 2500);   /* 늦게 정의되는 함수도 */
+/* 밀기가 없던 곳: 날짜 고르기 달력 · 접속 이력 */
+function swipe(root, step) {
+if (!root || root.__slideSw) return; root.__slideSw = 1;
+var sx = 0, sy = 0, t0 = 0, on = false;
+root.addEventListener('touchstart', function (e) { on = false; if (!e.touches || e.touches.length !== 1) return; var p = e.touches[0], w = window.innerWidth || 360; if (p.clientX < 22 || p.clientX > w - 22) return; if (e.target.closest && e.target.closest('input,select,textarea')) return; on = true; sx = p.clientX; sy = p.clientY; t0 = Date.now(); }, { passive: true });
+root.addEventListener('touchend', function (e) { if (!on) return; on = false; var p = e.changedTouches && e.changedTouches[0]; if (!p) return; var dx = p.clientX - sx, dy = p.clientY - sy; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - t0 < 800) { try { step(dx < 0 ? 1 : -1); } catch (er) {} } }, { passive: true });
+}
+function boot2() {
+swipe(document.getElementById('cbdp-g'), function (n) { if (typeof cbDpMove === 'function') cbDpMove(n); });
+var al = document.getElementById('al-pop'); if (al) swipe(al.querySelector('.dia-dialog') || al, function (n) { if (typeof accessLogDay === 'function') accessLogDay(n); });
+}
+document.addEventListener('click', function () { setTimeout(boot2, 50); }, true);   /* 접속 이력 창은 처음 열 때 만들어짐 */
+setTimeout(boot2, 2500);
+})();
+</script>
 </body>
 </html>
