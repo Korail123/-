@@ -3308,7 +3308,11 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
 </div>
 <div id="dst-net-panel" class="dia-modal" style="z-index:409">
   <div class="dnm">
-    <div class="dnm-top"><div class="dnm-search"><button type="button" class="dnm-back" onclick="closeDstNet()" aria-label="닫기">‹</button><svg class="dnm-qi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="dnm-q" placeholder="역 검색 (초성 OK)" autocomplete="off" oninput="dnmSearch(this.value)"><div id="dnm-sug" class="dnm-sug"></div></div><button type="button" id="dnm-lbtn" class="dnm-lbtn" onclick="dnmLinesToggle()" aria-label="노선 고르기">노선</button></div>
+    <div class="dnm-top"><div class="dnm-od">   <!-- DNM-OD-001: 출발 · 도착 두 줄 카드 -->
+<button type="button" class="dnm-swap" onclick="dnmOdSwap()" aria-label="출발역과 도착역 바꾸기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v15M4.5 7.5 8 4l3.5 3.5M16 20V5M12.5 16.5 16 20l3.5-3.5"/></svg></button>
+<div class="dnm-od-rows"><label class="dnm-od-row"><i class="dnm-od-dot g" aria-hidden="true"></i><input id="dnm-from" placeholder="출발역 · 비우면 내 위치 근처" autocomplete="off" aria-label="출발역" onfocus="dnmOdFocus('from')" oninput="dnmOdSearch('from',this.value)"></label><div class="dnm-od-sep"></div><label class="dnm-od-row"><i class="dnm-od-dot r" aria-hidden="true"></i><input id="dnm-q" placeholder="도착역 검색 (초성 OK)" autocomplete="off" aria-label="도착역" onfocus="dnmOdFocus('to')" oninput="dnmOdSearch('to',this.value)"></label></div>
+<div class="dnm-od-side"><button type="button" class="dnm-od-x" onclick="closeDstNet()" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button type="button" id="dnm-lbtn" class="dnm-lbtn" onclick="dnmLinesToggle()" aria-label="노선 고르기">노선</button></div>
+<div id="dnm-sug" class="dnm-sug"></div></div></div>
     <div id="dnm-lines" class="dnm-lines"></div>
     <div id="dnm-stage" class="dnm-stage"><div id="dnm-tiles" class="dnm-tiles" aria-hidden="true"></div><div id="dnm-attr" class="dnm-attr"></div><svg id="dnm-svg" role="img" aria-label="수도권 지하철 노선도"></svg><div id="dnm-route" class="dnm-route" hidden></div><div class="dnm-zoom"><button type="button" class="fit" onclick="dnmFit(DNM.route ? dnmRouteNames() : null)" aria-label="처음 화면으로"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></button><button type="button" onclick="dnmZoom(1.4)" aria-label="확대">+</button><button type="button" onclick="dnmZoom(1/1.4)" aria-label="축소">−</button></div></div>
     <div id="dnm-sheet" class="dnm-sheet" hidden></div>
@@ -27960,6 +27964,25 @@ html.ui-dark #dst-panel .dst-ttbtn{background:#1e232c}
 #dst-net-panel .dnm-top{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 8px;background:#fff;box-shadow:0 1px 0 #e6e9ef}
 #dst-net-panel .dnm-back{width:38px;height:38px;border:0;border-radius:12px;background:#f1f3f6;font-size:24px;line-height:1;color:#344054;cursor:pointer}
 #dst-net-panel .dnm-search{position:relative;flex:1}
+#dst-net-panel .dnm-od{position:relative;flex:1;display:flex;align-items:stretch;gap:4px;background:#fff;border:1px solid #e3e6ea;border-radius:16px;box-shadow:0 6px 18px rgba(16,40,80,.12);padding:4px 4px 4px 2px}
+#dst-net-panel .dnm-swap,#dst-net-panel .dnm-od-x{width:44px;min-height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center;color:#5b6472;padding:0}
+#dst-net-panel .dnm-swap svg,#dst-net-panel .dnm-od-x svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#dst-net-panel .dnm-od-rows{flex:1;min-width:0;display:flex;flex-direction:column}
+#dst-net-panel .dnm-od-row{display:flex;align-items:center;gap:10px;min-height:44px;cursor:text}
+#dst-net-panel .dnm-od-row input{flex:1;min-width:0;height:40px;border:0;background:none;font-size:16px;font-weight:600;color:#1f2733;padding:0;outline:none}
+#dst-net-panel .dnm-od-row input::placeholder{color:#98a2b3;font-weight:500}
+#dst-net-panel .dnm-od-dot{flex:none;width:14px;height:14px;border-radius:50%;box-sizing:border-box;border:4px solid;background:#fff}
+#dst-net-panel .dnm-od-dot.g{border-color:#1fb85a;box-shadow:0 0 0 3px rgba(31,184,90,.18)}
+#dst-net-panel .dnm-od-dot.r{border-color:#f04438;box-shadow:0 0 0 3px rgba(240,68,56,.16)}
+#dst-net-panel .dnm-od-sep{height:1px;background:#eceef2;margin-left:24px}
+#dst-net-panel .dnm-od-side{display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+#dst-net-panel .dnm-od .dnm-lbtn{min-height:40px;min-width:44px;padding:0 6px;font-size:13px;font-weight:700;background:none!important;box-shadow:none!important;border:0!important;color:#5b6472;border-radius:10px}
+#dst-net-panel .dnm-od .dnm-lbtn.on{color:var(--dsi,#2f6fd6)}
+#dst-net-panel .dnm-od .dnm-sug{top:calc(100% + 6px)}
+html.ui-dark #dst-net-panel .dnm-od{background:#1a1f27;border-color:#2b323d}
+html.ui-dark #dst-net-panel .dnm-od-row input{color:#e4e7ec}
+html.ui-dark #dst-net-panel .dnm-od-sep{background:#2b323d}
+
 #dst-net-panel .dnm-search input{width:100%;height:40px;box-sizing:border-box;border:1px solid #dfe5ee;border-radius:12px;padding:0 12px;font-size:15px;background:#f8fafc}
 #dst-net-panel .dnm-sug{position:absolute;left:0;right:0;top:44px;z-index:5;background:#fff;border-radius:12px;box-shadow:0 10px 28px rgba(16,40,80,.18);overflow:hidden}
 #dst-net-panel .dnm-sug:empty{display:none}
@@ -38204,6 +38227,37 @@ at.textContent = vw ? '지도 © 브이월드(국토교통부)' : '지도 © Esr
 };
 var o = window.dnmApply;
 if (typeof o === 'function') window.dnmApply = function () { var r = o.apply(this, arguments); try { dnmTiles(); } catch (e) {} return r; };
+})();
+</script>
+<script id="dnm-od-js">/* DNM-OD-001: 노선도 상단 출발 · 도착 카드 (출발 = 철도비서 출발역 설정, 비우면 내 위치 근처 / 도착 = 고르면 '가장 빨리 오는 열차'로) */
+(function () {
+var who = 'to', T = 0;
+function cfg() { try { return dstCfg(); } catch (e) { return {}; } }
+window.dnmOdFill = function () { var c = cfg(), f = document.getElementById('dnm-from'), t = document.getElementById('dnm-q'); if (f && document.activeElement !== f) f.value = c.from || ''; if (t && document.activeElement !== t) t.value = c.dest || ''; };
+window.dnmOdFocus = function (w) { who = w; var el = document.getElementById(w === 'from' ? 'dnm-from' : 'dnm-q'); try { el.select(); } catch (e) {} dnmOdSearch(w, ''); };
+window.dnmOdSearch = function (w, v) {
+who = w; var box = document.getElementById('dnm-sug'), E = dstEsc; clearTimeout(T);
+T = setTimeout(function () {
+v = String(v || '').trim();
+var list = v ? dstSugFind(v).filter(function (x) { return DNM.byName[x.n]; }) : [];
+var head = (w === 'from' && !v) ? '<button type="button" onclick="dnmOdPick(\'from\', \'\')"><span>📍 내 위치 근처 역</span><small>출발</small></button>' : '';
+box.innerHTML = head + list.slice(0, 8).map(function (x) { return '<button type="button" onclick="dnmOdPick(\'' + w + '\', \'' + E(x.n) + '\')"><span>' + E(x.n.slice(0, x.p)) + '<b>' + E(x.n.slice(x.p, x.p + x.l)) + '</b>' + E(x.n.slice(x.p + x.l)) + '</span><small>' + DNM.byName[x.n].lines.map(function (id) { return '<i class="dnm-chip" style="--c:' + E(dnmLineColor(id)) + '">' + E(dnmShort(id)) + '</i>'; }).join('') + '</small></button>'; }).join('');
+}, 80);
+};
+window.dnmOdPick = function (w, name) {
+var box = document.getElementById('dnm-sug'); box.innerHTML = '';
+try { document.activeElement && document.activeElement.blur(); } catch (e) {}
+if (w === 'from') { if (name) dnmSet('from', name); else { try { dstSetOrigin(''); } catch (e) {} showToast('출발: 내 위치 근처 역'); } dnmOdFill(); return; }
+if (name) dnmSet('to', name);
+};
+window.dnmOdSwap = function () {
+var c = cfg(), f = c.from || '', t = c.dest || '';
+if (!t) { showToast('도착역을 먼저 골라 주세요'); return; }
+if (!f) { showToast('출발이 내 위치라서 바꿀 수 없어요. 출발역을 골라 주세요'); return; }
+try { dstSetOrigin(t); } catch (e) {} dnmSet('to', f);
+};
+document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('#dst-net-panel .dnm-od')) { var b = document.getElementById('dnm-sug'); if (b) b.innerHTML = ''; } });
+var o = window.openDstNet; if (typeof o === 'function') window.openDstNet = function () { var r = o.apply(this, arguments); try { dnmOdFill(); } catch (e) {} return r; };
 })();
 </script>
 </body>
