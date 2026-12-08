@@ -38963,11 +38963,11 @@ trains[key] = { key: key, no: r.no, g: r.g || '', cid: cid, s: r.s, ymd: d.ymd, 
 }
 function load() {   /* 노선마다 한 번씩 차례로(서버가 하루치를 저장) · 30분마다 새로 */
 if (busy || typeof dstRequest !== 'function') return; busy = true;
-var ids = Object.keys(C).filter(function (id) { return !got[id] || Date.now() - got[id] > 30 * 60000; }), n = 0;
+var ids = Object.keys(C).filter(function (id) { return !got[id] || Date.now() - got[id] > 30 * 60000; }), n = 0, wait = 0;
 (function next() {
-if (n >= ids.length) { busy = false; draw(); kick(); return; }
+if (n >= ids.length) { busy = false; draw(); kick(); if (wait) setTimeout(load, 20000); return; }
 var id = ids[n++];
-dstRequest({ railLive: { st: C[id].st } }, function (d) { if (d && d.success && d.trains) { got[id] = Date.now(); take(id, d); draw(); kick(); } next(); });
+dstRequest({ railLive: { st: C[id].st } }, function (d) { if (d && d.success && d.trains && !d.pending) { got[id] = Date.now(); take(id, d); draw(); kick(); } else { wait = 1; } next(); });   /* 서버가 '준비 중'이거나 실패 → 20초 뒤 그 노선만 다시 */
 })();
 }
 function box() { return document.getElementById('dnm-trains'); }
