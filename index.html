@@ -2406,7 +2406,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
   <h1><span class="page-heading-icon" aria-hidden="true"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="근무그룹" alt="" decoding="async"></span> 근무그룹</h1>
   <div class="sch-head" style="margin-bottom:10px;">
     <button type="button" class="sch-nav plain" onclick="changeGroupWeek(-1)">◀&#xFE0E;</button>
-    <div id="group-calendar-title" class="sch-title" style="font-size:clamp(11px,3.4vw,15px);cursor:pointer;touch-action:manipulation" title="누르면 달력에서 시작일 · 종료일 보기"></div>
+    <div id="group-calendar-title" class="sch-title" style="font-size:clamp(11px,3.4vw,15px);cursor:pointer;touch-action:manipulation" title="누르면 달력에서 시작일 · 종료일 고르기"></div>
     <button type="button" class="sch-nav plain" onclick="changeGroupWeek(1)">▶&#xFE0E;</button>
   </div>
   <div id="group-status" class="status-message" style="margin-top:0"></div>
@@ -8480,15 +8480,16 @@ function thisWeekStart() {
 var t = todayKST();
 return weekStartOf(new Date(t.y, t.m, t.d));
 }
+var groupRangeLen = 7;   /* GRP-RANGE-002: 근무그룹 표시 기간(일) — 사용자가 달력에서 시작일 · 종료일을 고르면 바뀜, 기본 7일(주) */
 function groupWeekDays() {
 var list = [];
-for (var i = 0; i < 7; i++) {
+for (var i = 0; i < groupRangeLen; i++) {
 var dt = new Date(groupWeekStart.getFullYear(), groupWeekStart.getMonth(), groupWeekStart.getDate() + i);
 list.push({
 y: dt.getFullYear(),
 m: dt.getMonth(),
 d: dt.getDate(),
-dow: i,
+dow: dt.getDay(),
 key: getDateKey(dt.getFullYear(), dt.getMonth(), dt.getDate())
 });
 }
@@ -8507,7 +8508,7 @@ var grpQuick = false;
 try {
 var gme = String(getCurrentUser().employeeId || '');
 if (getCurrentUser().token && snapshotUsable() && rsTeams[gme] && Date.now() - (snapshot.t || 0) < 60000) {   /* 사용자 요청: 최신 자료만 바로 */
-var gd = groupWeekDays(), gr = buildLocalRange('group', gd[0].key, gd[6].key);
+var gd = groupWeekDays(), gr = buildLocalRange('group', gd[0].key, gd[gd.length - 1].key);
 if (gr && gr.success) { groupData = gr; grpQuick = true; }
 }
 } catch (e) { grpQuick = false; groupData = null; }
@@ -8570,15 +8571,15 @@ groupTimer = null;
 }
 }
 function changeGroupWeek(diff) {
-var nw = new Date(groupWeekStart.getFullYear(), groupWeekStart.getMonth(), groupWeekStart.getDate() + diff * 7);
-if (new Date(nw.getFullYear(), nw.getMonth(), nw.getDate() + 6) < RS_START_DATE) { rsStartToast(); return; }
+var nw = new Date(groupWeekStart.getFullYear(), groupWeekStart.getMonth(), groupWeekStart.getDate() + diff * groupRangeLen);   /* GRP-RANGE-002: 고른 기간 길이만큼 이동 */
+if (new Date(nw.getFullYear(), nw.getMonth(), nw.getDate() + groupRangeLen - 1) < RS_START_DATE) { rsStartToast(); return; }
 groupWeekStart = nw;
 groupData = null;
 groupSetPending(true);
 loadGroupSchedule(false);
 }
 function goGroupThisWeek() {
-groupWeekStart = thisWeekStart();
+groupWeekStart = thisWeekStart(); groupRangeLen = 7;
 groupSelKey = null;
 groupData = null;
 groupSetPending(true);
@@ -8647,14 +8648,14 @@ return;
 }
 var days = groupWeekDays();
 var startKey = days[0].key;
-var endKey = days[6].key;
+var endKey = days[days.length - 1].key;
 var cached = peekData('group', startKey, endKey);
 if (!silent && !groupData) renderGroupTable();
 if (!cached && !silent) status.textContent = '조별 소속을 확인하고 근무표를 불러오는 중...';
 groupEnsureTeamMap(function (teamMapOk) {
-if (requestId !== groupFetchSerial || groupWeekDays()[0].key !== startKey || getCurrentUser().employeeId !== user.employeeId) return;
+if (requestId !== groupFetchSerial || groupWeekDays()[0].key !== startKey || groupWeekDays()[groupRangeLen - 1].key !== endKey || getCurrentUser().employeeId !== user.employeeId) return;
 fetchData('group', startKey, endKey, !!silent, function (r, fromCache) {
-if (requestId !== groupFetchSerial || groupWeekDays()[0].key !== startKey || getCurrentUser().employeeId !== user.employeeId) return;
+if (requestId !== groupFetchSerial || groupWeekDays()[0].key !== startKey || groupWeekDays()[groupRangeLen - 1].key !== endKey || getCurrentUser().employeeId !== user.employeeId) return;
 groupSetPending(false);
 if (!r || !r.success) {
 if (!silent || !groupData) status.textContent = (r && r.message) || '불러오지 못했습니다.';
@@ -8787,13 +8788,13 @@ var today = todayKST();
 var todayKey = getDateKey(today.y, today.m, today.d);
 var selKey = null;
 var hasToday = false;
-for (var sk = 0; sk < 7; sk++) {
+for (var sk = 0; sk < days.length; sk++) {
 if (days[sk].key === groupSelKey) selKey = groupSelKey;
 if (days[sk].key === todayKey) hasToday = true;
 }
 if (!selKey) selKey = hasToday ? todayKey : days[0].key;
 var first = days[0];
-var last = days[6];
+var last = days[days.length - 1];
 var titleEl = $('group-calendar-title');
 if (titleEl) {
 titleEl.textContent = (last.y !== first.y ? first.y + '년 ' : '') + (first.m + 1) + '월 ' + first.d + '일 ~ ' +
@@ -8805,17 +8806,18 @@ var footEl = $('group-table-foot');
 if (!headRow || !bodyEl || !footEl) return;
 var names = ['일', '월', '화', '수', '목', '금', '토'];
 var headHtml = '<th class="name-col">이름</th>';
-for (var i = 0; i < 7; i++) {
+for (var i = 0; i < days.length; i++) {
 var dd = days[i];
 var style = dd.dow === 0 || holidayName(dd.y, dd.m, dd.d) ? ' style="color:#e53935;"' : (dd.dow === 6 ? ' style="color:#1a73e8;"' : '');
 var hcls = 'g-hd' + (dd.dow === 0 || holidayName(dd.y, dd.m, dd.d) ? ' g-hsun' : dd.dow === 6 ? ' g-hsat' : '') + (dd.key === todayKey ? ' g-today' : '') + (dd.key === selKey ? ' g-sel g-sel-t' : '');
 headHtml += '<th class="' + hcls + '" onclick="selectGroupDate(\'' + dd.key + '\')"' + style + '>' +
 names[dd.dow] + '<br><b class="g-dn">' + dd.d + '</b></th>';
 }
+try { var gtb = $('group-schedule-table'); if (gtb) { gtb.classList.toggle('g-wide', days.length > 7); gtb.style.minWidth = days.length > 7 ? (64 + days.length * 46) + 'px' : ''; } } catch (e) {}   /* GRP-RANGE-002: 8일 이상이면 옆으로 밀어서 보기 */
 if (headRow.__h !== headHtml) { headRow.innerHTML = headHtml; headRow.__h = headHtml; }   /* 같은 내용이면 다시 그리지 않음 (글자가 바뀌거나 움직이지 않게) */
 var summary = $('group-summary');
 if ((!groupData || !groupData.members || !groupData.members.length) && snapshotUsable()) {
-try { groupData = buildLocalRange('group', days[0].key, days[6].key); } catch (e) {}
+try { groupData = buildLocalRange('group', days[0].key, days[days.length - 1].key); } catch (e) {}
 }
 if (!groupData || !groupData.members || !groupData.members.length) {
 bodyEl.__h = ''; footEl.__h = '';
@@ -8861,14 +8863,14 @@ members[mi].days[days[di].key] = localDay;
 }
 }
 groupRows = members;
-var counts = [0, 0, 0, 0, 0, 0, 0];
-var leaveNames = [[], [], [], [], [], [], []];
+var counts = days.map(function () { return 0; });
+var leaveNames = days.map(function () { return []; });
 var html = '';
 for (var k = 0; k < members.length; k++) {
 var mem = members[k];
 html += '<tr' + (mem.employeeId === me ? ' class="me"' : '') + '>';
 html += '<td class="name-col group-member-name">' + esc(mem.name || mem.employeeId) + '</td>';
-for (var j = 0; j < 7; j++) {
+for (var j = 0; j < days.length; j++) {
 var info = mem.days ? mem.days[days[j].key] : null;
 var text = '-';
 var cls = '';
@@ -8892,7 +8894,7 @@ html += '</tr>';
 var bodySame = bodyEl.__h === html;
 if (!bodySame) { bodyEl.innerHTML = html; bodyEl.__h = html; }
 var foot = '<tr><td class="name-col">휴가·휴무·X</td>';
-for (var c = 0; c < 7; c++) {
+for (var c = 0; c < days.length; c++) {
 var fcl = (days[c].key === todayKey ? 'g-today ' : '') + (days[c].key === selKey ? 'g-sel g-sel-b' : '');
 foot += '<td' + (fcl.trim() ? ' class="' + fcl.trim() + '"' : '') + '>' + counts[c] + '명</td>';
 }
@@ -8900,7 +8902,7 @@ foot += '</tr>';
 if (footEl.__h !== foot) { footEl.innerHTML = foot; footEl.__h = foot; }
 if (!bodySame) fitGroupTableText();
 var selIdx = 0;
-for (var q = 0; q < 7; q++) {
+for (var q = 0; q < days.length; q++) {
 if (days[q].key === selKey) selIdx = q;
 }
 if (summary) {
@@ -9620,7 +9622,7 @@ try {
 if (snapshotUsable()) {
 var days = (typeof groupWeekDays === 'function') ? groupWeekDays() : null;
 if (days && days.length) {
-groupData = buildLocalRange('group', days[0].key, days[6].key);
+groupData = buildLocalRange('group', days[0].key, days[days.length - 1].key);
 }
 if (typeof renderGroupTable === 'function') renderGroupTable();
 if (typeof loadMyMonth === 'function') loadMyMonth(true);
@@ -10978,7 +10980,7 @@ closeVacMonthPicker();
 if (calendarPickerTarget === 'schedule') {
 calendarYear=y; calendarMonth=m; selDate=null; renderCalendar(); renderDayDetail(); loadMyMonth();
 } else if (calendarPickerTarget === 'group') {
-groupWeekStart = new Date(y, m, 1); groupWeekStart = new Date(y, m, 1 - groupWeekStart.getDay());
+groupWeekStart = new Date(y, m, 1); groupWeekStart = new Date(y, m, 1 - groupWeekStart.getDay()); groupRangeLen = 7;
 groupSelKey=null; groupData=null; loadGroupSchedule(false);
 } else { vacYear=y; vacCalMonth=m; renderVacation(); }
 }
@@ -14759,8 +14761,8 @@ function () { changeMonth(1); },
 function () { return !(calendarYear <= CAL_MIN_Y && calendarMonth === 0); },
 null);
 attachSwipe($('group-table-card'),
-function () { changeGroupWeek(-1); },
-function () { changeGroupWeek(1); },
+function () { if (groupRangeLen > 7) return; changeGroupWeek(-1); },   /* GRP-RANGE-002: 긴 기간은 옆으로 밀면 표가 스크롤 (기간 이동은 ◀ ▶) */
+function () { if (groupRangeLen > 7) return; changeGroupWeek(1); },
 null, null);
 attachSwipe($('sch-table-wrap'),
 function () { changeMonth(-1); },
@@ -37285,25 +37287,33 @@ function render() {
  for (var i = 0; i < fd; i++) h += "<div></div>";
  for (var d = 1; d <= ld; d++) {
   var dt = new Date(Y, M, d), dw = dt.getDay(), hol = (typeof holidayName === "function") ? holidayName(Y, M, d) : "";
-  var rgS = TG === 'grp' && typeof groupWeekStart !== 'undefined' && groupWeekStart ? new Date(groupWeekStart.getFullYear(), groupWeekStart.getMonth(), groupWeekStart.getDate()) : null, rgE = rgS ? new Date(rgS.getFullYear(), rgS.getMonth(), rgS.getDate() + 6) : null;   /* GRP-RANGE-001 */
+  var rgS = TG === 'grp' && typeof groupWeekStart !== 'undefined' && groupWeekStart ? new Date(groupWeekStart.getFullYear(), groupWeekStart.getMonth(), groupWeekStart.getDate()) : null, rgE = rgS ? new Date(rgS.getFullYear(), rgS.getMonth(), rgS.getDate() + groupRangeLen - 1) : null;   /* GRP-RANGE-001 */
+  if (TG === 'grp' && GPS) { rgS = GPS; rgE = GPS; }   /* GRP-RANGE-002: 시작일만 고른 상태 */
   var inR = rgS && dt >= rgS && dt <= rgE, isS = inR && +dt === +rgS, isE = inR && +dt === +rgE;
   var c = "cbdp-d" + ((dw === 0 || hol) ? " sun" : dw === 6 ? " sat" : "") + (Y === t.y && M === t.m && d === t.d ? " today" : "") + (!rgS && cur.getFullYear() === Y && cur.getMonth() === M && cur.getDate() === d ? " on" : "") + (inR ? " rng" : "") + (isS ? " rs" : "") + (isE ? " re" : "");
-  h += '<button type="button" class="' + c + '"' + (dt < RS_START_DATE ? " disabled" : "") + ' onclick="cbDpPick(' + d + ')">' + d + (isS ? '<small>시작</small>' : isE ? '<small>종료</small>' : '') + "</button>";
+  h += '<button type="button" class="' + c + '"' + (dt < RS_START_DATE ? " disabled" : "") + ' onclick="cbDpPick(' + d + ')">' + d + (isS ? '<small>시작</small>' : isE && !GPS ? '<small>종료</small>' : '') + "</button>";
  }
  document.getElementById("cbdp-g").innerHTML = h;
  var rb = document.getElementById("cbdp-rg"), pp = document.getElementById("cbdp-panel"); if (pp) pp.classList.toggle("cbdp-grp", TG === 'grp');
- if (rb) { if (TG === 'grp' && typeof groupWeekStart !== 'undefined' && groupWeekStart) { var s0 = groupWeekStart, e0 = new Date(s0.getFullYear(), s0.getMonth(), s0.getDate() + 6), f = function (x) { return (x.getMonth() + 1) + '월 ' + x.getDate() + '일(' + "일월화수목금토".charAt(x.getDay()) + ')'; };
-  rb.innerHTML = '<span><i>시작일</i><b>' + f(s0) + '</b></span><em>~</em><span><i>종료일</i><b>' + f(e0) + '</b></span>'; rb.hidden = false; } else rb.hidden = true; }
+ if (rb) { if (TG === 'grp' && typeof groupWeekStart !== 'undefined' && groupWeekStart) { var s0 = GPS || groupWeekStart, e0 = new Date(s0.getFullYear(), s0.getMonth(), s0.getDate() + groupRangeLen - 1), f = function (x) { return (x.getMonth() + 1) + '월 ' + x.getDate() + '일(' + "일월화수목금토".charAt(x.getDay()) + ')'; };
+  rb.innerHTML = '<span><i>시작일</i><b>' + f(s0) + '</b></span><em>~</em><span><i>종료일</i><b>' + (GPS ? '고르는 중…' : f(e0)) + '</b></span><p>' + (GPS ? '이제 <b>종료일</b>을 눌러 주세요' : '<b>시작일</b>을 누르고, 이어서 <b>종료일</b>을 눌러 주세요 (최대 31일)') + '</p>'; rb.hidden = false; } else rb.hidden = true; }
 }
-var TG = 'cb', CUR = null, PK = null;   /* UI-002 ③ */
-window.cbDpOpenFor = function (tg, cur, pick) { TG = tg; CUR = cur; PK = pick; Y = cur.getFullYear(); M = cur.getMonth(); el(); render(); document.getElementById("cbdp-panel").classList.add("active"); };
+var TG = 'cb', CUR = null, PK = null, GPS = null;   /* UI-002 ③ · GRP-RANGE-002: GPS = 근무그룹 기간 고르기에서 먼저 누른 시작일 */
+window.cbDpOpenFor = function (tg, cur, pick) { GPS = null; TG = tg; CUR = cur; PK = pick; Y = cur.getFullYear(); M = cur.getMonth(); el(); render(); document.getElementById("cbdp-panel").classList.add("active"); };
 function open() { TG = 'cb'; CUR = null; PK = null; var c = cbDate || new Date(); Y = c.getFullYear(); M = c.getMonth(); el(); render(); document.getElementById("cbdp-panel").classList.add("active"); }
 function close() { var p = document.getElementById("cbdp-panel"); if (p) p.classList.remove("active"); }
 window.cbDpOpen = open; window.cbDpClose = close;
 if (typeof switchSection === "function") { var _ssCb = switchSection; switchSection = function () { close(); return _ssCb.apply(this, arguments); }; }   /* FB-02: 뒤로가기 · 화면 바뀌면 달력 닫음 */
 window.addEventListener("popstate", close);
 window.cbDpMove = function (n) { var nd = new Date(Y, M + n, 1); if (new Date(nd.getFullYear(), nd.getMonth() + 1, 0) < RS_START_DATE) { try { rsStartToast(); } catch (e) {} return; } Y = nd.getFullYear(); M = nd.getMonth(); render(); };
-window.cbDpPick = function (d) { if (TG !== 'cb') { close(); if (d < 0) { var tt = todayKST(); PK(new Date(tt.y, tt.m, tt.d)); return; } var pd = new Date(Y, M, d); if (pd < RS_START_DATE) { try { rsStartToast(); } catch (e) {} return; } PK(pd); return; } close(); if (d < 0) { cbToday(); return; } var nd = new Date(Y, M, d); if (nd < RS_START_DATE) { try { rsStartToast(); } catch (e) {} return; } cbDate = nd; cbAwaitFresh = false; cbRender(); };
+window.cbDpPick = function (d) { if (TG === 'grp' && d < 0) { GPS = null; close(); try { goGroupThisWeek(); } catch (e) {} return; }
+ if (TG === 'grp') {   /* GRP-RANGE-002: 첫 번째 = 시작일, 두 번째 = 종료일 (앞 날짜를 누르면 둘을 바꿔 씀) */
+  var gd0 = new Date(Y, M, d); if (gd0 < RS_START_DATE) { try { rsStartToast(); } catch (e) {} return; }
+  if (!GPS) { GPS = gd0; render(); return; }
+  var a0 = GPS < gd0 ? GPS : gd0, b0 = GPS < gd0 ? gd0 : GPS, n0 = Math.round((b0 - a0) / 864e5) + 1;
+  if (n0 > 31) { try { showToast('최대 31일까지 고를 수 있어요'); } catch (e) {} GPS = null; render(); return; }
+  GPS = null; close(); groupWeekStart = a0; groupRangeLen = n0; groupSelKey = null; groupData = null; try { groupSetPending(true); } catch (e) {} loadGroupSchedule(false); return; }
+ if (TG !== 'cb') { close(); if (d < 0) { var tt = todayKST(); PK(new Date(tt.y, tt.m, tt.d)); return; } var pd = new Date(Y, M, d); if (pd < RS_START_DATE) { try { rsStartToast(); } catch (e) {} return; } PK(pd); return; } close(); if (d < 0) { cbToday(); return; } var nd = new Date(Y, M, d); if (nd < RS_START_DATE) { try { rsStartToast(); } catch (e) {} return; } cbDate = nd; cbAwaitFresh = false; cbRender(); };
 function bind() {   /* 한 번 누르면 오늘 · 0.55초 꾸욱 누르면 달력 (근무표 제목과 같은 손동작) */
  var t = document.getElementById("cb-title"); if (!t || t.dataset.cbdp) return; t.dataset.cbdp = "1";
  var tm = null, lp = false, sx = 0, sy = 0;
@@ -39614,6 +39624,10 @@ html:not(#c1x1):not(#c1x2):not(#c1x3):not(#c1x4):not(#c1x5):not(#c1x6):not(#c1x7
 html.wbg-on:not(.theme-day):not(#c1x1):not(#c1x2):not(#c1x3):not(#c1x4):not(#c1x5):not(#c1x6):not(#c1x7):not(#c1x8):not(#c1x9):not(#c1x10):not(#c1x11):not(#c1x12):not(#c1x13):not(#c1x14):not(#c1x15):not(#c1x16):not(#c1x17):not(#c1x18):not(#c1x19):not(#c1x20):not(#c1x21):not(#c1x22):not(#c1x23):not(#c1x24):not(#c1x25):not(#c1x26):not(#c1x27):not(#c1x28):not(#c1x29):not(#c1x30):not(#c1x31):not(#c1x32):not(#c1x33):not(#c1x34):not(#c1x35):not(#c1x36):not(#c1x37):not(#c1x38):not(#c1x39):not(#c1x40) body #cbdp-panel .cbdp-d.rng,html.ui-dark:not(#c1x1):not(#c1x2):not(#c1x3):not(#c1x4):not(#c1x5):not(#c1x6):not(#c1x7):not(#c1x8):not(#c1x9):not(#c1x10):not(#c1x11):not(#c1x12):not(#c1x13):not(#c1x14):not(#c1x15):not(#c1x16):not(#c1x17):not(#c1x18):not(#c1x19):not(#c1x20):not(#c1x21):not(#c1x22):not(#c1x23):not(#c1x24):not(#c1x25):not(#c1x26):not(#c1x27):not(#c1x28):not(#c1x29):not(#c1x30):not(#c1x31):not(#c1x32):not(#c1x33):not(#c1x34):not(#c1x35):not(#c1x36):not(#c1x37):not(#c1x38):not(#c1x39):not(#c1x40) body #cbdp-panel .cbdp-d.rng{background:rgba(142,200,255,.2)!important}
 html.wbg-on:not(.theme-day):not(#c1x1):not(#c1x2):not(#c1x3):not(#c1x4):not(#c1x5):not(#c1x6):not(#c1x7):not(#c1x8):not(#c1x9):not(#c1x10):not(#c1x11):not(#c1x12):not(#c1x13):not(#c1x14):not(#c1x15):not(#c1x16):not(#c1x17):not(#c1x18):not(#c1x19):not(#c1x20):not(#c1x21):not(#c1x22):not(#c1x23):not(#c1x24):not(#c1x25):not(#c1x26):not(#c1x27):not(#c1x28):not(#c1x29):not(#c1x30):not(#c1x31):not(#c1x32):not(#c1x33):not(#c1x34):not(#c1x35):not(#c1x36):not(#c1x37):not(#c1x38):not(#c1x39):not(#c1x40) body #cbdp-panel .cbdp-d.rs,html.wbg-on:not(.theme-day):not(#c1x1):not(#c1x2):not(#c1x3):not(#c1x4):not(#c1x5):not(#c1x6):not(#c1x7):not(#c1x8):not(#c1x9):not(#c1x10):not(#c1x11):not(#c1x12):not(#c1x13):not(#c1x14):not(#c1x15):not(#c1x16):not(#c1x17):not(#c1x18):not(#c1x19):not(#c1x20):not(#c1x21):not(#c1x22):not(#c1x23):not(#c1x24):not(#c1x25):not(#c1x26):not(#c1x27):not(#c1x28):not(#c1x29):not(#c1x30):not(#c1x31):not(#c1x32):not(#c1x33):not(#c1x34):not(#c1x35):not(#c1x36):not(#c1x37):not(#c1x38):not(#c1x39):not(#c1x40) body #cbdp-panel .cbdp-d.re,html.ui-dark:not(#c1x1):not(#c1x2):not(#c1x3):not(#c1x4):not(#c1x5):not(#c1x6):not(#c1x7):not(#c1x8):not(#c1x9):not(#c1x10):not(#c1x11):not(#c1x12):not(#c1x13):not(#c1x14):not(#c1x15):not(#c1x16):not(#c1x17):not(#c1x18):not(#c1x19):not(#c1x20):not(#c1x21):not(#c1x22):not(#c1x23):not(#c1x24):not(#c1x25):not(#c1x26):not(#c1x27):not(#c1x28):not(#c1x29):not(#c1x30):not(#c1x31):not(#c1x32):not(#c1x33):not(#c1x34):not(#c1x35):not(#c1x36):not(#c1x37):not(#c1x38):not(#c1x39):not(#c1x40) body #cbdp-panel .cbdp-d.rs,html.ui-dark:not(#c1x1):not(#c1x2):not(#c1x3):not(#c1x4):not(#c1x5):not(#c1x6):not(#c1x7):not(#c1x8):not(#c1x9):not(#c1x10):not(#c1x11):not(#c1x12):not(#c1x13):not(#c1x14):not(#c1x15):not(#c1x16):not(#c1x17):not(#c1x18):not(#c1x19):not(#c1x20):not(#c1x21):not(#c1x22):not(#c1x23):not(#c1x24):not(#c1x25):not(#c1x26):not(#c1x27):not(#c1x28):not(#c1x29):not(#c1x30):not(#c1x31):not(#c1x32):not(#c1x33):not(#c1x34):not(#c1x35):not(#c1x36):not(#c1x37):not(#c1x38):not(#c1x39):not(#c1x40) body #cbdp-panel .cbdp-d.re{background:#3b8ef0!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
 html.wbg-on:not(.theme-day) #cbdp-panel .cbdp-rg,html.ui-dark #cbdp-panel .cbdp-rg{background:rgba(142,200,255,.12)}
+#cbdp-panel .cbdp-rg{flex-wrap:wrap}
+#cbdp-panel .cbdp-rg p{flex-basis:100%;margin:4px 0 0;text-align:center;font-size:12px;font-weight:700;opacity:.8}
+#group-table-card{overflow-x:auto!important;-webkit-overflow-scrolling:touch}
+#group-schedule-table.g-wide{table-layout:fixed}
 </style>
 </body>
 </html>
