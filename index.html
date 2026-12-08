@@ -15006,9 +15006,39 @@ var cfg = { on: false, min: 30 };
 try { var o = JSON.parse(LS.getItem(midKey()) || 'null'); if (o) { cfg.on = !!o.on; if (o.min >= 10 && o.min <= 60) cfg.min = Math.round(o.min / 10) * 10; } } catch (e) {}
 return cfg;
 }
+/* MID-HANJA-001: 대면 出 중간출무 — XROIS 출무현황에 종류 '출무'(tpDv 1)로 와서 서버의 '도중' 목록에 안 들어옴.
+   그날 근무표의 출근 시각(±40분)과 같은 줄은 출근 출무(출근 알람 담당)로 보고 빼고, 비번 · 휴무날이나 출근이 아닌 시각의 '출무' 줄을 대면 出으로 본다.
+   근무표를 아직 몰라 판단할 수 없으면 빼기(출근을 중간출무로 잘못 울리지 않게). */
+function midIsCommute(at) {
+try {
+var mb = findMyMember(); if (!mb || !snapshotUsable()) return null;
+var d = String(at).slice(0, 10), hm = parseHM(String(at).slice(11, 16)); if (isNaN(hm)) return null;
+var info = null; try { info = rsDayInfo(d); } catch (e) {}
+if (!info) info = snapDayWithAuto(d, mb, (snapshot.raw && snapshot.raw.dia) || [], snapshot.ovMap);
+if (!info) return null;
+var type = String(info.type || info.label || '').trim();
+if (info.overrideType === 'status' || (type !== '주' && type !== '야')) return false;   /* 비번 · 휴무 · 연차 등: 출근이 없는 날 */
+var meta = info.dia ? diaByNumber(String(info.dia).trim()) : null;
+var st = parseHM(String(info.start || (meta && meta.start) || '').slice(0, 5)); if (isNaN(st)) return null;
+var df = Math.abs(st - hm); df = Math.min(df, 1440 - df);
+return df <= 40;
+} catch (e) { return null; }
+}
+function midFaceRows() {   /* 출무현황 판별 근거(midCheck) 중 대면 出 중간출무 줄 (지난 것 · 끝난 것 포함) */
+var c = (typeof xrGet === 'function') ? xrGet('midCheck', null) : null, seen = {};
+var rows = c && Array.isArray(c.check) ? c.check : [];
+return rows.filter(function (r) {
+if (!r || r.mid === true || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(String(r.at || ''))) return false;
+var nm = String(r.tpDvNm || '').replace(/\s+/g, '');
+if (!(String(r.tpDvCd || '') === '1' || nm === '출무') || /도중/.test(nm)) return false;
+var k = r.at + '|' + (r.trnNo || ''); if (seen[k]) return false; seen[k] = 1;
+return midIsCommute(r.at) === false;
+});
+}
 function midItems() {
 var list = (typeof xrGet === 'function' ? xrGet('mid', []) : []) || [], now = Date.now(), out = [];
-if (!Array.isArray(list)) return out;
+if (!Array.isArray(list)) list = [];
+try { midFaceRows().forEach(function (r) { if (r.pre === true) list = list.concat([{ at: r.at, kind: '도중출무', info: String(r.trnNo || ''), face: true }]); }); } catch (e) {}   /* MID-HANJA-001: 아직 안 한 대면 出 */
 list.forEach(function (it) {
 var m = String(it && it.at || '').match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/);
 if (!m) return;
@@ -15025,8 +15055,9 @@ var kd = '도중출무'; /* v115: 서버의 중간출무 전용 kind와 일치 *
 var inf = String(it.info || ''), h = 0;
 for (var ci = 0; ci < inf.length; ci++) h = (h * 31 + inf.charCodeAt(ci)) % 46656;
 var k0 = m[1] + m[2] + m[3] + m[4] + m[5] + (kd === '출무전' ? 'P' : 'M') + h.toString(36);
-if (out.some(function (o) { return o.key === k0; })) return;
-out.push({ at: it.at, ms: ms, info: inf, kind: kd, key: k0 });
+if (it.face) k0 += 'F';   /* MID-HANJA-001 */
+if (out.some(function (o) { return o.key === k0 || (it.face && o.key.slice(0, 12) === k0.slice(0, 12)); })) return;   /* 같은 시각이 이미 도중 목록에 있으면 하나만 */
+out.push({ at: it.at, ms: ms, info: inf, kind: kd, key: k0, face: !!it.face });
 });
 out.sort(function (a, b) { return a.ms - b.ms; });
 return out;
@@ -15233,7 +15264,7 @@ if (!cfg.on) return out;
 midItems().forEach(function (it) {
 var at = it.ms - cfg.min * 60000;
 var hm = it.at.split(' ')[1], d = it.at.split(' ')[0].split('-');
-out.push({ at: at, endMs: it.ms, key: it.key, kind: it.kind, body: (+d[1]) + '/' + (+d[2]) + ' ' + '중간출무' + ' ' + hm + (it.info ? ' · ' + it.info : '') + ' (' + alarmMinText(cfg.min).replace(' 전', '') + ' 전)' });
+out.push({ at: at, endMs: it.ms, key: it.key, kind: it.kind, body: (+d[1]) + '/' + (+d[2]) + ' ' + (it.face ? '중간출무 出(대면)' : '중간출무 출') + ' ' + hm + (it.info ? ' · ' + it.info : '') + ' (' + alarmMinText(cfg.min).replace(' 전', '') + ' 전)' });
 });
 return out;
 }
@@ -24251,6 +24282,7 @@ var d = m[1] + '-' + m[2] + '-' + m[3], t = m[4] + ':' + m[5];
 var hk = hjKind(it.at) || '출'; hjSeen[it.at] = 1;   /* XROIS-HANJA-001 */
 if (d === dk) out.push({ t: t, k: hk, foot: true }); else if (d === dk2 && t < '09:00') out.push({ t: t, k: hk, foot: false, next: true });
 });
+try { midFaceRows().forEach(function (r) { if (hjSeen[r.at]) return; hjSeen[r.at] = 1; var d = r.at.slice(0, 10), t = r.at.slice(11, 16); if (d === dk) out.push({ t: t, k: '出', foot: true }); else if (d === dk2 && t < '09:00') out.push({ t: t, k: '出', foot: false, next: true }); }); } catch (e) {}   /* MID-HANJA-001: 대면 出 (종류 '출무') */
 hjChk.forEach(function (r) { var g = String(r.gubunCd || ''); if (hjSeen[r.at] || !(g === '3' || g === '5' || g === '6')) return; hjSeen[r.at] = 1; var d = r.at.slice(0, 10), t = r.at.slice(11, 16), hk = g === '3' ? '출' : '出'; if (d === dk) out.push({ t: t, k: hk, foot: true }); else if (d === dk2 && t < '09:00') out.push({ t: t, k: hk, foot: false, next: true }); });   /* XROIS-HANJA-001: 끝난 출무 */
 } catch (e) {}
 return out;
