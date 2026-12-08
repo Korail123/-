@@ -38572,7 +38572,8 @@ tries = 0; busy = true;
 dstRequest({ positions: ids }, function (d) {
 busy = false;
 if (!d || !d.success || !d.positions || typeof d.positions !== 'object') { off = Date.now() + 30000; lastErr = (d && (d.message || d.errorCode)) || '응답 없음'; msg('실시간 열차를 못 받았어요 · ' + lastErr + ' · 30초 뒤 다시'); return; }   /* TRAIN-EMPTY-001: 실패하면 5분이 아니라 30초 뒤 다시 */
-lastErr = ''; var tot = 0; Object.keys(d.positions).forEach(function (l) { tot += (d.positions[l] || []).length; }); msg(tot ? '' : '지금 이 화면 노선들의 실시간 열차 정보가 비어 있어요 (서울시 실시간 정보)');   /* 서버 준비 전 · 오류 */
+lastErr = ''; var tot = 0; Object.keys(d.positions).forEach(function (l) { tot += (d.positions[l] || []).length; }); var em = d.errs && Object.keys(d.errs).map(function (l) { return d.errs[l]; })[0];   /* SEOUL-QUOTA-001: 서버가 알려 준 서울시 오류 이유 */
+msg(tot ? '' : (em ? '실시간 열차 정보를 못 받았어요 · ' + (/337|NOKEY|한도/.test(em) ? '서울시 실시간 키 하루 한도(1,000번)를 다 썼어요 · 자정에 풀려요' : em) : '지금 이 화면 노선들의 실시간 열차 정보가 비어 있어요 (서울시 실시간 정보)'));   /* 서버 준비 전 · 오류 */
 var now = {}, t0 = Date.now();
 Object.keys(d.positions).forEach(function (lid) {
 (d.positions[lid] || []).forEach(function (r) {
