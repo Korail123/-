@@ -33267,16 +33267,20 @@ e.classList.add(up ? 'wbg-clear' : 'wbg-glass');
 });
 }
 (function () {
-var t = 0;
-function soon(recs) {   /* 화면이 그려지기 전에(같은 프레임) 바로 유리로 → 흰색이 잠깐 보이지 않게 · 시계 숫자 바뀜은 무시 */
+var t = 0, obs = [], running = false;
+function run() { t = 0; running = true; try { wbgGlass(); } catch (e) {} obs.forEach(function (o) { try { o.takeRecords(); } catch (e) {} }); running = false; }
+function soon(recs) {   /* 화면이 그려지기 전에(같은 프레임) 바로 유리로 → 흰색이 잠깐 보이지 않게 · 시계 숫자 바뀜은 무시
+   FLICKER-001: 예전엔 다음 프레임(requestAnimationFrame)에 칠해서, 새로 그려진 칸이 한 프레임 동안 원래 색으로 보였다가 바뀜(깜빡임) →
+   이제 화면을 그리기 전 같은 순간(마이크로태스크)에 칠함 · 칠하면서 생긴 class 변화는 다시 부르지 않음 */
+if (running) return;
 if (recs && recs.length && recs.every(function (r) { var n = r.target; return n && n.closest && n.closest('.top-bar'); })) return;
-if (t) return; t = requestAnimationFrame(function () { t = 0; wbgGlass(); });
+if (t) return; t = 1; (window.queueMicrotask || function (f) { Promise.resolve().then(f); })(run);
 }
 function boot() {
 var mc = document.getElementById('main-container') || document.body;
-new MutationObserver(function (r) { soon(r); if (r.some(function (x) { return x.type === 'attributes' && x.target.classList && x.target.classList.contains('page-view'); })) wbgGlass(); }).observe(mc, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-new MutationObserver(soon).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-new MutationObserver(function (r) { if (r.some(function (x) { var t = x.target; return t && t.closest && ((t.matches && t.matches('.dia-modal,.schedule-edit-modal')) || t.closest('.dia-modal.active,.schedule-edit-modal.active')); })) soon(); }).observe(document.body, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
+var o1 = new MutationObserver(function (r) { soon(r); }); o1.observe(mc, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); obs.push(o1);
+var o2 = new MutationObserver(soon); o2.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] }); obs.push(o2);
+var o3 = new MutationObserver(function (r) { if (r.some(function (x) { var t = x.target; return t && t.closest && ((t.matches && t.matches('.dia-modal,.schedule-edit-modal')) || t.closest('.dia-modal.active,.schedule-edit-modal.active')); })) soon(); }); o3.observe(document.body, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true }); obs.push(o3);
 soon();
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
