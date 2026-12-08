@@ -14444,7 +14444,7 @@ if (old) return;
 var host = document.getElementById('settings-section'); if (!host) return;
 /* 사용자 요청: 환경설정 '카테고리'로 · 관리자만 · 제목 '인증코드 발급' · 문구는 짧게 */
 var sec = document.createElement('section'); sec.className = 'settings-category ac-sec'; sec.id = 'admin-code-sec';
-sec.innerHTML = '<h2 class="settings-category-title"><span class="settings-category-mark other"></span>관리자</h2><div class="setting-grid"><button type="button" class="set-tile" id="ac-open" onclick="adminCodeOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="비밀번호" alt="" aria-hidden="true"><span class="set-label">인증코드 발급</span></button><button type="button" class="set-tile" id="al-open" onclick="accessLogOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="근무통계" alt="" aria-hidden="true"><span class="set-label">접속 이력 확인</span></button></div>';   /* ACCESS-LOG-001 */
+sec.innerHTML = '<h2 class="settings-category-title"><span class="settings-category-mark other"></span>관리자</h2><div class="setting-grid"><button type="button" class="set-tile" id="ac-open" onclick="adminCodeOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="비밀번호" alt="" aria-hidden="true"><span class="set-label">인증코드 발급</span></button><button type="button" class="set-tile" id="al-open" onclick="accessLogOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="근무통계" alt="" aria-hidden="true"><span class="set-label">접속 이력 확인</span></button><button type="button" class="set-tile" id="rt-open" onclick="railTestOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="열차운행조회" alt="" aria-hidden="true"><span class="set-label">KTX·일반 시간표 시험</span></button></div>';   /* RAIL-TEST-001 */   /* ACCESS-LOG-001 */
 var ver = document.getElementById('app-version'); if (ver && ver.parentNode === host) host.insertBefore(sec, ver); else host.appendChild(sec);
 if (!document.getElementById('admin-code-pop')) {   /* 팝업은 한 번만 만들고 다시 쓰기 (입력 중인 칸이 지워지지 않게 · 같은 id 두 개 방지) */
 var pop = document.createElement('div'); pop.id = 'admin-code-pop'; pop.className = 'dia-modal'; pop.setAttribute('onclick', 'if(event.target===this)adminCodeClose()');
@@ -38874,6 +38874,33 @@ if (R && x > -900) Array.prototype.forEach.call(document.querySelectorAll('#dnm-
 if (hit) { try { dnmTrainSheet(hit.getAttribute('data-k')); } catch (e) {} return; }   /* 열차를 눌렀으면 정보 창 */
 var t = document.getElementById('dnm-trs'); if (t && !t.hidden && x > -900) { try { dnmTrainSheet(''); } catch (e) { t.hidden = true; } return; }
 return o.apply(this, arguments); }; })();
+</script>
+<script id="rail-test-js">/* RAIL-TEST-001: 관리자 'KTX·일반 시간표 시험' — 서버 rail(TAGO)이 실제로 시각을 주는지 두 역을 넣어 바로 확인 (오류면 이유 그대로) */
+(function () {
+function E(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function pop() {
+var el = document.getElementById('rt-pop'); if (el) return el;
+el = document.createElement('div'); el.id = 'rt-pop'; el.className = 'dia-modal'; el.setAttribute('onclick', 'if(event.target===this)railTestClose()');
+el.innerHTML = '<div class="dia-dialog" style="max-width:420px;width:100%"><div class="dia-dialog-title">KTX·일반 시간표 시험</div>'
++ '<div style="display:flex;gap:8px;margin:6px 0"><input id="rt-a" class="ps-in ps-txt" value="서울" aria-label="출발역" style="flex:1"><input id="rt-b" class="ps-in ps-txt" value="대전" aria-label="도착역" style="flex:1"></div>'
++ '<button type="button" class="ps-btn ps-main" onclick="railTestRun()">조회</button>'
++ '<div id="rt-out" style="margin-top:10px;font-size:13px;line-height:1.55;max-height:46vh;overflow:auto"></div>'
++ '<div class="dia-dialog-actions"><button type="button" class="dia-text-btn" onclick="railTestClose()">닫기</button></div></div>';
+document.body.appendChild(el); return el;
+}
+window.railTestOpen = function () { pop().classList.add('active'); };
+window.railTestClose = function () { var el = document.getElementById('rt-pop'); if (el) el.classList.remove('active'); };
+window.railTestRun = function () {
+var a = document.getElementById('rt-a').value.trim(), b = document.getElementById('rt-b').value.trim(), out = document.getElementById('rt-out');
+out.textContent = '조회 중…'; var t0 = Date.now();
+dstRequest({ rail: { from: a, to: b } }, function (r) {
+var ms = Date.now() - t0;
+if (!r || !r.success) { out.innerHTML = '<b style="color:#d92d20">실패</b> (' + ms + 'ms)<br>' + E((r && (r.message || r.error)) || '응답 없음') + (r && r.note ? '<br>' + E(r.note) : ''); return; }
+var L = r.trains || [];
+out.innerHTML = '<b style="color:#12a150">성공</b> (' + ms + 'ms) · ' + L.length + '대' + (r.note ? '<br>' + E(r.note) : '') + '<br>' + L.map(function (x) { return E(x.dep) + ' → ' + E(x.arr) + ' · ' + E(x.grade) + ' ' + E(x.no); }).join('<br>');
+});
+};
+})();
 </script>
 </body>
 </html>
