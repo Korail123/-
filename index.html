@@ -38406,7 +38406,7 @@ var o = window.openDstNet; if (typeof o === 'function') window.openDstNet = func
      다음 자료가 오면 1.5초에 걸쳐 새 위치로 이어 붙임 (자료 없이 너무 멀리 가지 않게 상한)
    - 서버가 아직 positions를 모르면(배포 전) 아무것도 안 보이고 5분 뒤 다시 확인 · 지연(분)은 이 자료에 없어 표시 안 함 */
 (function () {
-var T = 0, busy = false, off = 0, trains = {}, els = {}, raf = 0, lastFrame = 0, selKey = '', follow = false;
+var T = 0, busy = false, off = 0, tries = 0, lastErr = '', trains = {}, els = {}, raf = 0, lastFrame = 0, selKey = '', follow = false;
 function box() { return document.getElementById('dnm-trains'); }
 var nbCache = {};
 function nbOf(lid) {
@@ -38560,11 +38560,12 @@ return Object.keys(cnt).map(Number).sort(function (a, b) { var pa = KR.indexOf(a
 function poll() {
 var p = document.getElementById('dst-net-panel');
 if (!p || !p.classList.contains('active') || document.hidden || busy || Date.now() < off) return;
-var ids = wanted(); if (!ids.length) return;
-busy = true;
+var ids = wanted(); if (!ids.length) { if (++tries < 20) setTimeout(poll, 500); return; }   /* TRAIN-EMPTY-001: 노선도가 아직 안 그려졌으면(첫 0.2초) 0.5초 뒤 다시 — 예전엔 다음 조회(15초)까지 빈 화면 */
+tries = 0; busy = true;
 dstRequest({ positions: ids }, function (d) {
 busy = false;
-if (!d || !d.success || !d.positions || typeof d.positions !== 'object') { off = Date.now() + 5 * 60000; return; }   /* 서버 준비 전 · 오류 */
+if (!d || !d.success || !d.positions || typeof d.positions !== 'object') { off = Date.now() + 30000; lastErr = (d && (d.message || d.errorCode)) || '응답 없음'; return; }   /* TRAIN-EMPTY-001: 실패하면 5분이 아니라 30초 뒤 다시 */
+lastErr = '';   /* 서버 준비 전 · 오류 */
 var now = {}, t0 = Date.now();
 Object.keys(d.positions).forEach(function (lid) {
 (d.positions[lid] || []).forEach(function (r) {
@@ -38598,8 +38599,9 @@ window.dnmTrainFollow = function () { follow = !follow; sheet(); if (follow) cen
 function center() { var t = trains[selKey]; if (!t || t.cx == null) return; DNM.tx = DNM.W / 2 - t.cx * DNM.k; DNM.ty = DNM.H * 0.42 - t.cy * DNM.k; dnmApply(false); }
 setInterval(function () { if (follow && selKey) center(); }, 1000);
 window.dnmLiveDraw = function () { draw(); kick(); };
+window.dnmLiveState = function () { return { trains: Object.keys(trains).length, off: off > Date.now() ? Math.round((off - Date.now()) / 1000) + '초 뒤 재시도' : '', lastErr: lastErr, lines: wanted() }; };   /* TRAIN-EMPTY-001: 진단용 */
 var oA = window.dnmApply; if (typeof oA === 'function') window.dnmApply = function () { var r = oA.apply(this, arguments); try { draw(); kick(); } catch (e) {} return r; };
-var oO = window.openDstNet; if (typeof oO === 'function') window.openDstNet = function () { var r = oO.apply(this, arguments); nbCache = {}; clearInterval(T); setTimeout(poll, 200); T = setInterval(poll, 15000); return r; };
+var oO = window.openDstNet; if (typeof oO === 'function') window.openDstNet = function () { var r = oO.apply(this, arguments); nbCache = {}; clearInterval(T); off = 0; tries = 0; setTimeout(poll, 200); T = setInterval(poll, 15000); return r; };
 var oC = window.closeDstNet; if (typeof oC === 'function') window.closeDstNet = function () { clearInterval(T); if (raf) cancelAnimationFrame(raf); raf = 0; return oC.apply(this, arguments); };
 document.addEventListener('visibilitychange', function () { if (!document.hidden) { setTimeout(poll, 1000); kick(); } });
 })();
