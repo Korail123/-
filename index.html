@@ -38933,9 +38933,24 @@ return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.atan2(b[1] - a[
 }
 function E(t) { return typeof dstEsc === 'function' ? dstEsc(t) : String(t == null ? '' : t).replace(/[&<>"]/g, ''); }
 function col(gr) { gr = String(gr || ''); return /산천/.test(gr) ? '#0f8a8f' : /이음/.test(gr) ? '#1d9a6c' : /KTX/.test(gr) ? '#1f4e9c' : /새마을/.test(gr) ? '#c8102e' : /무궁화/.test(gr) ? '#e8731a' : /청춘/.test(gr) ? '#5b8f22' : /마음/.test(gr) ? '#6b4fa0' : '#5b6472'; }
-function icon(gr) {   /* 후보 2번 '고속 실루엣' — 흰 몸통 · 등급 색 띠 · 검은 앞유리, 앞(오른쪽)이 달리는 쪽 */
-var x = /KTX/.test(gr || ''), L = x ? 36 : 30, n = x ? 14 : 10, k = x ? 6 : 4, c = col(gr);
-return '<svg width="' + (L + 4) + '" height="15" viewBox="0 0 ' + (L + 4) + ' 15" aria-hidden="true"><path d="M1 2h' + (L - 14) + 'c8 0 ' + n + ' 3 ' + n + ' 5.5s-' + k + ' 5.5-' + n + ' 5.5h-' + (L - 14) + 'a1.5 1.5 0 0 1-1.5-1.5v-8a1.5 1.5 0 0 1 1.5-1.5z" fill="#fff" stroke="#c9d2de" stroke-width="1"/><path d="M1.5 9.5h' + (L - 12) + '" stroke="' + c + '" stroke-width="3"/><path d="M' + (L - 11) + ' 4q5 3.5 0 7" stroke="#1d2b3f" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>';
+function short(gr) { gr = String(gr || ''); return /산천/.test(gr) ? 'KTX-산천' : /이음/.test(gr) ? 'KTX-이음' : /청룡/.test(gr) ? 'KTX-청룡' : /KTX/.test(gr) ? 'KTX' : /새마을/.test(gr) ? (/ITX/.test(gr) ? 'ITX새마을' : '새마을호') : /청춘/.test(gr) ? 'ITX청춘' : /마음/.test(gr) ? 'ITX마음' : /무궁화/.test(gr) ? '무궁화호' : /누리로/.test(gr) ? '누리로' : gr.slice(0, 5) || '열차'; }
+function mix(c, f) { var n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, m = function (v) { return Math.max(0, Math.min(255, Math.round(f > 1 ? v + (255 - v) * (f - 1) : v * f))); }; return '#' + ((1 << 24) + (m(r) << 16) + (m(g) << 8) + m(b)).toString(16).slice(1); }
+var IC = {};
+function icon(gr, left) {   /* RAIL-ICON-002: 사용자 그림 — 마시멜로 캡슐(연한 등급색 몸통 · 진한 테두리 · 눈 · 분홍 볼 · 웃는 입) 안에 'KTX' · 'ITX새마을' 등 글자
+   글자가 늘 바로 읽히게 돌리지 않고, 왼쪽으로 가면 얼굴만 왼쪽에 그림 */
+var t = short(gr), k = t + (left ? 'L' : 'R'); if (IC[k]) return IC[k];
+var c = col(gr), pale = mix(c, 1.75), dk = mix(c, 0.55), w = 0;
+for (var i = 0; i < t.length; i++) w += /[가-힣]/.test(t[i]) ? 8.2 : /[A-Z]/.test(t[i]) ? 6 : 4.4;
+var L = Math.round(w + 22), tx = left ? 16 + w / 2 : 5 + w / 2, fx = left ? 0 : L;   /* fx = 얼굴 쪽 끝 */
+var d = left ? 1 : -1, E2 = function (v) { return (fx + d * v).toFixed(1); };
+var svg = '<svg viewBox="-2 -1 ' + (L + 4) + ' 19" width="' + (L + 4) + '" height="19" aria-hidden="true">'
++ '<rect x="0" y="1" width="' + L + '" height="15" rx="7.5" fill="' + pale + '" stroke="' + c + '" stroke-width="1.8"/>'
++ '<text x="' + tx.toFixed(1) + '" y="11.6" text-anchor="middle" font-size="9" font-weight="800" font-style="normal" fill="' + dk + '" font-family="-apple-system,BlinkMacSystemFont,\'Apple SD Gothic Neo\',\'Noto Sans KR\',sans-serif">' + t + '</text>'
++ '<circle cx="' + E2(7) + '" cy="6.4" r="1.3" fill="' + dk + '"/><circle cx="' + E2(7) + '" cy="10.6" r="1.3" fill="' + dk + '"/>'
++ '<ellipse cx="' + E2(10.5) + '" cy="3.9" rx="1.4" ry=".9" fill="#ffa3b8"/><ellipse cx="' + E2(10.5) + '" cy="13.1" rx="1.4" ry=".9" fill="#ffa3b8"/>'
++ '<path d="M' + E2(4) + ' 7.2q' + (-d * 1.3) + ' 1.3 0 2.6" stroke="' + dk + '" stroke-width="1.1" fill="none" stroke-linecap="round"/>'
++ '</svg>';
+return (IC[k] = svg);
 }
 function nowMin(ymd) {   /* 한국 시각, 자료 날짜 자정부터 분 */
 var k = new Date(Date.now() + 9 * 3600000), d0 = Date.UTC(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8));
@@ -38983,9 +38998,9 @@ if (sx < -60 || sx > DNM.W + 60 || sy < -30 || sy > DNM.H + 30) return;
 var s = t.s, fwd = s[q.j] && s[q.i] && C[t.cid].ch[s[q.j][0]] < C[t.cid].ch[s[q.i][0]], hd = Math.round(p[2] + (fwd ? 180 : 0));
 var el = els[key];
 if (!el) { el = document.createElement('button'); el.type = 'button'; el.className = 'dnm-tr2 rl'; el.setAttribute('data-k', key); el.addEventListener('click', function (ev) { ev.preventDefault(); dnmTrainSheet(key); }); b.appendChild(el); els[key] = el; }
-var h = '<i class="dnm-ic">' + icon(t.g) + '</i><span style="--c:' + col(t.g) + '">' + E(/KTX/.test(t.g) ? 'KTX' : /새마을/.test(t.g) ? '새마을' : /무궁화/.test(t.g) ? '무궁화' : /청춘/.test(t.g) ? 'ITX청춘' : /마음/.test(t.g) ? 'ITX마음' : t.g.slice(0, 4)) + ' ' + E(t.no) + '</span>';
+var lf = Math.cos(hd * Math.PI / 180) < -0.05, h = '<i class="dnm-ic">' + icon(t.g, lf) + '</i><span style="--c:' + col(t.g) + '">' + E(t.no) + '</span>';
 if (el._h !== h) { el.innerHTML = h; el._h = h; el.setAttribute('aria-label', t.g + ' ' + t.no + ' · 시간표 기준 위치(지연 미반영) · 눌러서 자세히'); }
-var ic = el.firstChild, r = 'rotate(' + hd + 'deg)' + (Math.cos(hd * Math.PI / 180) < -0.05 ? ' scaleY(-1)' : ''); if (ic && ic._r !== r) { ic.style.transform = r; ic._r = r; }
+
 el.classList.toggle('sel', key === sel);
 el.style.transform = 'translate(' + (sx - 26).toFixed(1) + 'px,' + (sy - 17).toFixed(1) + 'px)';
 el.style.zIndex = key === sel ? 3 : 2;
@@ -39054,6 +39069,7 @@ window.dnmRailLiveState = function () { var n = 0; Object.keys(trains).forEach(f
 <style id="dnm-rail-live-css">
 #dst-net-panel .dnm-tr2.rl span{background:#fff;color:#1d2b3f;border:1.5px dashed var(--c)}
 #dst-net-panel #dnm-trs-rl .dnm-ic svg{transform:none}
+#dst-net-panel .dnm-tr2.rl .dnm-ic{height:auto}#dst-net-panel .dnm-tr2.rl span{margin-top:-2px}
 #dst-net-panel .dnm-tr2.rl.sel span{background:#1d2b3f;color:#fff}
 #dst-net-panel .rl-warn{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;background:#fff4e5;border:1.5px solid #f0a33a;color:#7a3e00}
 #dst-net-panel .rl-warn b{font-size:15.5px;color:#b54708}#dst-net-panel .rl-warn span{font-size:13px;line-height:1.4}
