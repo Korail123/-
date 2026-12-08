@@ -38310,6 +38310,7 @@ var z = Math.round(Math.log2(kx * k * 360 / 256 * dpr));
 if (z < 7) { box.innerHTML = ''; cache = {}; svg.classList.remove('dnm-on-map', 'dnm-on-vw'); at.textContent = ''; var gl = document.getElementById('dnm-gl'); if (gl) gl.style.visibility = 'hidden'; return; }
 var gl2 = document.getElementById('dnm-gl'); if (gl2) gl2.style.visibility = '';
 try { window.dnmGlSync && dnmGlSync(); } catch (e) {}
+if (window.DNM_GL_WAIT) { box.innerHTML = ''; cache = {}; svg.classList.remove('dnm-on-map', 'dnm-on-vw'); at.textContent = ''; return; }   /* MAP-FLIP-001: 새 지도를 불러오는 동안엔 다른 지도를 잠깐 띄웠다 바꾸지 않음 */
 if (window.DNM_GL_ON) { box.innerHTML = ''; cache = {}; svg.classList.add('dnm-on-map', 'dnm-on-vw'); at.textContent = '© OpenFreeMap © OpenMapTiles © OpenStreetMap 기여자'; try { osmLines(); } catch (e) {} return; }   /* OSM-MAP-002: 새 지도가 그려지면 그림 지도는 안 받음 */
 var vw = useVw(), tpl = vw ? VW : ST;
 z = Math.min(vw ? 19 : 13, z);   /* 예비 지도(Esri)는 한국 14단계부터 비어 있음 → 13단계 그림을 늘려 씀 */
@@ -38718,15 +38719,16 @@ return [p[0], p[1], dx || dy ? Math.atan2(dy, dx) * 180 / Math.PI : null];
 (function () {
 var V = 'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl', ST = 'https://tiles.openfreemap.org/styles/bright';
 var state = '', map = null, div = null;
-function fail() { state = 'fail'; window.DNM_GL_ON = false; if (div) div.style.display = 'none'; try { dnmTiles(); } catch (e) {} }
+function fail() { state = 'fail'; window.DNM_GL_ON = false; window.DNM_GL_WAIT = false; if (div) div.style.display = 'none'; try { dnmTiles(); } catch (e) {} }
 function start() {
-if (state) return; state = 'load';
+if (state) return; state = 'load'; window.DNM_GL_WAIT = true;
 var stage = document.getElementById('dnm-stage'); if (!stage) { state = 'fail'; return; }
-var t = setTimeout(function () { if (state !== 'ready') fail(); }, 8000);
+var t = setTimeout(function () { if (state !== 'ready') fail(); }, 15000);
 var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = V + '.css'; document.head.appendChild(css);
 var js = document.createElement('script'); js.src = V + '.js'; js.async = true;
 js.onerror = function () { clearTimeout(t); fail(); };
 js.onload = function () {
+if (state === 'fail') return;   /* MAP-FLIP-001: 늦게 도착하면 무시(지도가 두 번 바뀌지 않게) */
 try {
 if (!window.maplibregl || (maplibregl.supported && !maplibregl.supported())) { clearTimeout(t); fail(); return; }
 div = document.createElement('div'); div.id = 'dnm-gl'; div.className = 'dnm-gl'; div.setAttribute('aria-hidden', 'true');
@@ -38735,6 +38737,7 @@ var c = view();
 map = new maplibregl.Map({ container: div, style: ST, center: c ? c.center : [127, 37.55], zoom: c ? c.zoom : 11, interactive: false, attributionControl: false, fadeDuration: 0, pixelRatio: Math.min(2, window.devicePixelRatio || 1) });
 map.on('error', function () {});
 map.on('load', function () {
+if (state === 'fail') { try { map.remove(); div.remove(); } catch (e) {} return; }
 try {
 map.getStyle().layers.forEach(function (l) {
 var sl = l['source-layer'];
@@ -38742,7 +38745,7 @@ if (sl === 'transportation_name' || sl === 'housenumber' || /rail/.test(l.id)) {
 if (l.type === 'symbol' && l.layout && l.layout['text-field']) map.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:ko'], ['get', 'name']]);
 });
 } catch (e) {}
-clearTimeout(t); state = 'ready'; window.DNM_GL_ON = true; sync(); try { dnmTiles(); } catch (e) {}
+clearTimeout(t); state = 'ready'; window.DNM_GL_ON = true; window.DNM_GL_WAIT = false; sync(); try { dnmTiles(); } catch (e) {}
 });
 } catch (e) { clearTimeout(t); fail(); }
 };
@@ -38764,6 +38767,7 @@ div.style.display = c.zoom < 6 ? 'none' : '';
 try { if (DNM.W !== lw || DNM.H !== lh) { lw = DNM.W; lh = DNM.H; map.resize(); } map.jumpTo(c); if (map.redraw) map.redraw(); } catch (e) {}
 }
 window.dnmGlSync = function () { if (!state) start(); else sync(); };
+setTimeout(function () { try { if (state) return; var l = document.createElement('link'); l.rel = 'prefetch'; l.as = 'script'; l.href = V + '.js'; document.head.appendChild(l); var c = document.createElement('link'); c.rel = 'prefetch'; c.as = 'style'; c.href = V + '.css'; document.head.appendChild(c); } catch (e) {} }, 8000);   /* MAP-FLIP-001: 앱이 한가할 때 지도 프로그램을 미리 받아 둠 → 노선도를 처음 열 때 빨리 뜸 */
 })();
 </script>
 <style id="access-log-css">/* ACCESS-LOG-001: 관리자 '접속 이력 확인' */
