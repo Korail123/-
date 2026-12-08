@@ -28037,6 +28037,7 @@ html.ui-dark #dst-net-panel .dnm-gl{filter:brightness(.7) contrast(.95)}
 #dst-net-panel .dnm-tr2.sel .dnm-ic svg{transform:scale(1.25)}
 #dst-net-panel .dnm-tr2.sel span{background:#2f6fd6}
 #dst-net-panel .dnm-tr2.moved .dnm-ic{opacity:.92}
+#dst-net-panel .dnm-live-msg{position:absolute;left:50%;transform:translateX(-50%);bottom:30px;z-index:7;max-width:86%;background:rgba(17,24,39,.86);color:#fff;font-size:12.5px;font-weight:700;padding:7px 12px;border-radius:12px;text-align:center;pointer-events:none}
 #dst-net-panel .dnm-trs{position:absolute;left:0;right:0;bottom:0;z-index:8;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -8px 24px rgba(16,40,80,.16);padding:14px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
 #dst-net-panel .dnm-trs[hidden]{display:none}
 #dst-net-panel .dnm-trs-h{display:flex;align-items:center;gap:12px}
@@ -38408,6 +38409,12 @@ var o = window.openDstNet; if (typeof o === 'function') window.openDstNet = func
 (function () {
 var T = 0, busy = false, off = 0, tries = 0, lastErr = '', trains = {}, els = {}, raf = 0, lastFrame = 0, selKey = '', follow = false;
 function box() { return document.getElementById('dnm-trains'); }
+function msg(t) {   /* TRAIN-MSG-001: 열차가 안 보일 때 이유를 지도 위에 작게 */
+var st = document.getElementById('dnm-stage'); if (!st) return; var m = document.getElementById('dnm-live-msg');
+if (!t) { if (m) m.remove(); return; }
+if (!m) { m = document.createElement('div'); m.id = 'dnm-live-msg'; m.className = 'dnm-live-msg'; m.setAttribute('role', 'status'); st.appendChild(m); }
+m.textContent = t;
+}
 var nbCache = {};
 function nbOf(lid) {
 if (nbCache[lid]) return nbCache[lid];
@@ -38564,8 +38571,8 @@ var ids = wanted(); if (!ids.length) { if (++tries < 20) setTimeout(poll, 500); 
 tries = 0; busy = true;
 dstRequest({ positions: ids }, function (d) {
 busy = false;
-if (!d || !d.success || !d.positions || typeof d.positions !== 'object') { off = Date.now() + 30000; lastErr = (d && (d.message || d.errorCode)) || '응답 없음'; return; }   /* TRAIN-EMPTY-001: 실패하면 5분이 아니라 30초 뒤 다시 */
-lastErr = '';   /* 서버 준비 전 · 오류 */
+if (!d || !d.success || !d.positions || typeof d.positions !== 'object') { off = Date.now() + 30000; lastErr = (d && (d.message || d.errorCode)) || '응답 없음'; msg('실시간 열차를 못 받았어요 · ' + lastErr + ' · 30초 뒤 다시'); return; }   /* TRAIN-EMPTY-001: 실패하면 5분이 아니라 30초 뒤 다시 */
+lastErr = ''; var tot = 0; Object.keys(d.positions).forEach(function (l) { tot += (d.positions[l] || []).length; }); msg(tot ? '' : '지금 이 화면 노선들의 실시간 열차 정보가 비어 있어요 (서울시 실시간 정보)');   /* 서버 준비 전 · 오류 */
 var now = {}, t0 = Date.now();
 Object.keys(d.positions).forEach(function (lid) {
 (d.positions[lid] || []).forEach(function (r) {
@@ -38760,6 +38767,7 @@ var sl = l['source-layer'];
 if (sl === 'transportation_name' || sl === 'housenumber' || /rail/.test(l.id) || /minor-casing|service-track-casing|(^|-)path($|-)/.test(l.id)) {   /* MAP-ROAD-001: 골목길 회색 테두리 · 오솔길(점선)도 빼서 흰 골목만 은은하게 */
  map.setLayoutProperty(l.id, 'visibility', 'none'); return; }   /* 도로 이름 · 번지 빼기 · 지도 자체 철길(회색)도 빼고 철도비서 노선 색 선만 */
 if (l.type === 'symbol' && l.layout && l.layout['text-field']) map.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:ko'], ['get', 'name']]);
+if (sl === 'poi') { var f0 = map.getFilter(l.id); map.setFilter(l.id, f0 ? ['all', f0, ['!=', ['get', 'class'], 'bus']] : ['!=', ['get', 'class'], 'bus']); }   /* MAP-BUS-001: 버스정류장 · 버스터미널 표시 빼기 */
 });
 } catch (e) {}
 clearTimeout(t); state = 'ready'; window.DNM_GL_ON = true; window.DNM_GL_WAIT = false; sync(); try { dnmTiles(); } catch (e) {}
