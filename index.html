@@ -38528,7 +38528,7 @@ function draw() {
 var b = box(); if (!b || !DNM.W) return;
 var k = DNM.k, show = k >= (DNM.k0 || 1) * 1.15, seen = {}, now = Date.now(), pl = [];
 if (show) Object.keys(trains).forEach(function (key) {
-var t = trains[key]; if (DNM.hide[t.lid]) return;
+var t = trains[key]; if (DNM.hide[t.lid]) return; if (window.dnmRouteKeep && !dnmRouteKeep(t)) return;   /* DNM-PLAN-004: 경로 안내 중엔 안내 구간을 달리는 열차만 */
 var p = posAt(t, now); if (window.dnmRailSnap && !(t.g && t.g.R)) p = dnmRailSnap(t.lid, p[0], p[1]);   /* TRAIN-SNAP-001: 선로 길을 못 찾아 직선으로 가는 열차도 그린 선로 위에 */
 var sx = p[0] * k + DNM.tx, sy = p[1] * k + DNM.ty; if (sx < -60 || sx > DNM.W + 60 || sy < -30 || sy > DNM.H + 30) return;
 var el = els[key];
@@ -39203,11 +39203,16 @@ if (!savedHide) savedHide = JSON.parse(JSON.stringify(DNM.hide || {}));
 var h = {}; DNM.net.lines.forEach(function (L) { if (!keep[+L.id]) h[L.id] = 1; }); DNM.hide = h;
 try { dnmChips(); } catch (e) {}
 }
-function restore() { if (savedHide) { DNM.hide = savedHide; savedHide = null; try { dnmChips(); dnmApply(true); } catch (e) {} } }
+function keep(route) {   /* DNM-PLAN-004: 노선별 안내 구간 역 이름 → 열차가 지금 있는 두 역이 모두 그 구간 안이면 보임 */
+var m = {}; route.forEach(function (g) { var L = +g.lineId; if (!L) return; m[L] = m[L] || {}; (g.stations || [g.from, g.to]).forEach(function (n) { n = typeof n === 'string' ? n : (n && n.name) || ''; if (!n) return; m[L][n] = 1; try { var o = dnmFind(n, g.lineId); if (o && o.name) m[L][o.name] = 1; } catch (e) {} }); });
+window.dnmRouteKeep = function (t) { var S = m[+t.lid], g = t.g || {}; if (!S) return false; return !!(S[g.A] && (S[g.B] || !g.B)); };
+try { window.dnmLiveDraw && dnmLiveDraw(); } catch (e) {}
+}
+function restore() { window.dnmRouteKeep = null; try { window.dnmLiveDraw && dnmLiveDraw(); } catch (e) {} if (savedHide) { DNM.hide = savedHide; savedHide = null; try { dnmChips(); dnmApply(true); } catch (e) {} } }
 function showRoute() {   /* 고른 열차의 경로를 노선도에 표시 */
 if (!on || !window.dstHero || !dstHero.f || !dstHero.f.route || !dstHero.f.route.length) return;
 var k = JSON.stringify(dstHero.f.route.map(function (g) { return [g.line, g.from, g.to]; })); if (k === lastR) return; lastR = k;
-DNM.route = dstHero.f.route; only(dstHero.f.route); try { dnmRouteBar(); if (DNM.net) { dnmDraw(); dnmFit(dnmRouteNames()); } } catch (e) {}
+DNM.route = dstHero.f.route; only(dstHero.f.route); keep(dstHero.f.route); try { dnmRouteBar(); if (DNM.net) { dnmDraw(); dnmFit(dnmRouteNames()); } } catch (e) {}
 }
 window.dnmPlanClose = function () {
 unmount(); DNM.route = null; try { dnmRouteBar(); if (DNM.net) dnmDraw(); } catch (e) {}
