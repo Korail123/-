@@ -2406,7 +2406,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
   <h1><span class="page-heading-icon" aria-hidden="true"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="근무그룹" alt="" decoding="async"></span> 근무그룹</h1>
   <div class="sch-head" style="margin-bottom:10px;">
     <button type="button" class="sch-nav plain" onclick="changeGroupWeek(-1)">◀&#xFE0E;</button>
-    <div id="group-calendar-title" class="sch-title" style="font-size:clamp(11px,3.4vw,15px);cursor:pointer;touch-action:manipulation" title="한 번 누르면 이번 주, 길게 누르면 연/월 선택"></div>
+    <div id="group-calendar-title" class="sch-title" style="font-size:clamp(11px,3.4vw,15px);cursor:pointer;touch-action:manipulation" title="누르면 달력에서 시작일 · 종료일 보기"></div>
     <button type="button" class="sch-nav plain" onclick="changeGroupWeek(1)">▶&#xFE0E;</button>
   </div>
   <div id="group-status" class="status-message" style="margin-top:0"></div>
@@ -10915,7 +10915,7 @@ longPressed = false;
 return;
 }
 if (target === 'schedule') goToday();
-else if (target === 'group') goGroupThisWeek();
+else if (target === 'group') { calendarPickerTarget = 'group'; openCalendarMonthPicker('group'); }   /* GRP-RANGE-001: 근무그룹 제목 누르면 달력(시작일 · 종료일 표시) */
 else {
 var t = todayKST();
 vacYear = t.y;
@@ -37266,7 +37266,7 @@ function el() {
  p.onclick = function (e) { if (e.target === p) close(); };
  p.innerHTML = '<div class="dia-dialog ns-dialog wbg-glass wbg-pop"><div class="dia-dialog-title">날짜 고르기</div>' +
   '<div class="cbdp-nav"><button type="button" aria-label="이전 달" onclick="cbDpMove(-1)">◀&#xFE0E;</button><b id="cbdp-m"></b><button type="button" aria-label="다음 달" onclick="cbDpMove(1)">▶&#xFE0E;</button></div>' +
-  '<div class="cbdp-g" id="cbdp-g"></div><div class="dia-dialog-actions"><button type="button" class="dia-text-btn" onclick="cbDpPick(-1)">오늘</button><button type="button" class="dia-text-btn" onclick="cbDpClose()">닫기</button></div></div>';
+  '<div id="cbdp-rg" class="cbdp-rg" hidden></div><div class="cbdp-g" id="cbdp-g"></div><div class="dia-dialog-actions"><button type="button" class="dia-text-btn" onclick="cbDpPick(-1)">오늘</button><button type="button" class="dia-text-btn" onclick="cbDpClose()">닫기</button></div></div>';
  document.body.appendChild(p); swipe(p); return p;
 }
 function swipe(p) {   /* UI-002 ③: 달력을 왼쪽으로 밀면 다음 달, 오른쪽이면 지난 달 */
@@ -37285,10 +37285,15 @@ function render() {
  for (var i = 0; i < fd; i++) h += "<div></div>";
  for (var d = 1; d <= ld; d++) {
   var dt = new Date(Y, M, d), dw = dt.getDay(), hol = (typeof holidayName === "function") ? holidayName(Y, M, d) : "";
-  var c = "cbdp-d" + ((dw === 0 || hol) ? " sun" : dw === 6 ? " sat" : "") + (Y === t.y && M === t.m && d === t.d ? " today" : "") + (cur.getFullYear() === Y && cur.getMonth() === M && cur.getDate() === d ? " on" : "");
-  h += '<button type="button" class="' + c + '"' + (dt < RS_START_DATE ? " disabled" : "") + ' onclick="cbDpPick(' + d + ')">' + d + "</button>";
+  var rgS = TG === 'grp' && typeof groupWeekStart !== 'undefined' && groupWeekStart ? new Date(groupWeekStart.getFullYear(), groupWeekStart.getMonth(), groupWeekStart.getDate()) : null, rgE = rgS ? new Date(rgS.getFullYear(), rgS.getMonth(), rgS.getDate() + 6) : null;   /* GRP-RANGE-001 */
+  var inR = rgS && dt >= rgS && dt <= rgE, isS = inR && +dt === +rgS, isE = inR && +dt === +rgE;
+  var c = "cbdp-d" + ((dw === 0 || hol) ? " sun" : dw === 6 ? " sat" : "") + (Y === t.y && M === t.m && d === t.d ? " today" : "") + (!rgS && cur.getFullYear() === Y && cur.getMonth() === M && cur.getDate() === d ? " on" : "") + (inR ? " rng" : "") + (isS ? " rs" : "") + (isE ? " re" : "");
+  h += '<button type="button" class="' + c + '"' + (dt < RS_START_DATE ? " disabled" : "") + ' onclick="cbDpPick(' + d + ')">' + d + (isS ? '<small>시작</small>' : isE ? '<small>종료</small>' : '') + "</button>";
  }
  document.getElementById("cbdp-g").innerHTML = h;
+ var rb = document.getElementById("cbdp-rg"), pp = document.getElementById("cbdp-panel"); if (pp) pp.classList.toggle("cbdp-grp", TG === 'grp');
+ if (rb) { if (TG === 'grp' && typeof groupWeekStart !== 'undefined' && groupWeekStart) { var s0 = groupWeekStart, e0 = new Date(s0.getFullYear(), s0.getMonth(), s0.getDate() + 6), f = function (x) { return (x.getMonth() + 1) + '월 ' + x.getDate() + '일(' + "일월화수목금토".charAt(x.getDay()) + ')'; };
+  rb.innerHTML = '<span><i>시작일</i><b>' + f(s0) + '</b></span><em>~</em><span><i>종료일</i><b>' + f(e0) + '</b></span>'; rb.hidden = false; } else rb.hidden = true; }
 }
 var TG = 'cb', CUR = null, PK = null;   /* UI-002 ③ */
 window.cbDpOpenFor = function (tg, cur, pick) { TG = tg; CUR = cur; PK = pick; Y = cur.getFullYear(); M = cur.getMonth(); el(); render(); document.getElementById("cbdp-panel").classList.add("active"); };
@@ -39594,5 +39599,21 @@ requestAnimationFrame(frame);
 window.hgThemeState = function () { return { ok: ok, W: W, H: H, S: S, OX: OX, OY: OY }; };
 })();
 </script>
+<style id="grp-range-css">/* GRP-RANGE-001: 근무그룹 달력 — 보고 있는 주의 시작일 · 종료일 띠 표시 */
+#cbdp-panel .cbdp-rg{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 10px;padding:8px 10px;border-radius:12px;background:rgba(47,128,237,.08)}
+#cbdp-panel .cbdp-rg span{display:flex;flex-direction:column;align-items:center;line-height:1.25}
+#cbdp-panel .cbdp-rg i{font-style:normal;font-size:11px;font-weight:800;opacity:.65}
+#cbdp-panel .cbdp-rg b{font-size:14px;font-weight:900}
+#cbdp-panel .cbdp-rg em{font-style:normal;font-weight:900;opacity:.5}
+#cbdp-panel.cbdp-grp .cbdp-g{column-gap:0}
+html:not(#c1x1):not(#c1x2):not(#c1x3):not(#c1x4):not(#c1x5):not(#c1x6):not(#c1x7):not(#c1x8):not(#c1x9):not(#c1x10):not(#c1x11):not(#c1x12):not(#c1x13):not(#c1x14):not(#c1x15):not(#c1x16):not(#c1x17):not(#c1x18):not(#c1x19):not(#c1x20):not(#c1x21):not(#c1x22):not(#c1x23):not(#c1x24):not(#c1x25):not(#c1x26):not(#c1x27):not(#c1x28):not(#c1x29):not(#c1x30):not(#c1x31):not(#c1x32):not(#c1x33):not(#c1x34):not(#c1x35):not(#c1x36):not(#c1x37):not(#c1x38):not(#c1x39):not(#c1x40) body #cbdp-panel .cbdp-d.rng{background:rgba(47,128,237,.15)!important;border-radius:0!important;position:relative}
+html:not(#c1x1):not(#c1x2):not(#c1x3):not(#c1x4):not(#c1x5):not(#c1x6):not(#c1x7):not(#c1x8):not(#c1x9):not(#c1x10):not(#c1x11):not(#c1x12):not(#c1x13):not(#c1x14):not(#c1x15):not(#c1x16):not(#c1x17):not(#c1x18):not(#c1x19):not(#c1x20):not(#c1x21):not(#c1x22):not(#c1x23):not(#c1x24):not(#c1x25):not(#c1x26):not(#c1x27):not(#c1x28):not(#c1x29):not(#c1x30):not(#c1x31):not(#c1x32):not(#c1x33):not(#c1x34):not(#c1x35):not(#c1x36):not(#c1x37):not(#c1x38):not(#c1x39):not(#c1x40) body #cbdp-panel .cbdp-d.rs,html:not(#c1x1):not(#c1x2):not(#c1x3):not(#c1x4):not(#c1x5):not(#c1x6):not(#c1x7):not(#c1x8):not(#c1x9):not(#c1x10):not(#c1x11):not(#c1x12):not(#c1x13):not(#c1x14):not(#c1x15):not(#c1x16):not(#c1x17):not(#c1x18):not(#c1x19):not(#c1x20):not(#c1x21):not(#c1x22):not(#c1x23):not(#c1x24):not(#c1x25):not(#c1x26):not(#c1x27):not(#c1x28):not(#c1x29):not(#c1x30):not(#c1x31):not(#c1x32):not(#c1x33):not(#c1x34):not(#c1x35):not(#c1x36):not(#c1x37):not(#c1x38):not(#c1x39):not(#c1x40) body #cbdp-panel .cbdp-d.re{background:#2f80ed!important;color:#fff!important;-webkit-text-fill-color:#fff!important;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+html:not(#c1x1):not(#c1x2):not(#c1x3):not(#c1x4):not(#c1x5):not(#c1x6):not(#c1x7):not(#c1x8):not(#c1x9):not(#c1x10):not(#c1x11):not(#c1x12):not(#c1x13):not(#c1x14):not(#c1x15):not(#c1x16):not(#c1x17):not(#c1x18):not(#c1x19):not(#c1x20):not(#c1x21):not(#c1x22):not(#c1x23):not(#c1x24):not(#c1x25):not(#c1x26):not(#c1x27):not(#c1x28):not(#c1x29):not(#c1x30):not(#c1x31):not(#c1x32):not(#c1x33):not(#c1x34):not(#c1x35):not(#c1x36):not(#c1x37):not(#c1x38):not(#c1x39):not(#c1x40) body #cbdp-panel .cbdp-d.rs{border-radius:10px 0 0 10px!important}
+html:not(#c1x1):not(#c1x2):not(#c1x3):not(#c1x4):not(#c1x5):not(#c1x6):not(#c1x7):not(#c1x8):not(#c1x9):not(#c1x10):not(#c1x11):not(#c1x12):not(#c1x13):not(#c1x14):not(#c1x15):not(#c1x16):not(#c1x17):not(#c1x18):not(#c1x19):not(#c1x20):not(#c1x21):not(#c1x22):not(#c1x23):not(#c1x24):not(#c1x25):not(#c1x26):not(#c1x27):not(#c1x28):not(#c1x29):not(#c1x30):not(#c1x31):not(#c1x32):not(#c1x33):not(#c1x34):not(#c1x35):not(#c1x36):not(#c1x37):not(#c1x38):not(#c1x39):not(#c1x40) body #cbdp-panel .cbdp-d.re{border-radius:0 10px 10px 0!important}
+html:not(#c1x1):not(#c1x2):not(#c1x3):not(#c1x4):not(#c1x5):not(#c1x6):not(#c1x7):not(#c1x8):not(#c1x9):not(#c1x10):not(#c1x11):not(#c1x12):not(#c1x13):not(#c1x14):not(#c1x15):not(#c1x16):not(#c1x17):not(#c1x18):not(#c1x19):not(#c1x20):not(#c1x21):not(#c1x22):not(#c1x23):not(#c1x24):not(#c1x25):not(#c1x26):not(#c1x27):not(#c1x28):not(#c1x29):not(#c1x30):not(#c1x31):not(#c1x32):not(#c1x33):not(#c1x34):not(#c1x35):not(#c1x36):not(#c1x37):not(#c1x38):not(#c1x39):not(#c1x40) body #cbdp-panel .cbdp-d small{font-size:9px;font-weight:800;opacity:.95;margin-top:1px;color:#fff!important;-webkit-text-fill-color:#fff!important}
+html.wbg-on:not(.theme-day):not(#c1x1):not(#c1x2):not(#c1x3):not(#c1x4):not(#c1x5):not(#c1x6):not(#c1x7):not(#c1x8):not(#c1x9):not(#c1x10):not(#c1x11):not(#c1x12):not(#c1x13):not(#c1x14):not(#c1x15):not(#c1x16):not(#c1x17):not(#c1x18):not(#c1x19):not(#c1x20):not(#c1x21):not(#c1x22):not(#c1x23):not(#c1x24):not(#c1x25):not(#c1x26):not(#c1x27):not(#c1x28):not(#c1x29):not(#c1x30):not(#c1x31):not(#c1x32):not(#c1x33):not(#c1x34):not(#c1x35):not(#c1x36):not(#c1x37):not(#c1x38):not(#c1x39):not(#c1x40) body #cbdp-panel .cbdp-d.rng,html.ui-dark:not(#c1x1):not(#c1x2):not(#c1x3):not(#c1x4):not(#c1x5):not(#c1x6):not(#c1x7):not(#c1x8):not(#c1x9):not(#c1x10):not(#c1x11):not(#c1x12):not(#c1x13):not(#c1x14):not(#c1x15):not(#c1x16):not(#c1x17):not(#c1x18):not(#c1x19):not(#c1x20):not(#c1x21):not(#c1x22):not(#c1x23):not(#c1x24):not(#c1x25):not(#c1x26):not(#c1x27):not(#c1x28):not(#c1x29):not(#c1x30):not(#c1x31):not(#c1x32):not(#c1x33):not(#c1x34):not(#c1x35):not(#c1x36):not(#c1x37):not(#c1x38):not(#c1x39):not(#c1x40) body #cbdp-panel .cbdp-d.rng{background:rgba(142,200,255,.2)!important}
+html.wbg-on:not(.theme-day):not(#c1x1):not(#c1x2):not(#c1x3):not(#c1x4):not(#c1x5):not(#c1x6):not(#c1x7):not(#c1x8):not(#c1x9):not(#c1x10):not(#c1x11):not(#c1x12):not(#c1x13):not(#c1x14):not(#c1x15):not(#c1x16):not(#c1x17):not(#c1x18):not(#c1x19):not(#c1x20):not(#c1x21):not(#c1x22):not(#c1x23):not(#c1x24):not(#c1x25):not(#c1x26):not(#c1x27):not(#c1x28):not(#c1x29):not(#c1x30):not(#c1x31):not(#c1x32):not(#c1x33):not(#c1x34):not(#c1x35):not(#c1x36):not(#c1x37):not(#c1x38):not(#c1x39):not(#c1x40) body #cbdp-panel .cbdp-d.rs,html.wbg-on:not(.theme-day):not(#c1x1):not(#c1x2):not(#c1x3):not(#c1x4):not(#c1x5):not(#c1x6):not(#c1x7):not(#c1x8):not(#c1x9):not(#c1x10):not(#c1x11):not(#c1x12):not(#c1x13):not(#c1x14):not(#c1x15):not(#c1x16):not(#c1x17):not(#c1x18):not(#c1x19):not(#c1x20):not(#c1x21):not(#c1x22):not(#c1x23):not(#c1x24):not(#c1x25):not(#c1x26):not(#c1x27):not(#c1x28):not(#c1x29):not(#c1x30):not(#c1x31):not(#c1x32):not(#c1x33):not(#c1x34):not(#c1x35):not(#c1x36):not(#c1x37):not(#c1x38):not(#c1x39):not(#c1x40) body #cbdp-panel .cbdp-d.re,html.ui-dark:not(#c1x1):not(#c1x2):not(#c1x3):not(#c1x4):not(#c1x5):not(#c1x6):not(#c1x7):not(#c1x8):not(#c1x9):not(#c1x10):not(#c1x11):not(#c1x12):not(#c1x13):not(#c1x14):not(#c1x15):not(#c1x16):not(#c1x17):not(#c1x18):not(#c1x19):not(#c1x20):not(#c1x21):not(#c1x22):not(#c1x23):not(#c1x24):not(#c1x25):not(#c1x26):not(#c1x27):not(#c1x28):not(#c1x29):not(#c1x30):not(#c1x31):not(#c1x32):not(#c1x33):not(#c1x34):not(#c1x35):not(#c1x36):not(#c1x37):not(#c1x38):not(#c1x39):not(#c1x40) body #cbdp-panel .cbdp-d.rs,html.ui-dark:not(#c1x1):not(#c1x2):not(#c1x3):not(#c1x4):not(#c1x5):not(#c1x6):not(#c1x7):not(#c1x8):not(#c1x9):not(#c1x10):not(#c1x11):not(#c1x12):not(#c1x13):not(#c1x14):not(#c1x15):not(#c1x16):not(#c1x17):not(#c1x18):not(#c1x19):not(#c1x20):not(#c1x21):not(#c1x22):not(#c1x23):not(#c1x24):not(#c1x25):not(#c1x26):not(#c1x27):not(#c1x28):not(#c1x29):not(#c1x30):not(#c1x31):not(#c1x32):not(#c1x33):not(#c1x34):not(#c1x35):not(#c1x36):not(#c1x37):not(#c1x38):not(#c1x39):not(#c1x40) body #cbdp-panel .cbdp-d.re{background:#3b8ef0!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+html.wbg-on:not(.theme-day) #cbdp-panel .cbdp-rg,html.ui-dark #cbdp-panel .cbdp-rg{background:rgba(142,200,255,.12)}
+</style>
 </body>
 </html>
