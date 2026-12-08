@@ -209,6 +209,11 @@ self.addEventListener('push', function (e) {
       badge: NOTI_ICON,
       data: { url: self.registration.scope, pass: d.pass || null }
     };
+    /* PYEON-PUSH-001: 편승 — 두 번째부터는 같은 자리(tag)를 소리 · 진동 없이 바꿔 쓰고, 누르면 편승 시트 */
+    if (kind === 'py') {
+      opt.data.py = true;
+      if (d.quiet) { opt.silent = true; opt.renotify = false; opt.requireInteraction = false; }
+    }
     /* 조용한 알림(silent)에 vibrate를 빈 배열로라도 넣으면 TypeError로 알림이 아예 안 뜸 */
     if (!opt.silent) opt.vibrate = vib ? [500, 250, 500, 250, 500, 250, 500] : [];
     return self.registration.showNotification(title, opt);
@@ -252,13 +257,14 @@ self.addEventListener('notificationclick', function (e) {
   e.notification.close();
   var data = e.notification.data || {};
   var scope = self.registration.scope;
-  var url = data.pass ? scope + '?passpop=' + encodeURIComponent(JSON.stringify(data.pass)) : (data.url || scope);
+  var url = data.pass ? scope + '?passpop=' + encodeURIComponent(JSON.stringify(data.pass)) : (data.py ? scope + '?py=1' : (data.url || scope));
 
   e.waitUntil(allWindows().then(function (list) {
     for (var i = 0; i < list.length; i++) {
       var c = list[i];
       if (c.url.indexOf(scope) === 0 && 'focus' in c) {
         if (data.pass) c.postMessage({ type: 'rs-pass', pass: data.pass, tap: true });
+        if (data.py) c.postMessage({ type: 'rs-py' });   /* PYEON-PUSH-001: 열려 있는 앱에서 편승 시트 */
         return c.focus();
       }
     }

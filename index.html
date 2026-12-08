@@ -37777,12 +37777,13 @@ if (!r) try { var g = xrGroupPlanGet(D, key); if (g && g.rows && g.rows.length) 
 if (!r) try { if (crewLinked()) xrGroupPlanFetch(D, key, function (ok) { if (ok) setTimeout(tick, 500); }); } catch (e) {}
 return r || [];
 }
-window.pyTodaySegs = function () {   /* 오늘 · 어제(야간이 오늘로 넘어온 경우) 편승 구간 */
+window.pyTodaySegs = function (days) {   /* 오늘 · 어제(야간이 오늘로 넘어온 경우) 편승 구간 · days: 내일부터 며칠 더 (PYEON-PUSH-001 서버 업로드용) */
 var out = [];
 try {
 var mb = findMyMember(); if (!mb || !snapshotUsable()) return out;
 var t = todayKST(), today = getDateKey(t.y, t.m, t.d);
-[snapShiftKey(today, -1), today].forEach(function (key, ki) {   /* ki 0 = 어제: 야간의 자정 넘은 편승만 */
+var ks = [snapShiftKey(today, -1), today]; for (var di = 1; di <= (+days || 0); di++) ks.push(snapShiftKey(today, di));
+ks.forEach(function (key, ki) {   /* ki 0 = 어제: 야간의 자정 넘은 편승만 */
 var d = snapDayWithAuto(key, mb, (snapshot.raw && snapshot.raw.dia) || [], snapshot.ovMap);
 if (!d || d.overrideType === 'status' || !d.dia) return;
 var ty = String(d.type || '').trim(); if (ty !== '주' && ty !== '야') return;
@@ -37866,7 +37867,8 @@ var u = getCurrentUser(); if (!u || !u.token) return;
 try { if (!pyCfg().on) return; } catch (e) {}
 var el = $p('py-sheet'); if (!el || el.classList.contains('on')) return;
 var ob = $p('onb-pop'); if (ob && getComputedStyle(ob).display !== 'none' && ob.offsetParent !== null) return;   /* 시작하기 팝업이 떠 있으면 기다림 */
-var s = due(); if (!s || shownGet()[s.id]) return;
+var s = due(); if (!s || (shownGet()[s.id] && !window.__pyForce)) return;
+window.__pyForce = false;
 pySheetOpen(s);
 } catch (e) {}
 }
@@ -37880,6 +37882,9 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(tick, 60000);
 setTimeout(tick, 6000);
 window.pyTick = tick;
+/* PYEON-PUSH-001: 편승 푸시를 누르면(?py=1 또는 열려 있는 앱으로 메시지) 이미 본 편승이어도 시트를 다시 보여 줌 */
+if (/[?&]py=1(&|$)/.test(location.search)) { window.__pyForce = true; try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])py=1(&|$)/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) {} }
+try { navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.type === 'rs-py') { window.__pyForce = true; setTimeout(tick, 800); } }); } catch (e) {}
 try { var ob = closeTopOverlayForBack; closeTopOverlayForBack = function () { var el = $p('py-sheet'); if (el && el.classList.contains('on')) { pySheetClose(); return true; } return ob.apply(this, arguments); }; } catch (e) {}   /* 뒤로가기로 닫힘 */
 })();
 </script>
@@ -37944,6 +37949,30 @@ var oT = qsSet; qsSet = function (k, on) { if (k !== 'py') return oT.apply(this,
 setTimeout(function () { try { qsRender(); } catch (e) {} }, 0);
 } catch (e) {}
 sub(); setTimeout(sub, 3000);
+/* PYEON-PUSH-001: 오늘 ~ 모레 편승 구간과 켜짐 여부를 서버에 올림 → 서버가 1분마다 보고 출발 60분 전 ~ 30분 후 푸시 (내용이 같으면 6시간에 한 번만) */
+window.pyUpload = function (force) {
+try {
+var u = getCurrentUser(); if (!u || !u.token || !u.employeeId) return;
+if (typeof snapshotUsable === 'function' && !snapshotUsable()) return;   /* 근무표를 아직 못 받았으면 빈 목록을 올리지 않음 */
+var segs = []; try { segs = pyTodaySegs(2); } catch (e) {}
+var now = Date.now(), seen = {};
+segs = segs.filter(function (s) { if (seen[s.id] || !(s.depAt > now - 30 * 60000)) return false; seen[s.id] = 1; return true; }).slice(0, 12)
+.map(function (s) { return { id: s.id, at: s.depAt, dep: s.dep, arr: s.arr || '', from: s.from, to: s.to, train: s.train || 'K' }; });
+var on = !!pyCfg().on, sig = JSON.stringify([on, segs]), k = 'rsPyUp_' + u.employeeId, old = null;
+try { old = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) {}
+if (!force && old && old.sig === sig && now - old.at < 6 * 3600000) return;
+api({ action: 'pycfg_save', employeeId: u.employeeId, token: u.token, on: on, segs: segs }, function (r) {
+if (r && r.success) try { localStorage.setItem(k, JSON.stringify({ sig: sig, at: Date.now() })); } catch (e) {}
+});
+} catch (e) {}
+};
+(function () {
+var oC = window.pySetChanged; window.pySetChanged = function () { var r = oC.apply(this, arguments); setTimeout(function () { pyUpload(true); }, 300); return r; };
+var oT = qsSet; qsSet = function (k) { var r = oT.apply(this, arguments); if (k === 'py') setTimeout(function () { pyUpload(true); }, 300); return r; };
+setTimeout(pyUpload, 9000); setTimeout(pyUpload, 40000);
+setInterval(function () { if (!document.hidden) pyUpload(); }, 15 * 60000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(pyUpload, 4000); });
+})();
 })();
 </script>
 </body>
