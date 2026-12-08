@@ -38938,17 +38938,17 @@ function mix(c, f) { var n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >> 8)
 var IC = {};
 function icon(gr, left) {   /* RAIL-ICON-002: 사용자 그림 — 마시멜로 캡슐(연한 등급색 몸통 · 진한 테두리 · 눈 · 분홍 볼 · 웃는 입) 안에 'KTX' · 'ITX새마을' 등 글자
    글자가 늘 바로 읽히게 돌리지 않고, 왼쪽으로 가면 얼굴만 왼쪽에 그림 */
-var t = short(gr), k = t + (left ? 'L' : 'R'); if (IC[k]) return IC[k];
+var t = short(gr), k = t + (left ? 'L' : 'R'); if (IC[k]) return IC[k];   /* RAIL-SIZE-001: 지하철 마시멜로와 같은 높이 · 테두리 · 눈 · 볼 · 입 자리(높이 13, 길이는 글자에 맞춰 최소 30) */
 var c = col(gr), pale = mix(c, 1.75), dk = mix(c, 0.55), w = 0;
-for (var i = 0; i < t.length; i++) w += /[가-힣]/.test(t[i]) ? 8.2 : /[A-Z]/.test(t[i]) ? 6 : 4.4;
-var L = Math.round(w + 22), tx = left ? 16 + w / 2 : 5 + w / 2, fx = left ? 0 : L;   /* fx = 얼굴 쪽 끝 */
-var d = left ? 1 : -1, E2 = function (v) { return (fx + d * v).toFixed(1); };
-var svg = '<svg viewBox="-2 -1 ' + (L + 4) + ' 19" width="' + (L + 4) + '" height="19" aria-hidden="true">'
-+ '<rect x="0" y="1" width="' + L + '" height="15" rx="7.5" fill="' + pale + '" stroke="' + c + '" stroke-width="1.8"/>'
-+ '<text x="' + tx.toFixed(1) + '" y="11.6" text-anchor="middle" font-size="9" font-weight="800" font-style="normal" fill="' + dk + '" font-family="-apple-system,BlinkMacSystemFont,\'Apple SD Gothic Neo\',\'Noto Sans KR\',sans-serif">' + t + '</text>'
-+ '<circle cx="' + E2(7) + '" cy="6.4" r="1.3" fill="' + dk + '"/><circle cx="' + E2(7) + '" cy="10.6" r="1.3" fill="' + dk + '"/>'
-+ '<ellipse cx="' + E2(10.5) + '" cy="3.9" rx="1.4" ry=".9" fill="#ffa3b8"/><ellipse cx="' + E2(10.5) + '" cy="13.1" rx="1.4" ry=".9" fill="#ffa3b8"/>'
-+ '<path d="M' + E2(4) + ' 7.2q' + (-d * 1.3) + ' 1.3 0 2.6" stroke="' + dk + '" stroke-width="1.1" fill="none" stroke-linecap="round"/>'
+for (var i = 0; i < t.length; i++) w += /[가-힣]/.test(t[i]) ? 7.2 : /[A-Z]/.test(t[i]) ? 5.2 : 3.8;
+var L = Math.max(30, Math.round(w + 19)), fx = left ? 0 : L, d = left ? 1 : -1, X = function (v) { return (fx + d * v).toFixed(1); };
+var tx = left ? (12 + (L - 3)) / 2 : (3 + (L - 12)) / 2;
+var svg = '<svg viewBox="-2 -1 ' + (L + 4) + ' 17" width="' + (L + 4) + '" height="17" aria-hidden="true">'
++ '<rect x="0" y="1" width="' + L + '" height="13" rx="6.5" fill="' + pale + '" stroke="' + c + '" stroke-width="1.8"/>'
++ '<text x="' + tx.toFixed(1) + '" y="10.1" text-anchor="middle" font-size="7.4" font-weight="800" font-style="normal" fill="' + dk + '" font-family="-apple-system,BlinkMacSystemFont,\'Apple SD Gothic Neo\',\'Noto Sans KR\',sans-serif">' + t + '</text>'
++ '<circle cx="' + X(7) + '" cy="5.6" r="1.3" fill="' + dk + '"/><circle cx="' + X(7) + '" cy="9.4" r="1.3" fill="' + dk + '"/>'
++ '<ellipse cx="' + X(10) + '" cy="3.4" rx="1.4" ry=".9" fill="#ffa3b8"/><ellipse cx="' + X(10) + '" cy="11.6" rx="1.4" ry=".9" fill="#ffa3b8"/>'
++ '<path d="M' + X(4) + ' 6.2q' + (-d * 1.3) + ' 1.3 0 2.6" stroke="' + dk + '" stroke-width="1.1" fill="none" stroke-linecap="round"/>'
 + '</svg>';
 return (IC[k] = svg);
 }
@@ -38990,9 +38990,9 @@ if (--left) return; busy = false; if (wait) setTimeout(load, 20000);
 function box() { return document.getElementById('dnm-trains'); }
 function draw() {
 var b = box(); if (!b || !DNM.W) return;
-var k = DNM.k, seen = {};
+var k = DNM.k, seen = {}, show = k >= (DNM.k0 || 1) * 1.15;   /* RAIL-SIZE-001: 지하철과 같게 — 많이 축소하면 숨김 */
 Object.keys(trains).forEach(function (key) {
-var t = trains[key], q = state(t); t.q = q; if (!q) return;
+var t = trains[key], q = state(t); t.q = q; if (!q || !show) return;
 var p = at(C[t.cid], q.v), sx = p[0] * k + DNM.tx, sy = p[1] * k + DNM.ty; t.cx = p[0]; t.cy = p[1];
 if (sx < -60 || sx > DNM.W + 60 || sy < -30 || sy > DNM.H + 30) return;
 var s = t.s, fwd = s[q.j] && s[q.i] && C[t.cid].ch[s[q.j][0]] < C[t.cid].ch[s[q.i][0]], hd = Math.round(p[2] + (fwd ? 180 : 0));
@@ -39003,8 +39003,8 @@ var rot = 'rotate(' + (lf ? hd - 180 : hd) + 'deg)';   /* RAIL-DIR-001: 지하�
 if (el._h !== h) { el.innerHTML = h; el._h = h; el.setAttribute('aria-label', t.g + ' ' + t.no + ' · 시간표 기준 위치(지연 미반영) · 눌러서 자세히'); }
 var ic = el.firstChild; if (ic && ic._r !== rot) { ic.style.transform = rot; ic._r = rot; }
 var sp = el.lastChild; if (sp && sp._r !== rot) {   /* RAIL-TAG-001: 번호표를 기울어진 몸통 바로 아래로 (몸통이 세로로 서도 안 겹치게) */
-var W0 = +((h.match(/width="(\d+)"/) || [])[1] || 40), an = (lf ? hd - 180 : hd) * Math.PI / 180, hy = Math.abs(W0 / 2 * Math.sin(an)) + Math.abs(8.5 * Math.cos(an));
-sp.style.top = (9.5 + hy + 1).toFixed(1) + 'px'; sp._r = rot; }
+var W0 = +((h.match(/width="(\d+)"/) || [])[1] || 40), an = (lf ? hd - 180 : hd) * Math.PI / 180, hy = Math.abs((W0 - 4) / 2 * Math.sin(an)) + Math.abs(6.5 * Math.cos(an));
+sp.style.top = (17 + hy + 1.5).toFixed(1) + 'px'; sp._r = rot; }
 
 el.classList.toggle('sel', key === sel);
 el.style.transform = 'translate(' + (sx - 26).toFixed(1) + 'px,' + (sy - 17).toFixed(1) + 'px)';
@@ -39017,7 +39017,7 @@ if (sel) sheet();
 function loop(ts) {
 raf = 0; var pn = document.getElementById('dst-net-panel');
 if (!pn || !pn.classList.contains('active') || document.hidden || !Object.keys(trains).length) return;
-if (ts - last > (DNM.k >= (DNM.k0 || 1) * 1.6 ? 200 : 1000)) { last = ts; draw(); }
+if (ts - last > (DNM.k >= (DNM.k0 || 1) * 1.6 ? 90 : 1000)) { last = ts; draw(); }   /* 지하철과 같게: 확대 땐 초당 약 10번, 멀리서는 1초마다 */
 raf = requestAnimationFrame(loop);
 }
 function kick() { if (!raf) raf = requestAnimationFrame(loop); }
@@ -39074,7 +39074,7 @@ window.dnmRailLiveState = function () { var n = 0; Object.keys(trains).forEach(f
 <style id="dnm-rail-live-css">
 #dst-net-panel .dnm-tr2.rl span{background:#fff;color:#1d2b3f;border:1.5px dashed var(--c)}
 #dst-net-panel #dnm-trs-rl .dnm-ic svg{transform:none}
-#dst-net-panel .dnm-tr2.rl .dnm-ic{height:19px;display:flex;align-items:center;justify-content:center}#dst-net-panel .dnm-tr2.rl span{position:absolute;left:50%;top:20px;margin:0;transform:translateX(-50%)}
+#dst-net-panel .dnm-tr2.rl span{position:absolute;left:50%;top:27px;margin:0;transform:translateX(-50%)}
 #dst-net-panel .dnm-tr2.rl.sel span{background:#1d2b3f;color:#fff}
 #dst-net-panel .rl-warn{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;background:#fff4e5;border:1.5px solid #f0a33a;color:#7a3e00}
 #dst-net-panel .rl-warn b{font-size:15.5px;color:#b54708}#dst-net-panel .rl-warn span{font-size:13px;line-height:1.4}
