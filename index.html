@@ -17231,6 +17231,7 @@ dnmApply(true);
 function dnmApply(full) {
 var wg = document.getElementById('dnm-world'), sg = document.getElementById('dnm-screen'); if (!wg) return;
 wg.setAttribute('transform', 'translate(' + DNM.tx.toFixed(1) + ' ' + DNM.ty.toFixed(1) + ') scale(' + DNM.k.toFixed(4) + ')');
+if (DNM.live && DNM.lastK) { sg.setAttribute('transform', 'translate(' + DNM.tx.toFixed(1) + ' ' + DNM.ty.toFixed(1) + ') scale(' + (DNM.k / DNM.lastK).toFixed(4) + ')'); return; }   /* MAP-PERF-001: 손가락으로 움직이는 동안엔 역 점 · 이름을 다시 그리지 않고 늘이기만, 손을 떼면 다시 그림 */
 if (!full && DNM.lastK === DNM.k) { sg.setAttribute('transform', 'translate(' + DNM.tx.toFixed(1) + ' ' + DNM.ty.toFixed(1) + ')'); return; }
 DNM.lastK = DNM.k; var wl = document.getElementById('dnm-wl'); if (wl) wl.innerHTML = dnmLinesSvg(DNM.k); sg.setAttribute('transform', 'translate(' + DNM.tx.toFixed(1) + ' ' + DNM.ty.toFixed(1) + ')');
 var k = DNM.k, E = dstEsc, rset = {}, names = dnmRouteNames(); (names || []).forEach(function (n) { rset[n] = 1; });
@@ -17294,7 +17295,7 @@ function dnmBind() {
 var el = document.getElementById('dnm-stage'); if (el._dnm) return; el._dnm = 1;
 var pts = {}, start = null, moved = 0, pinch = null;
 var pos = function (e) { var r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-el.addEventListener('pointerdown', function (e) { el.setPointerCapture(e.pointerId); pts[e.pointerId] = pos(e); if (Object.keys(pts).length === 1) { start = { p: pos(e), t: Date.now(), tx: DNM.tx, ty: DNM.ty }; moved = 0; } else { pinch = null; } });
+el.addEventListener('pointerdown', function (e) { try { el.setPointerCapture(e.pointerId); } catch (er) {} pts[e.pointerId] = pos(e); DNM.live = true; if (Object.keys(pts).length === 1) { start = { p: pos(e), t: Date.now(), tx: DNM.tx, ty: DNM.ty }; moved = 0; } else { pinch = null; } });
 el.addEventListener('pointermove', function (e) {
 if (!pts[e.pointerId]) return; pts[e.pointerId] = pos(e); var ks = Object.keys(pts);
 if (ks.length === 1 && start) { var p = pts[ks[0]]; moved = Math.max(moved, Math.abs(p[0] - start.p[0]) + Math.abs(p[1] - start.p[1])); DNM.tx = start.tx + p[0] - start.p[0]; DNM.ty = start.ty + p[1] - start.p[1]; if (!DNM.raf) DNM.raf = requestAnimationFrame(function () { DNM.raf = 0; dnmApply(false); }); }
@@ -17303,7 +17304,7 @@ if (pinch) { dnmZoom(d / pinch.d, m[0], m[1]); DNM.tx += m[0] - pinch.m[0]; DNM.
 });
 var up = function (e) {
 var was = pts[e.pointerId]; delete pts[e.pointerId];
-if (!Object.keys(pts).length) { if (start && moved < 8 && Date.now() - start.t < 500 && was) dnmTap(was[0], was[1]); start = null; pinch = null; dnmApply(true); }
+if (!Object.keys(pts).length) { DNM.live = false; if (start && moved < 8 && Date.now() - start.t < 500 && was) dnmTap(was[0], was[1]); start = null; pinch = null; dnmApply(true); }
 else { var k0 = Object.keys(pts)[0]; start = { p: pts[k0], t: 0, tx: DNM.tx, ty: DNM.ty }; pinch = null; }
 };
 el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
@@ -28020,7 +28021,7 @@ html.ui-dark #dst-net-panel .dnm-od-sep{background:#2b323d}
 #dst-net-panel .dnm-stage{position:relative;flex:1;overflow:hidden;touch-action:none;background:#fbfcfd}
 #dst-net-panel #dnm-svg{width:100%;height:100%;display:block;user-select:none;position:relative}
 #dst-net-panel .dnm-tiles{position:absolute;inset:0;overflow:hidden;pointer-events:none}
-#dst-net-panel .dnm-gl{position:absolute;inset:0;pointer-events:none;background:#f8f4f0}
+#dst-net-panel .dnm-gl{position:absolute!important;inset:0;pointer-events:none;background:#f8f4f0;touch-action:none}#dst-net-panel .dnm-gl *{pointer-events:none!important}
 html.ui-dark #dst-net-panel .dnm-gl{filter:brightness(.7) contrast(.95)}
 #dst-net-panel .dnm-trains{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
 #dst-net-panel .dnm-tr{position:absolute;left:0;top:0;display:flex;align-items:center;gap:4px;height:20px;padding:0 7px 0 5px;border-radius:10px;background:#0b1220;color:#fff;font-size:11px;font-weight:800;white-space:nowrap;border:2px solid var(--c);box-shadow:0 2px 6px rgba(0,0,0,.25);pointer-events:auto;cursor:pointer;will-change:transform}
@@ -28054,7 +28055,7 @@ html.ui-dark #dst-net-panel .dnm-trs{background:#1a1f27;color:#e4e7ec}
 @media (prefers-reduced-motion:reduce){#dst-net-panel .dnm-tr.mv{transition:none}#dst-net-panel .dnm-tr i{animation:none}}
 
 #dst-net-panel .dnm-tiles img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none}
-#dnm-osml{display:none}#dnm-svg.dnm-on-vw #dnm-osml{display:inline}#dnm-osml path{fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;opacity:.9}
+#dnm-osml{display:none}#dnm-svg.dnm-on-vw #dnm-osml{display:inline}#dnm-osml path{fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
 /* VWORLD-MAP-003: 브이월드 바탕에 지하철 노선이 있으니 지도가 보일 땐 철도비서 노선 · 역 그림은 숨김 (역 누르기 · 경로 · 고른 역 표시는 그대로) */
 #dnm-svg.dnm-on-vw #dnm-wl{display:none}
 /* STATION-ON-MAP-001: 새 지도(지도 자체 역 이름 없음 · 도로 이름 뺌) 위에 철도비서 역 점 · 역 이름을 다시 보이게 · 이름은 흰 테두리로 또렷하게 */
@@ -38309,7 +38310,8 @@ h += '<path data-l="' + lid + '" d="' + d + '" stroke="' + c + '"/>';
 g.innerHTML = h;
 var wl = document.getElementById('dnm-wl'); if (wl && wl.parentNode === wg) wg.insertBefore(g, wl.nextSibling); else wg.insertBefore(g, wg.firstChild);
 }
-Array.prototype.forEach.call(g.children, function (p) { p.style.display = DNM.hide[p.getAttribute('data-l')] ? 'none' : ''; });
+if (g._k !== DNM.k) { g._k = DNM.k; g.setAttribute('stroke-width', (4 / DNM.k).toFixed(4)); }   /* 화면에서 약 4px (MAP-PERF-001: 선 굵기 계산을 확대가 바뀔 때만) */
+var hk = JSON.stringify(DNM.hide); if (g._h !== hk) { g._h = hk; Array.prototype.forEach.call(g.children, function (p) { p.style.display = DNM.hide[p.getAttribute('data-l')] ? 'none' : ''; }); }
 }
 var o = window.dnmApply;
 if (typeof o === 'function') window.dnmApply = function () { var r = o.apply(this, arguments); try { dnmTiles(); } catch (e) {} return r; };
@@ -38686,7 +38688,7 @@ if (!window.maplibregl || (maplibregl.supported && !maplibregl.supported())) { c
 div = document.createElement('div'); div.id = 'dnm-gl'; div.className = 'dnm-gl'; div.setAttribute('aria-hidden', 'true');
 stage.insertBefore(div, stage.firstChild);
 var c = view();
-map = new maplibregl.Map({ container: div, style: ST, center: c ? c.center : [127, 37.55], zoom: c ? c.zoom : 11, interactive: false, attributionControl: false, fadeDuration: 0 });
+map = new maplibregl.Map({ container: div, style: ST, center: c ? c.center : [127, 37.55], zoom: c ? c.zoom : 11, interactive: false, attributionControl: false, fadeDuration: 0, pixelRatio: Math.min(2, window.devicePixelRatio || 1) });
 map.on('error', function () {});
 map.on('load', function () {
 try {
@@ -38709,11 +38711,13 @@ var lon = 126.98 + ((DNM.W / 2 - DNM.tx) / k) / kx, lat = 37.55 - ((DNM.H / 2 - 
 var zoom = Math.log2(kx * k * 360 / 512) + Math.log2(Math.cos(lat * Math.PI / 180) / Math.cos(37.55 * Math.PI / 180));   /* 가운데 위도에서 크기를 맞춤 */
 return { center: [lon, lat], zoom: zoom };
 }
-function sync() {
+var lw = 0, lh = 0, lc = '';
+function sync() {   /* MAP-PERF-001 · MAP-SYNC-001: 노선 그림과 같은 순간에 지도도 바로 그림(redraw) → 움직일 때 지도와 노선이 따로 흔들리지 않게 · 크기가 바뀔 때만 resize · 같은 자리면 건너뜀 */
 if (state !== 'ready' || !map) return;
 var c = view(); if (!c) return;
+var key = c.center[0].toFixed(7) + ',' + c.center[1].toFixed(7) + ',' + c.zoom.toFixed(4); if (key === lc) return; lc = key;
 div.style.display = c.zoom < 6 ? 'none' : '';
-try { map.resize(); map.jumpTo(c); } catch (e) {}
+try { if (DNM.W !== lw || DNM.H !== lh) { lw = DNM.W; lh = DNM.H; map.resize(); } map.jumpTo(c); if (map.redraw) map.redraw(); } catch (e) {}
 }
 window.dnmGlSync = function () { if (!state) start(); else sync(); };
 })();
