@@ -38374,7 +38374,7 @@ if (typeof o === 'function') window.dnmApply = function () { var r = o.apply(thi
 (function () {
 var who = 'to', T = 0;
 function cfg() { try { return dstCfg(); } catch (e) { return {}; } }
-window.dnmOdFill = function () { var c = cfg(), f = document.getElementById('dnm-from'), t = document.getElementById('dnm-q'); if (f && document.activeElement !== f) f.value = c.from || ''; if (t && document.activeElement !== t) t.value = c.dest || ''; };
+window.dnmOdFill = function () { var c = cfg(), f = document.getElementById('dnm-from'), t = document.getElementById('dnm-q'); if (f && document.activeElement !== f) f.value = c.from || ''; if (t && document.activeElement !== t) t.value = document.documentElement.classList.contains('dnm-plan-on') ? (c.dest || '') : ''; };   /* DNM-OD-002: 경로 안내 중일 때만 도착 칸 채움 (출발만 고르면 예전 도착역이 저절로 들어가던 문제) */
 window.dnmOdFocus = function (w) { who = w; var el = document.getElementById(w === 'from' ? 'dnm-from' : 'dnm-q'); try { el.select(); } catch (e) {} dnmOdSearch(w, ''); };
 window.dnmOdSearch = function (w, v) {
 who = w; var box = document.getElementById('dnm-sug'), E = dstEsc; clearTimeout(T);
@@ -39207,10 +39207,10 @@ function restore() { if (savedHide) { DNM.hide = savedHide; savedHide = null; tr
 function showRoute() {   /* 고른 열차의 경로를 노선도에 표시 */
 if (!on || !window.dstHero || !dstHero.f || !dstHero.f.route || !dstHero.f.route.length) return;
 var k = JSON.stringify(dstHero.f.route.map(function (g) { return [g.line, g.from, g.to]; })); if (k === lastR) return; lastR = k;
-DNM.route = dstHero.f.route; only(dstHero.f.route); try { dnmRouteBar(); dnmApply(true); if (DNM.net) dnmFit(dnmRouteNames()); } catch (e) {}
+DNM.route = dstHero.f.route; only(dstHero.f.route); try { dnmRouteBar(); if (DNM.net) { dnmDraw(); dnmFit(dnmRouteNames()); } } catch (e) {}
 }
 window.dnmPlanClose = function () {
-unmount(); DNM.route = null; try { dnmRouteBar(); dnmApply(true); } catch (e) {}
+unmount(); DNM.route = null; try { dnmRouteBar(); if (DNM.net) dnmDraw(); } catch (e) {}
 try { closeDstPanel(); } catch (e) {}
 var q = $i('dnm-q'); if (q) q.value = '';
 };
@@ -39227,11 +39227,20 @@ return oSet.apply(this, arguments);
 var oDraw = window.dstDraw;
 if (typeof oDraw === 'function') window.dstDraw = dstDraw = function () { var r = oDraw.apply(this, arguments); if (on) { title(); showRoute(); } return r; };
 var oC = window.closeDstNet;
-window.closeDstNet = function () { if (on) { unmount(); try { closeDstPanel(); } catch (e) {} } return oC.apply(this, arguments); };
+window.closeDstNet = function () { if (on) { unmount(); DNM.route = null; try { closeDstPanel(); } catch (e) {} } return oC.apply(this, arguments); };
 var oCP = window.closeDstPanel;
 window.closeDstPanel = closeDstPanel = function () { if (on && !arguments[0]) unmount(); return oCP.apply(this, arguments); };
 try { var oB = closeTopOverlayForBack; closeTopOverlayForBack = function () { if (on) { var p = $i('dst-net-panel'), trs = $i('dnm-trs'), trl = $i('dnm-trs-rl'); if (p && p.classList.contains('active') && !(trs && !trs.hidden) && !(trl && !trl.hidden)) { dnmPlanClose(); return true; } } return oB.apply(this, arguments); }; } catch (e) {}
 window.dnmPlanState = function () { return { on: on, route: !!DNM.route }; };
+var oDD = window.dnmDraw;   /* DNM-PLAN-003: 경로 선을 역과 역 사이 실제 선로 모양으로 (예전엔 역끼리 곧게 이은 선) */
+if (typeof oDD === 'function') window.dnmDraw = dnmDraw = function () {
+var r = oDD.apply(this, arguments);
+try { if (DNM.route && window.dnmRailPath) { var ps = document.querySelectorAll('#dnm-svg .dnm-rt path'), i = 0;
+DNM.route.forEach(function (g) { var ns = (g.stations || [g.from, g.to]).map(function (n) { return dnmFind(typeof n === 'string' ? n : (n && n.name) || '', g.lineId); }).filter(Boolean); if (ns.length < 2) return;
+var el = ps[i++]; if (!el) return; var pts = [[ns[0].x, ns[0].y]];
+for (var j = 1; j < ns.length; j++) { var R = dnmRailPath(g.lineId, ns[j - 1], ns[j]); if (R && R.p && R.p.length > 1) pts = pts.concat(R.p.slice(1)); else pts.push([ns[j].x, ns[j].y]); }
+el.setAttribute('d', 'M' + pts.map(function (q) { return q[0].toFixed(2) + ' ' + q[1].toFixed(2); }).join('L')); }); } } catch (e) {}
+return r; };
 var oTS = window.dnmTrainSheet;   /* 열차 정보 창이 열려 있는 동안은 경로 시트를 잠깐 숨김 (정보 창이 경로 시트 아래에 가려지지 않게) */
 if (typeof oTS === 'function') window.dnmTrainSheet = function (key) { var r = oTS.apply(this, arguments); document.documentElement.classList.toggle('dnm-trs-open', !!key); return r; };
 })();
@@ -39247,7 +39256,7 @@ html.dnm-plan-on:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not
 html.dnm-plan-on body.rs-modal-open{overflow:auto}
 html.dnm-plan-on.dnm-trs-open #dst-panel{display:none!important}
 html.dnm-plan-on:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .dnm-plan-h{justify-content:flex-end!important;margin:-2px 0 4px!important}html.dnm-plan-on:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .dnm-plan-h b{display:none!important}
-html.dnm-plan-on #dnm-trains .dnm-tr2.rl,html.dnm-plan-on #dnm-krl{display:none!important}
+html.dnm-plan-on #dnm-trains .dnm-tr2.rl,html.dnm-plan-on #dnm-krl,html.dnm-plan-on #dnm-osml{display:none!important}
 html.dnm-plan-on:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .nv-sg.walk{background:#dfe3ea!important;color:#344054!important;-webkit-text-fill-color:#344054!important}html.dnm-plan-on:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .nv-sg.walk .dsi{stroke:#344054!important}
 html.dnm-plan-on.wbg-night:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .nv-sg.walk{background:#3b4658!important;color:#e6ebf3!important;-webkit-text-fill-color:#e6ebf3!important}html.dnm-plan-on.wbg-night:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .nv-sg.walk .dsi{stroke:#e6ebf3!important}html.dnm-plan-on.wbg-night:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .nv-sg.wait{color:#a9b2c1!important;-webkit-text-fill-color:#a9b2c1!important}html.dnm-plan-on.wbg-night:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .dnm-plan-x{background:rgba(255,255,255,.14)!important;color:#e6ebf3!important}
 html.dnm-plan-on.ui-dark:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .nv-sg.walk{background:#3b4658!important;color:#e6ebf3!important;-webkit-text-fill-color:#e6ebf3!important}html.dnm-plan-on.ui-dark:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .nv-sg.walk .dsi{stroke:#e6ebf3!important}html.dnm-plan-on.ui-dark:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .nv-sg.wait{color:#a9b2c1!important;-webkit-text-fill-color:#a9b2c1!important}html.dnm-plan-on.ui-dark:not(#pl1):not(#pl2):not(#pl3):not(#pl4):not(#pl5):not(#pl6):not(#pl7):not(#pl8):not(#pl9):not(#pl10):not(#pl11):not(#pl12):not(#pl13):not(#pl14):not(#pl15):not(#pl16):not(#pl17):not(#pl18):not(#pl19) body #dst-panel .dnm-plan-x{background:rgba(255,255,255,.14)!important;color:#e6ebf3!important}
