@@ -38065,14 +38065,20 @@ draw(board(head(s) + cols('출발', '열차 · ' + esc(s.to) + ' 도착', '남�
 function planItems(s, d) {
 var base = typeof dstPlanBase === 'function' ? dstPlanBase(d.now) : Date.now(), min = null;
 var trips = (d.trips || []).filter(function (t) { return t.legs && t.legs.length; });
-trips.forEach(function (t) { var n = t.legs.length - 1; if (min == null || n < min) min = n; });
-return trips.filter(function (t) { return t.legs.length - 1 === min; }).map(function (t) {
+return trips.map(function (t) {
 var g = t.legs[0], xs = t.legs.slice(1).map(function (x) { return x.from + '(' + String(x.line || '').replace(/\s*\(.*\)$/, '') + ')'; });
-return { at: base + t.dep * 60000, arr: t.arrive, main: (g.terminus ? g.terminus + '행' : String(g.line || '')), sub: String(g.line || '').replace(/\s*\(.*\)$/, '') + (g.express ? ' 급행' : '') + (xs.length ? ' · ' + xs.join(' → ') + ' 환승' : ' · 환승 없음'), c: g.color || '', live: !!t.live };
+return { n: t.legs.length - 1, at: base + t.dep * 60000, arr: t.arrive, main: (g.terminus ? g.terminus + '행' : String(g.line || '')), sub: String(g.line || '').replace(/\s*\(.*\)$/, '') + (g.express ? ' 급행' : '') + (xs.length ? ' · ' + xs.join(' → ') + ' 환승' : ' · 환승 없음'), c: g.color || '', live: !!t.live };
 });
 }
+function railItems(s, r) {   /* PY-RAIL-001: KTX · 일반열차(TAGO) — 바로 가는 열차라 환승 0 */
+var t = todayKST(), base = Date.UTC(t.y, t.m, t.d) - 9 * 3600000;   /* todayKST().m 은 0부터 */
+return ((r && r.trains) || []).map(function (x) { var m = tmin(x.dep); if (m == null) return null; var no = String(x.no || '').replace(/^0+/, '');
+return { n: 0, at: base + m * 60000, arr: x.arr || '', main: (x.grade || '열차') + ' ' + no, sub: '바로 가는 열차 · 환승 없음', c: /KTX/i.test(x.grade || '') ? '#3b82f6' : '#ffb547', no: no }; }).filter(Boolean);
+}
 function drawFast(s, items, note) {
-if (!isMetro(s)) items.push({ at: s.depAt, arr: s.arr || '', main: s.train + ' 열차', sub: '다이아 편승 열차 (일반 · KTX)', c: '#ffb547', dia: true });
+if (!isMetro(s)) { var tn = String(s.train || '').replace(/^0+/, ''), hit = items.filter(function (x) { return x.no && x.no === tn; })[0];
+if (hit) { hit.dia = true; hit.sub = '다이아 편승 열차 · 환승 없음'; } else items.push({ n: 0, at: s.depAt, arr: s.arr || '', main: s.train + ' 열차', sub: '다이아 편승 열차 (일반 · KTX)', c: '#ffb547', dia: true }); }
+var mn = null; items.forEach(function (x) { if (mn == null || x.n < mn) mn = x.n; }); items = items.filter(function (x) { return x.n === mn || x.dia; });   /* 가장 적게 갈아타는 것만 (다이아 편승 열차는 늘 포함) */
 var now = Date.now();
 var list = items.filter(function (x) { return x.at >= now - 30000; }).sort(function (a, b) { return a.at - b.at; }).slice(0, 5);
 if (!list.length) { if (!isMetro(s)) { drawTrain(s); return; } draw(board(head(s) + '<div class="pyb-msg">지금 ' + esc(s.to) + '까지 가는 열차가 안 보여요.<br>막차가 끝났거나 아직 안 잡혔을 수 있어요.</div>') + btns()); return; }
@@ -38086,17 +38092,20 @@ function load(s) {
 if (busy || typeof dstRequest !== 'function') { if (!isMetro(s)) drawTrain(s); return; }
 busy = true;
 if (!$p('py-body').innerHTML) draw(board(head(s) + '<div class="pyb-msg">' + esc(s.to) + '까지 가장 빨리 가는 열차를 찾는 중…</div>') + btns());
-dstRequest({ plan: { from: s.from, to: s.to, limit: 20, pref: 'transfer' } }, function (p) {
+var P = null, R = null, left = 2;
+dstRequest({ rail: { from: s.from, to: s.to } }, function (r) { R = r || {}; if (!--left) done(); });
+dstRequest({ plan: { from: s.from, to: s.to, limit: 20, pref: 'transfer' } }, function (p) { P = p || {}; if (!--left) done(); });
+function done() {
 if (!cur || cur.id !== s.id) { busy = false; return; }
-var items = p && p.success ? planItems(s, p) : [];
-if (items.length || !isMetro(s)) { busy = false; var n = items.length ? items[0].sub.indexOf('환승 없음') >= 0 ? '갈아타지 않는 열차만' : '가장 적게 갈아타는 길만' : ''; drawFast(s, items, (n ? n + ' · ' : '') + '전철은 시간표 + 실시간 기준 · 다이아 밖 KTX · 일반열차는 아직 없음'); return; }
+var items = (P.success ? planItems(s, P) : []).concat(R.success ? railItems(s, R) : []);
+if (items.length || !isMetro(s)) { busy = false; drawFast(s, items, '최소 환승 · 전철 = 시간표 + 실시간 · KTX · 일반 = 시각표(TAGO)' + (R.success ? '' : ' (KTX · 일반 못 받음)')); return; }
 dstRequest({ station: s.from, dest: s.to }, function (d) {   /* 길찾기가 안 되면 예전처럼 바로 가는 전철 실시간 */
 busy = false;
 if (!cur || cur.id !== s.id) return;
 if (d && d.success) { d._got = Date.now(); drawMetro(s, d); }
 else drawMetro(s, null, (d && d.message) || '전철 정보를 불러오지 못했어요.');
 });
-});
+}
 }
 window.pySheetOpen = function (s) {
 var el = $p('py-sheet'); if (!el || !s) return;
