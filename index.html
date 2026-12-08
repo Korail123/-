@@ -28036,6 +28036,7 @@ html.ui-dark #dst-net-panel .dnm-gl{filter:brightness(.7) contrast(.95)}
 #dst-net-panel .dnm-tr2 em,#dst-net-panel .dnm-trs em{font-style:normal;font-size:9.5px;padding:0 4px;border-radius:5px;background:#e8890c;color:#fff}
 #dst-net-panel .dnm-tr2.sel .dnm-ic svg{transform:scale(1.25)}
 #dst-net-panel .dnm-tr2.sel span{background:#2f6fd6}
+#dst-net-panel .dnm-tr2.moved .dnm-ic{opacity:.92}
 #dst-net-panel .dnm-trs{position:absolute;left:0;right:0;bottom:0;z-index:8;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -8px 24px rgba(16,40,80,.16);padding:14px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
 #dst-net-panel .dnm-trs[hidden]{display:none}
 #dst-net-panel .dnm-trs-h{display:flex;align-items:center;gap:12px}
@@ -38508,7 +38509,7 @@ t.g = g; t.t0 = now;
 function moving() { return DNM.k >= (DNM.k0 || 1) * 1.6; }   /* 확대했을 때만 계속 지나감 */
 function draw() {
 var b = box(); if (!b || !DNM.W) return;
-var k = DNM.k, show = k >= (DNM.k0 || 1) * 1.15, seen = {}, now = Date.now();
+var k = DNM.k, show = k >= (DNM.k0 || 1) * 1.15, seen = {}, now = Date.now(), pl = [];
 if (show) Object.keys(trains).forEach(function (key) {
 var t = trains[key]; if (DNM.hide[t.lid]) return;
 var p = posAt(t, now), sx = p[0] * k + DNM.tx, sy = p[1] * k + DNM.ty; if (sx < -60 || sx > DNM.W + 60 || sy < -30 || sy > DNM.H + 30) return;
@@ -38518,8 +38519,20 @@ var col = dnmLineColor(t.lid), dl = t.r && t.r.dl, h = '<i class="dnm-ic">' + ic
 if (el._h !== h) { el.innerHTML = h; el._h = h; el.setAttribute('aria-label', t.label + ' · 눌러서 자세히'); }
 el.classList.toggle('sel', key === selKey);
 var hd0 = Math.round(t.hd || 0), rot = 'rotate(' + hd0 + 'deg)' + (Math.cos(hd0 * Math.PI / 180) < -0.05 ? ' scaleY(-1)' : ''), ic = el.firstChild;   /* TRAIN-ICON-003: 왼쪽으로 갈 땐 거울처럼 뒤집어 얼굴이 바로 서게 */ if (ic && ic._r !== rot) { ic.style.transform = rot; ic._r = rot; }
-el.style.transform = 'translate(' + (sx - 26).toFixed(1) + 'px,' + (sy - 17).toFixed(1) + 'px)';
+pl.push({ el: el, sx: sx, sy: sy, key: key });
 seen[key] = 1;
+});
+/* TRAIN-OVERLAP-001: 열차가 같은 자리에 겹치면 서로 안 가리게 살짝 비켜 놓음 (고른 열차가 제자리 · 예전 비킨 자리를 먼저 써서 덜 흔들림) */
+var OFF = [[0, 0], [0, 30], [0, -30], [36, 0], [-36, 0], [34, 30], [-34, 30], [34, -30], [-34, -30], [0, 60], [0, -60], [70, 0], [-70, 0]], boxes = [];
+function hit(x, y) { for (var i = 0; i < boxes.length; i++) if (Math.abs(boxes[i][0] - x) < 44 && Math.abs(boxes[i][1] - y) < 34) return true; return false; }
+pl.sort(function (a, b) { return (b.key === selKey) - (a.key === selKey) || a.sy - b.sy || a.sx - b.sx; });
+pl.forEach(function (q) {
+var cand = q.el._off ? [q.el._off].concat(OFF) : OFF, o = OFF[0];
+for (var i = 0; i < cand.length; i++) if (!hit(q.sx + cand[i][0], q.sy + cand[i][1])) { o = cand[i]; break; }
+q.el._off = o; boxes.push([q.sx + o[0], q.sy + o[1]]);
+q.el.classList.toggle('moved', !!(o[0] || o[1]));
+q.el.style.transform = 'translate(' + (q.sx + o[0] - 26).toFixed(1) + 'px,' + (q.sy + o[1] - 17).toFixed(1) + 'px)';
+q.el.style.zIndex = q.key === selKey ? 3 : '';
 });
 Object.keys(els).forEach(function (key) { if (!seen[key]) { els[key].remove(); delete els[key]; } });
 }
