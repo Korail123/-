@@ -10286,6 +10286,16 @@ var start = String(info.start || (meta && meta.start) || '').trim();
 var end = String(info.end || (meta && meta.end) || '').trim();
 var gRouteKey = (infoFromNight && typeof prevKey !== 'undefined') ? prevKey : key;   /* NIGHT-OFF-ROUTE-001: 비번은 전날 야간 다이아 정보 그대로 */
 var groupPlan = rsEstimatedPlan(diaNo, gRouteKey, mem.employeeId);
+try {   /* GROUP-SAME-001: 근무자가 자기 근무표 상세에 그리는 그대로('@days') 있으면 그것 (출근 · 퇴근도 그 사람 XROIS 시각) */
+var gMe0 = getCurrentUser(), gSh0 = String(mem.employeeId) !== String((gMe0 || {}).employeeId) && rsSharedRouteCache[String(mem.employeeId)], gR0 = gSh0 && gSh0.routes, gD0 = gR0 && gR0['@days'] && gR0['@days'][gRouteKey];
+if (gD0 && diaNo && xrNorm(gD0.dia) === xrNorm(diaNo)) {
+var gRows0 = gD0.rows || (gD0.ref && gR0[xrNorm(diaNo)] && gR0[xrNorm(diaNo)].rows) || null;
+if (gRows0 && gRows0.length) {
+var gDrv0 = []; gRows0.forEach(function (r) { var tn = String(r.train || '').toUpperCase(); if (/운전/.test(r.kind || '') && tn && tn !== 'K' && gDrv0.indexOf(tn) < 0) gDrv0.push(tn); });
+groupPlan = { dia: xrNorm(diaNo), rows: gRows0, xr: (gD0.start || gD0.end) ? { start: gD0.start || '', end: gD0.end || '', date: gRouteKey } : null, xrUser: true, viaViewer: false, trains: gDrv0, type: '', start: gD0.start || '', end: gD0.end || '', basis: '', day: true };
+}
+}
+} catch (e) {}
 /* 다른 사람 근무는 그 사람이 공유한 자료로만 보여 줌 (보는 사람 폰이 XROIS에 따로 접속하지 않음)
 예전에 이 폰에 받아 둔 것이 있으면 그것만 사용 */
 var groupWaitXr = false;
@@ -10346,7 +10356,7 @@ var crewMe = getCurrentUser(), crewIsMe = crewMe && String(mem.employeeId || '')
 if (crewIsMe && diaNo && !infoFromNight && !crewSkipDay(diaNo, type, info.status, info.label)) html += crewMatesPiRow(key, diaNo, [train1, train2, train3], mem.name);
 if (diaNo) {
 var gMemXr = !!(groupPlan && groupPlan.rows && groupPlan.rows.length && groupPlan.xrUser && !groupPlan.viaViewer && typeof rdLiveUrl === 'function')   /* R2: 보는 사람이 받아 둔 자료(viaViewer)는 동료 연동 증거 아님 → 예전처럼 시각 없는 기본 그림 */ && !(crewIsMe && (window.rsOfficialRouteRaw || rsOfficialRouteUrl)(diaNo) && rsOfficialRouteUrl(diaNo));   /* 본인 칸은 근무표 상세와 같은 조건 (FB3-04) */   /* ROUTE-DETAIL-003: 근무자가 XROIS 연동자면 그린 행로표 */
-var gSrc = (groupPlan && groupPlan.rows && groupPlan.rows.length) ? (groupPlan.viaViewer ? '보는사람 XROIS(gplan)' : '근무자 공유/내 행로표') : '';   /* GROUP-ROUTE-001 진단 */
+var gSrc = (groupPlan && groupPlan.rows && groupPlan.rows.length) ? (groupPlan.day ? '근무자 근무표 그대로' : groupPlan.viaViewer ? '보는사람 XROIS(gplan)' : '근무자 공유/내 행로표') : '';   /* GROUP-ROUTE-001 진단 */
 var gDraw = (groupPlan && groupPlan.rows && groupPlan.rows.length) ? groupPlan.rows : null;   /* ROUTE-PRIO-001: XROIS 다이아 자료가 있으면 철도비서 그림 우선, 없을 때만 관리자 사진 */
 if (!gDraw) { try { var gVp = (typeof xrGroupPlanGet === 'function') ? xrGroupPlanGet(diaNo, gRouteKey) : null; if (gVp && gVp.rows && gVp.rows.length) { gDraw = gVp.rows; gSrc = '보는사람 XROIS 캐시'; } } catch (e) {} }
 if (!gDraw) { try { var gRg = (typeof rpGet === 'function') ? rpGet(diaNo) : null; if (gRg && gRg.rows && gRg.rows.length) { gDraw = gRg.rows; gSrc = '보는사람 저장 행로표'; } } catch (e) {} }
@@ -23807,6 +23817,37 @@ if (!(i.start || i.end || t1 || t2)) return;
 } catch (e) {}
 return out;
 }
+/* GROUP-SAME-001: 내 근무표 상세가 날짜마다 실제로 그리는 행로표(다이아 · 구간 · XROIS 출근/퇴근)를 그대로 공유
+   - 이번 달 1일 ~ 다음 달 말일. 다음 달은 XROIS 정보가 있는 날만 (사용자 결정)
+   - 동의하지 않은 XROIS 다이아(xsMine)는 넣지 않음 · 다이아 행로표와 같으면 ref로 줄여 보냄 · 150KB 넘으면 지난 날부터 뺌 */
+function rsMyDays(base) {
+var out = {};
+try {
+var u = getCurrentUser(); if (!u || !u.employeeId) return out;
+var t = todayKST(), nm = new Date(Date.UTC(t.y, t.m + 1, 1)), info = (typeof xrGet === 'function') ? xrGet('info', {}) : {};
+var nmKey = getDateKey(nm.getUTCFullYear(), nm.getUTCMonth(), 1), today = getDateKey(t.y, t.m, t.d);
+for (var i = 0; i < 62; i++) {
+var dd = new Date(Date.UTC(t.y, t.m, 1 + i)); if (dd.getUTCMonth() !== t.m && dd.getUTCMonth() !== nm.getUTCMonth()) break;
+var key = getDateKey(dd.getUTCFullYear(), dd.getUTCMonth(), dd.getUTCDate());
+var di = null; try { di = rsDayInfo(key); } catch (e) {}
+if (!di || di.overrideType === 'status') continue;
+var ty = String(di.type || '').trim(), dia = String(di.dia || '').trim().toUpperCase(); if (!dia || (ty !== '주' && ty !== '야')) continue;
+var xi = info[key], hasXr = !!(xi && !xi.est && typeof xrNorm === 'function' && xrNorm(xi.dia) === xrNorm(dia));
+if (key >= nmKey && !hasXr) continue;   /* 다음 달은 XROIS 정보가 있는 날만 */
+if (typeof xsMine === 'function' && !xsMine(key, dia)) continue;
+var pl = rsEstimatedPlan(dia, key), cv = null; try { cv = rsCoverFor(key, dia); } catch (e) {}
+var rows = (cv && cv.rows && cv.rows.length) ? cv.rows : (pl && pl.rows && pl.rows.length ? pl.rows : null); if (!rows) continue;
+var tm = (typeof xrTimeFor === 'function') ? xrTimeFor(key, dia) : null;
+var e = { dia: dia, start: (cv && cv.start) || (tm && tm.start) || '', end: (cv && cv.end) || (tm && tm.end) || '', xr: hasXr ? 1 : 0 };
+var br = base && base[dia] && base[dia].rows;
+if (br && JSON.stringify(br) === JSON.stringify(rows)) e.ref = 1; else e.rows = rows;
+out[key] = e;
+}
+var ks = Object.keys(out).sort();
+while (ks.length && JSON.stringify(out).length > 150000) { var k0 = ks.shift(); if (k0 >= today) break; delete out[k0]; }
+} catch (e) {}
+return out;
+}
 function rsShareWithXr(routes) {
 var days = rsXrShareDays(), r = {};
 Object.keys(routes || {}).forEach(function (d) { var e = routes[d]; if (!e) return; var c = {}; for (var k in e) if (Object.prototype.hasOwnProperty.call(e, k)) c[k] = e[k]; r[d] = c; });
@@ -23816,6 +23857,7 @@ var m = {}; Object.keys(e.xrDates || {}).forEach(function (k) { if (typeof xsMin
 Object.keys(days[dia]).forEach(function (k) { m[k] = days[dia][k]; });
 e.xrDates = m;
 });
+try { var md = rsMyDays(routes); if (Object.keys(md).length) r['@days'] = md; } catch (e) {}   /* GROUP-SAME-001 */
 return r;
 }
 function rsShareStoreOwn() {
@@ -23884,7 +23926,9 @@ Object.keys(rsSharedRouteCache || {}).forEach(function (own) {   /* ① 새로 �
 if (own === me) return;
 var rs = (rsSharedRouteCache[own] || {}).routes || {};
 Object.keys(rs).forEach(function (dia) {
-var e = rs[dia]; if (!e || !Array.isArray(e.rows) || !e.rows.length) return;
+var e = rs[dia];
+if (dia === '@days') { if (e && typeof e === 'object') { var pd = (keep[own + '|@days'] || {}).days || {}, nd = {}; Object.keys(pd).concat(Object.keys(e)).forEach(function (d) { if (d >= old) nd[d] = e[d] || pd[d]; }); keep[own + '|@days'] = { days: nd, seen: now }; changed = true; } return; }   /* GROUP-SAME-001 */
+if (!e || !Array.isArray(e.rows) || !e.rows.length) return;
 var k = own + '|' + String(dia).toUpperCase(), prev = keep[k] || {}, xd = {};
 Object.keys(prev.xrDates || {}).concat(Object.keys(e.xrDates || {})).forEach(function (d) { if (d >= old) xd[d] = (e.xrDates && e.xrDates[d]) || prev.xrDates[d]; });
 keep[k] = { rows: e.rows, src: e.src || prev.src || '', xr: e.xr || null, xrDates: xd, seen: now }; changed = true;
@@ -23892,6 +23936,7 @@ keep[k] = { rows: e.rows, src: e.src || prev.src || '', xr: e.xr || null, xrDate
 });
 Object.keys(keep).forEach(function (k) {   /* ② 서버에서 빠진 것 → 보관본으로 채움 */
 var i = k.indexOf('|'), own = k.slice(0, i), dia = k.slice(i + 1), v = keep[k];
+if (dia === '@days') { if (own === me || !v || !v.days) return; var m0 = rsSharedRouteCache[own] || (rsSharedRouteCache[own] = { routes: {}, dates: {} }), r0 = m0.routes || (m0.routes = {}), cur = r0['@days'] || {}, nd = {}; Object.keys(v.days).forEach(function (d) { nd[d] = v.days[d]; }); Object.keys(cur).forEach(function (d) { nd[d] = cur[d]; }); r0['@days'] = nd; return; }   /* GROUP-SAME-001 */
 if (own === me || !v || !v.rows || !v.rows.length) return;
 var m = rsSharedRouteCache[own] || (rsSharedRouteCache[own] = { routes: {}, dates: {} });
 var rs = m.routes || (m.routes = {}), e = rs[dia];
@@ -23905,6 +23950,10 @@ while (ks.length > 400) delete keep[ks.shift()];
 try { localStorage.setItem(rsGrpKeepKey(), JSON.stringify(keep)); } catch (e) {}
 }
 }
+(function () {   /* GROUP-SAME-001: 근무표 · 충당 · XROIS 시각이 바뀌어 '@days'가 달라지면 다시 올림 */
+function chk() { try { var u = getCurrentUser(); if (!u || !u.token || !u.employeeId || document.hidden) return; var k = 'rs_days_sig_' + u.employeeId, sg = (typeof xrSig === 'function' ? xrSig : String)(JSON.stringify(rsMyDays(rpAll()))); if (localStorage.getItem(k) === sg) return; localStorage.setItem(k, sg); rsShareQueue(); } catch (e) {} }
+setTimeout(chk, 12000); setInterval(chk, 5 * 60000); document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(chk, 6000); });
+})();
 setTimeout(function () { try { rsGrpKeepMerge(); } catch (e) {} }, 0); setTimeout(function () { try { rsGrpKeepMerge(); } catch (e) {} }, 4000);   /* 앱을 켜자마자(서버 응답 전)도 보관본으로 */
 function rsEstimatedPlan(diaNo, dateKey, employeeId) {
 var dia = String(diaNo || '').trim().toUpperCase();
