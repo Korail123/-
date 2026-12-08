@@ -38529,7 +38529,8 @@ var b = box(); if (!b || !DNM.W) return;
 var k = DNM.k, show = k >= (DNM.k0 || 1) * 1.15, seen = {}, now = Date.now(), pl = [];
 if (show) Object.keys(trains).forEach(function (key) {
 var t = trains[key]; if (DNM.hide[t.lid]) return;
-var p = posAt(t, now), sx = p[0] * k + DNM.tx, sy = p[1] * k + DNM.ty; if (sx < -60 || sx > DNM.W + 60 || sy < -30 || sy > DNM.H + 30) return;
+var p = posAt(t, now); if (window.dnmRailSnap && !(t.g && t.g.R)) p = dnmRailSnap(t.lid, p[0], p[1]);   /* TRAIN-SNAP-001: 선로 길을 못 찾아 직선으로 가는 열차도 그린 선로 위에 */
+var sx = p[0] * k + DNM.tx, sy = p[1] * k + DNM.ty; if (sx < -60 || sx > DNM.W + 60 || sy < -30 || sy > DNM.H + 30) return;
 var el = els[key];
 if (!el) { el = document.createElement('button'); el.type = 'button'; el.className = 'dnm-tr2'; el.setAttribute('data-k', key); el.addEventListener('click', function (ev) { ev.preventDefault(); if (selKey !== key) dnmTrainSheet(key); });   /* TRAIN-TAP-002: 휴대폰에서 지도 손가락 처리로 못 잡은 탭도 열차 버튼 자체 누름으로 정보 창 열기 */ el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); dnmTrainSheet(key); } }); b.appendChild(el); els[key] = el; el._h = ''; }   /* MAP-PINCH-001: 열차 위에 손가락이 닿아도 지도 확대 · 이동이 되게(누르기는 지도 누르기에서 열차를 찾아 처리) */
 var col = dnmLineColor(t.lid), dl = t.r && t.r.dl, h = '<i class="dnm-ic">' + iconSvg(t.lid) + '</i><span style="--c:' + dstEsc(col) + '">' + dstEsc(t.no) + (dl > 0 ? '<em class="dl' + (dl >= 6 ? ' l' : '') + '">+' + dl + '</em>' : '') + (t.ex ? '<em>급행</em>' : '') + (t.lt ? '<em>막차</em>' : '') + '</span>';
@@ -38541,7 +38542,7 @@ seen[key] = 1;
 });
 /* TRAIN-OVERLAP-001: 열차가 같은 자리에 겹치면 서로 안 가리게 살짝 비켜 놓음 (고른 열차가 제자리 · 예전 비킨 자리를 먼저 써서 덜 흔들림) */
 var OFF = [[0, 0], [0, 16], [0, -16], [20, 0], [-20, 0], [18, 14], [-18, 14], [18, -14], [-18, -14], [0, 30], [0, -30]], boxes = [];   /* 사용자: 너무 떨어짐 → 살짝(16~20px)만 비키고 조금은 겹쳐도 됨 */
-function hit(x, y) { for (var i = 0; i < boxes.length; i++) if (Math.abs(boxes[i][0] - x) < 18 && Math.abs(boxes[i][1] - y) < 14) return true; return false; }
+function hit(x, y) { for (var i = 0; i < boxes.length; i++) if (Math.abs(boxes[i][0] - x) < 10 && Math.abs(boxes[i][1] - y) < 8) return true; return false; }   /* TRAIN-SNAP-001: 거의 같은 자리일 때만 비킴(예전 18×14 → 10×8) — 선로에서 덜 벗어나게 */
 pl.sort(function (a, b) { return (b.key === selKey) - (a.key === selKey) || a.sy - b.sy || a.sx - b.sx; });
 pl.forEach(function (q) {
 var cand = q.el._off ? [q.el._off].concat(OFF) : OFF, o = OFF[0];
@@ -38738,6 +38739,21 @@ window.dnmPathAt = function (R, f) {   /* [x, y, 진행 방향(도)] */
 var c = Math.max(0, Math.min(1, f)) * R.L, p = at(R, c), q = at(R, Math.min(R.L, c + 0.3)), o = at(R, Math.max(0, c - 0.3));
 var dx = q[0] - o[0], dy = q[1] - o[1];
 return [p[0], p[1], dx || dy ? Math.atan2(dy, dx) * 180 / Math.PI : null];
+};
+
+var grid = {};   /* TRAIN-SNAP-001: 선로 위 가장 가까운 점 찾기용 칸(가로세로 2단위 ≈ 200m) */
+function gridOf(lid) {
+if (grid[lid]) return grid[lid]; var g = {};
+pls(lid).forEach(function (P) { for (var i = 1; i < P.p.length; i++) { var a = P.p[i - 1], b = P.p[i], x0 = Math.floor(Math.min(a[0], b[0]) / 2), x1 = Math.floor(Math.max(a[0], b[0]) / 2), y0 = Math.floor(Math.min(a[1], b[1]) / 2), y1 = Math.floor(Math.max(a[1], b[1]) / 2);
+for (var gx = x0; gx <= x1; gx++) for (var gy = y0; gy <= y1; gy++) { var k = gx + ',' + gy; (g[k] = g[k] || []).push([a, b]); } } });
+return (grid[lid] = g);
+}
+window.dnmRailSnap = function (lid, x, y, maxD) {   /* 선로에서 maxD(기본 3 ≈ 300m) 안이면 선로 위 점, 아니면 그대로 */
+var g = gridOf(lid), cx = Math.floor(x / 2), cy = Math.floor(y / 2), best = null, bd = maxD || 3;
+for (var gx = cx - 1; gx <= cx + 1; gx++) for (var gy = cy - 1; gy <= cy + 1; gy++) (g[gx + ',' + gy] || []).forEach(function (sg) {
+var a = sg[0], b = sg[1], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)) : 0, px = a[0] + t * dx, py = a[1] + t * dy, d = Math.hypot(x - px, y - py);
+if (d < bd) { bd = d; best = [px, py]; } });
+return best || [x, y];
 };
 })();
 </script>
