@@ -38513,7 +38513,7 @@ if (show) Object.keys(trains).forEach(function (key) {
 var t = trains[key]; if (DNM.hide[t.lid]) return;
 var p = posAt(t, now), sx = p[0] * k + DNM.tx, sy = p[1] * k + DNM.ty; if (sx < -60 || sx > DNM.W + 60 || sy < -30 || sy > DNM.H + 30) return;
 var el = els[key];
-if (!el) { el = document.createElement('button'); el.type = 'button'; el.className = 'dnm-tr2'; el.onclick = function (ev) { ev.stopPropagation(); dnmTrainSheet(key); }; el.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); }); b.appendChild(el); els[key] = el; el._h = ''; }
+if (!el) { el = document.createElement('button'); el.type = 'button'; el.className = 'dnm-tr2'; el.setAttribute('data-k', key); el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); dnmTrainSheet(key); } }); b.appendChild(el); els[key] = el; el._h = ''; }   /* MAP-PINCH-001: 열차 위에 손가락이 닿아도 지도 확대 · 이동이 되게(누르기는 지도 누르기에서 열차를 찾아 처리) */
 var col = dnmLineColor(t.lid), dl = t.r && t.r.dl, h = '<i class="dnm-ic">' + iconSvg(t.lid) + '</i><span style="--c:' + dstEsc(col) + '">' + dstEsc(t.no) + (dl > 0 ? '<em class="dl' + (dl >= 6 ? ' l' : '') + '">+' + dl + '</em>' : '') + (t.ex ? '<em>급행</em>' : '') + (t.lt ? '<em>막차</em>' : '') + '</span>';
 if (el._h !== h) { el.innerHTML = h; el._h = h; el.setAttribute('aria-label', t.label + ' · 눌러서 자세히'); }
 el.classList.toggle('sel', key === selKey);
@@ -38752,16 +38752,20 @@ var lon = 126.98 + ((DNM.W / 2 - DNM.tx) / k) / kx, lat = 37.55 - ((DNM.H / 2 - 
 var zoom = Math.log2(kx * k * 360 / 512) + Math.log2(Math.cos(lat * Math.PI / 180) / Math.cos(37.55 * Math.PI / 180));   /* 가운데 위도에서 크기를 맞춤 */
 return { center: [lon, lat], zoom: zoom };
 }
-var lw = 0, lh = 0, lc = '';
+var lw = 0, lh = 0, lc = '', rk = 0, rtx = 0, rty = 0;
 function sync() {   /* MAP-PERF-001 · MAP-SYNC-001: 노선 그림과 같은 순간에 지도도 바로 그림(redraw) → 움직일 때 지도와 노선이 따로 흔들리지 않게 · 크기가 바뀔 때만 resize · 같은 자리면 건너뜀 */
 if (state !== 'ready' || !map) return;
+/* MAP-PINCH-001: 손가락으로 움직이는 동안에는 지도를 다시 그리지 않고 이미 그린 지도 그림을 늘이고 옮기기만(노선 그림과 같은 방식) → 손가락을 바로 따라옴
+   손을 떼면 그때 한 번 제대로 다시 그림 */
+if (DNM.live && rk) { var sc = DNM.k / rk; div.style.transformOrigin = '0 0'; div.style.transform = 'translate(' + (DNM.tx - rtx * sc).toFixed(1) + 'px,' + (DNM.ty - rty * sc).toFixed(1) + 'px) scale(' + sc.toFixed(5) + ')'; return; }
 var c = view(); if (!c) return;
-var key = c.center[0].toFixed(7) + ',' + c.center[1].toFixed(7) + ',' + c.zoom.toFixed(4); if (key === lc) return; lc = key;
+var key = c.center[0].toFixed(7) + ',' + c.center[1].toFixed(7) + ',' + c.zoom.toFixed(4); if (key === lc && !div.style.transform) return; lc = key;
 div.style.display = c.zoom < 6 ? 'none' : '';
-try { if (DNM.W !== lw || DNM.H !== lh) { lw = DNM.W; lh = DNM.H; map.resize(); } map.jumpTo(c); if (map.redraw) map.redraw(); } catch (e) {}
+try { if (DNM.W !== lw || DNM.H !== lh) { lw = DNM.W; lh = DNM.H; map.resize(); } map.jumpTo(c); if (map.redraw) map.redraw(); div.style.transform = ''; rk = DNM.k; rtx = DNM.tx; rty = DNM.ty; } catch (e) {}
 }
 window.dnmGlSync = function () { if (!state) start(); else sync(); };
-setTimeout(function () { try { if (state) return; var l = document.createElement('link'); l.rel = 'prefetch'; l.as = 'script'; l.href = V + '.js'; document.head.appendChild(l); var c = document.createElement('link'); c.rel = 'prefetch'; c.as = 'style'; c.href = V + '.css'; document.head.appendChild(c); } catch (e) {} }, 8000);   /* MAP-FLIP-001: 앱이 한가할 때 지도 프로그램을 미리 받아 둠 → 노선도를 처음 열 때 빨리 뜸 */
+try { ['https://tiles.openfreemap.org', 'https://cdn.jsdelivr.net'].forEach(function (h) { var pc = document.createElement('link'); pc.rel = 'preconnect'; pc.href = h; pc.crossOrigin = ''; document.head.appendChild(pc); }); } catch (e) {}   /* MAP-PINCH-001: 지도 서버와 미리 연결 */
+setTimeout(function () { try { if (state) return; var sl = document.createElement('link'); sl.rel = 'prefetch'; sl.href = ST; sl.crossOrigin = ''; document.head.appendChild(sl); var l = document.createElement('link'); l.rel = 'prefetch'; l.as = 'script'; l.href = V + '.js'; document.head.appendChild(l); var c = document.createElement('link'); c.rel = 'prefetch'; c.as = 'style'; c.href = V + '.css'; document.head.appendChild(c); } catch (e) {} }, 8000);   /* MAP-FLIP-001: 앱이 한가할 때 지도 프로그램을 미리 받아 둠 → 노선도를 처음 열 때 빨리 뜸 */
 })();
 </script>
 <style id="access-log-css">/* ACCESS-LOG-001: 관리자 '접속 이력 확인' */
@@ -38843,7 +38847,12 @@ try { var ob = closeTopOverlayForBack; closeTopOverlayForBack = function () { va
 </script>
 <script id="dnm-trs-close-js">/* TRS-CLOSE-001: 열차 정보 창이 열려 있을 때 지도를 한 번 누르면 정보 창만 닫힘 (역 고르기 등은 다음 누름부터) */
 (function () { var o = window.dnmTap; if (typeof o !== 'function') return;
-window.dnmTap = function (x, y) { var t = document.getElementById('dnm-trs'); if (t && !t.hidden && x > -900) { try { dnmTrainSheet(''); } catch (e) { t.hidden = true; } return; } return o.apply(this, arguments); }; })();
+window.dnmTap = function (x, y) {
+var st = document.getElementById('dnm-stage'), R = st ? st.getBoundingClientRect() : null, hit = null;
+if (R && x > -900) Array.prototype.forEach.call(document.querySelectorAll('#dnm-trains .dnm-tr2'), function (e) { var r = e.getBoundingClientRect(), cx = x + R.left, cy = y + R.top; if (cx >= r.left - 4 && cx <= r.right + 4 && cy >= r.top - 4 && cy <= r.bottom + 4) hit = e; });
+if (hit) { try { dnmTrainSheet(hit.getAttribute('data-k')); } catch (e) {} return; }   /* 열차를 눌렀으면 정보 창 */
+var t = document.getElementById('dnm-trs'); if (t && !t.hidden && x > -900) { try { dnmTrainSheet(''); } catch (e) { t.hidden = true; } return; }
+return o.apply(this, arguments); }; })();
 </script>
 </body>
 </html>
