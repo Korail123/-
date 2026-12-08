@@ -2828,7 +2828,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
         <input type="range" id="mid-range" class="alarm-range ns-range" min="0" max="5" step="1" value="0" oninput="midUiUpdate()" onchange="midAutoSave(false)">
         <div class="alarm-scale"><span>1시간 전</span><span>10분 전</span></div>
         <div id="mid-list" class="mid-list"></div>
-        <div class="mid-acts"><button type="button" id="mid-fetch" onclick="midFetchNow(true)">지금 가져오기</button><button type="button" id="mid-diag" onclick="midCopyDiag()" hidden>진단 내용 복사</button></div>
+        <div class="mid-acts"><button type="button" id="mid-fetch" onclick="midFetchNow(true)">지금 가져오기</button><button type="button" id="mid-diag" onclick="midCopyDiag()">진단 내용 복사</button></div>
       </div>
       <div class="ns-row">
         <span class="ns-k"><img class="ns-ico" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="팝업알림" alt="" aria-hidden="true"><span><b class="ns-t">휴대폰 팝업</b><small>상단 팝업·잠금화면 · 앱 꺼짐 알림 포함</small></span></span>
@@ -15127,7 +15127,7 @@ var p = it.at.split(' '), d = p[0].split('-');
 return '<span class="mid-done">· ' + (+d[1]) + '/' + (+d[2]) + ' <b>' + p[1] + '</b> 중간출무' + (it.train ? ' (' + esc(it.train) + ')' : '') + ' · ' + esc(it.state) + ' (알람 없음)</span>';
 }).join('<br>');
 if (hd) h = h ? h + '<br>' + hd : hd;
-var dg = $('mid-diag'); if (dg) dg.hidden = !(meta.err || xrGet('midCheck', null) || (!items.length && xrGet('midWhy', null)));   /* 성공해도 판별 근거를 보낼 수 있게 */
+var dg = $('mid-diag'); if (dg) dg.hidden = false;   /* DIAG-COPY-001: 진단 내용 복사는 항상 보이게 */
 lst.innerHTML = (h || '<span class="mid-none">가져온 중간출무 예정이 없어요.</span>') +
 (meta.stamp ? '<br><span class="mid-none">XROIS 확인 ' + esc(meta.stamp) + (meta.err ? ' · ' + esc(meta.err) : '') + ' · 로그인할 때 확인</span>' : '');
 }
@@ -37931,7 +37931,7 @@ try { var ob = closeTopOverlayForBack; closeTopOverlayForBack = function () { va
             <ul class="ns-points">
         <li><b>편승 1시간 전 ~ 30분 후</b>에 앱을 열면 아래에서 역 전광판 모양으로 올라와요 (편승마다 한 번)</li>
         <li><b>전철(K)</b>은 실시간으로 가장 빠른 열차 3대, <b>일반열차 (717)</b>은 다이아 시각</li>
-        <li class="ns-dim">앱이 꺼져 있을 때 오는 알림은 아직 없어요</li>
+        <li>앱이 꺼져 있어도 <b>푸시 알림</b>으로 와요 (편승 1시간 전 ~ 30분 후, 누르면 이 안내가 열려요)</li>
       </ul>
     </div>
     <div class="ns-card">
@@ -38005,6 +38005,53 @@ setTimeout(pyUpload, 9000); setTimeout(pyUpload, 40000);
 setInterval(function () { if (!document.hidden) pyUpload(); }, 15 * 60000);
 document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(pyUpload, 4000); });
 })();
+})();
+</script>
+<script id="diag-copy-js">/* DIAG-COPY-001: 알림 설정마다 '진단 내용 복사' — 원인 찾기용. 사번 · 이름 · 토큰 · 푸시 주소(endpoint)는 넣지 않음 */
+(function () {
+function kst(ms) { if (!ms) return ''; var d = new Date(+ms + 9 * 3600000); return d.toISOString().slice(0, 16).replace('T', ' '); }
+function safe(f) { try { return f(); } catch (e) { return 'ERR ' + (e && e.message || e); } }
+function cacheJson(name) { if (!('caches' in window)) return Promise.resolve(null); return caches.open('rs-prefs').then(function (c) { return c.match(new URL(name, location.href).href); }).then(function (r) { return r ? r.json() : null; }).catch(function () { return null; }); }
+function pushSub() {
+if (!('serviceWorker' in navigator)) return Promise.resolve({ sw: false });
+return navigator.serviceWorker.getRegistration().then(function (r) {
+if (!r || !r.pushManager) return { sw: !!r, push: false };
+return r.pushManager.getSubscription().then(function (sub) { var host = ''; try { host = sub ? new URL(sub.endpoint).host : ''; } catch (e) {} return { sw: true, swActive: !!r.active, controller: !!navigator.serviceWorker.controller, subscribed: !!sub, pushHost: host }; });
+}).catch(function (e) { return { err: String(e && e.message || e) }; });
+}
+function sched(prefix) { return safe(function () { var h = rsSchedGet(), o = {}; Object.keys(h).filter(function (k) { return !prefix || k.indexOf(prefix) === 0; }).slice(-12).forEach(function (k) { o[k] = kst(h[k]); }); return o; }); }
+var PART = {
+alarm: function () { return { cfg: safe(getAlarmCfg), today: safe(function () { var d = briefTodayDuty(); return d && { off: d.off, label: d.label, dia: d.dia, start: d.start, end: d.end, nextDay: d.nextDay }; }), phoneSched: sched('') }; },
+mid: function () { var arr = safe(function () { return xrGet('mid', []); }); return { cfg: safe(getMidCfg), items: safe(function () { return midItems().map(function (i) { return { at: i.at, face: !!i.face, info: i.info }; }); }), meta: safe(function () { return xrGet('midMeta', {}); }), why: safe(function () { return xrGet('midWhy', null); }), check: safe(function () { return xrGet('midCheck', null); }), cachedMidCount: Array.isArray(arr) ? arr.length : null, storage: safe(rsStorageStats), phoneSched: sched('mid-') }; },
+nx: function () { return { cfg: safe(getNxCfg), keys: safe(function () { return Object.keys(localStorage).filter(function (k) { return /^nx/i.test(k); }).map(function (k) { return k.replace(/_\d{4,}$/, '_<사번>') + ' (' + String(localStorage.getItem(k) || '').length + ')'; }); }) }; },
+pass: function () { return { cfg: safe(function () { var c = passCfgLocal() || passCfgDefault(); return { trains: c.trains, stations: c.stations, lead: c.lead, soon: c.soon, pass: c.pass, off: c.off, liveOn: c.liveOn }; }), freightOnly: '서버는 화물 번호대(3·5·6·7·8천번대)만 감시' }; },
+py: function () { return { cfg: safe(pyCfg), segs: safe(function () { return pyTodaySegs(2).map(function (x) { return { day: x.key, dia: x.dia, dep: x.dep, arr: x.arr, from: x.from, to: x.to, train: x.train }; }); }), upload: safe(function () { var o = JSON.parse(localStorage.getItem('rsPyUp_' + getCurrentUser().employeeId) || 'null'); return o ? { at: kst(o.at), same: true } : '아직 안 올림'; }), shown: safe(function () { return Object.keys(JSON.parse(localStorage.getItem('rsPyShown_' + getCurrentUser().employeeId) || '{}')); }) }; }
+};
+var NAME = { alarm: '출근 알람', mid: '중간출무', nx: '운휴 알림', pass: '통과 · 도착 알림', py: '편승 알림' };
+window.rsDiagCopy = function (kind) {
+var u = safe(getCurrentUser) || {};
+var base = { what: NAME[kind] || kind, at: kst(Date.now()), web: location.host, app: safe(rsAppVersion) || '(웹/PWA)', nativeAlarm: safe(rsAppIn),
+ua: navigator.userAgent.replace(/\(([^)]*)\)/, function (m, x) { return '(' + x.split(';').slice(0, 2).join(';') + ')'; }).slice(0, 160),
+standalone: !!(window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)),
+perm: typeof Notification !== 'undefined' ? Notification.permission : 'none', login: !!(u && u.token), online: navigator.onLine };
+Promise.all([pushSub(), cacheJson('lastpush.json'), cacheJson('pushdiag.json'), cacheJson('prefs.json')]).then(function (r) {
+base.push = r[0];
+base.lastPush = r[1] ? { at: kst(r[1].at), title: r[1].title } : null;
+base.pushStage = r[2] ? { at: kst(r[2].at), stage: r[2].stage, kind: r[2].kind, error: r[2].error } : null;
+base.swPrefs = r[3] ? { popup: r[3].popup, sound: r[3].sound, vib: r[3].vib, vol: r[3].vol, dnd: !!r[3].dnd, kinds: r[3].kinds } : null;
+base.detail = PART[kind] ? safe(PART[kind]) : null;
+var t = JSON.stringify(base, null, 1);
+var done = function () { showToast('진단 내용을 복사했어요. 채팅에 붙여 넣어 주세요.'); };
+try { navigator.clipboard.writeText(t).then(done, function () { prompt('아래 내용을 복사해 주세요', t); }); } catch (e) { prompt('아래 내용을 복사해 주세요', t); }
+});
+};
+window.midCopyDiag = function () { rsDiagCopy('mid'); };
+[['perm-panel', 'alarm'], ['nx-panel', 'nx'], ['pass-panel', 'pass'], ['py-panel', 'py']].forEach(function (x) {
+var p = document.getElementById(x[0]); if (!p) return;
+var a = p.querySelector('.dia-dialog-actions'), c = a ? a.firstChild : p.querySelector('button[onclick^="closePySettings"]'); if (!a && c) a = c.parentNode; if (!a) return;
+var b = document.createElement('button'); b.type = 'button'; b.className = 'dia-text-btn'; b.textContent = '진단 내용 복사';
+b.onclick = function () { rsDiagCopy(x[1]); }; a.insertBefore(b, c);
+});
 })();
 </script>
 </body>
