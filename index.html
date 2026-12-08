@@ -27978,6 +27978,16 @@ html.ui-dark #dst-panel .dst-ttbtn{background:#1e232c}
 #dst-net-panel .dnm-od-side{display:flex;flex-direction:column;align-items:center;justify-content:space-between}
 #dst-net-panel .dnm-od .dnm-lbtn{min-height:40px;min-width:44px;padding:0 6px;font-size:13px;font-weight:700;background:none!important;box-shadow:none!important;border:0!important;color:#5b6472;border-radius:10px}
 #dst-net-panel .dnm-od .dnm-lbtn.on{color:var(--dsi,#2f6fd6)}
+/* DNM-OD-002: 카드 크기 맞춤 (예전 '노선' 버튼 높이 46px · 66px 기준 위치 정리) */
+#dst-net-panel .dnm-od{padding:2px 2px 2px 0;border-radius:14px}
+#dst-net-panel .dnm-od .dnm-swap{width:40px;min-height:40px}
+#dst-net-panel .dnm-od-row{min-height:40px;gap:9px}
+#dst-net-panel .dnm-od-row input{height:38px;font-size:15.5px}
+#dst-net-panel .dnm-od-dot{width:13px;height:13px;border-width:3.5px}
+#dst-net-panel .dnm-od-side{justify-content:center;gap:0}
+#dst-net-panel .dnm-od .dnm-od-x{width:40px;min-height:40px}
+#dst-net-panel .dnm-od .dnm-lbtn{height:40px!important;min-height:40px;min-width:40px;padding:0 4px;font-size:12.5px;border-radius:10px}
+#dst-net-panel #dnm-lines,#dst-net-panel .dnm-route{top:calc(108px + env(safe-area-inset-top))!important}
 #dst-net-panel .dnm-od .dnm-sug{top:calc(100% + 6px)}
 html.ui-dark #dst-net-panel .dnm-od{background:#1a1f27;border-color:#2b323d}
 html.ui-dark #dst-net-panel .dnm-od-row input{color:#e4e7ec}
@@ -38467,6 +38477,22 @@ var f0 = document.querySelector('#dst-net-panel .dnm-zoom .fit'); if (f0) { f0.s
 <script id="dnm-dbltap-js">/* DNM-ZOOM-001: 지도를 빠르게 두 번 탭하면 그 자리를 2배 확대 */
 (function () { var o = window.dnmTap, last = 0, lx = 0, ly = 0; if (typeof o !== 'function') return;
 window.dnmTap = function (x, y) { var n = Date.now(); if (n - last < 320 && Math.abs(x - lx) + Math.abs(y - ly) < 30) { last = 0; dnmZoom(2, x, y); return; } last = n; lx = x; ly = y; return o.apply(this, arguments); }; })();
+</script>
+<script id="dnm-back-js">/* DNM-BACK-001: 휴대폰 뒤로가기 → 노선도에서 열린 것부터 하나씩 닫고, 마지막에 지도 창을 닫음 (열차 정보 → 역 제안 → 노선 고르기 → 역 시트 → 지도) */
+(function () {
+var o = window.closeTopOverlayForBack; if (typeof o !== 'function') return;
+window.closeTopOverlayForBack = function () {
+var p = document.getElementById('dst-net-panel');
+if (p && p.classList.contains('active')) {
+var trs = document.getElementById('dnm-trs'); if (trs && !trs.hidden) { try { dnmTrainSheet(''); } catch (e) { trs.hidden = true; } return true; }
+var sug = document.getElementById('dnm-sug'); if (sug && sug.innerHTML) { sug.innerHTML = ''; try { document.activeElement && document.activeElement.blur(); } catch (e) {} return true; }
+var ln = document.getElementById('dnm-lines'); if (ln && ln.classList.contains('open')) { try { dnmLinesToggle(false); } catch (e) {} return true; }
+var sh = document.getElementById('dnm-sheet'); if (sh && !sh.hidden) { sh.hidden = true; try { DNM.sel = ''; dnmApply(true); } catch (e) {} return true; }
+closeDstNet(); return true;
+}
+return o.apply(this, arguments);
+};
+})();
 </script>
 </body>
 </html>
