@@ -3310,7 +3310,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
   <div class="dnm">
     <div class="dnm-top"><div class="dnm-search"><button type="button" class="dnm-back" onclick="closeDstNet()" aria-label="닫기">‹</button><svg class="dnm-qi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="dnm-q" placeholder="역 검색 (초성 OK)" autocomplete="off" oninput="dnmSearch(this.value)"><div id="dnm-sug" class="dnm-sug"></div></div><button type="button" id="dnm-lbtn" class="dnm-lbtn" onclick="dnmLinesToggle()" aria-label="노선 고르기">노선</button></div>
     <div id="dnm-lines" class="dnm-lines"></div>
-    <div id="dnm-stage" class="dnm-stage"><svg id="dnm-svg" role="img" aria-label="수도권 지하철 노선도"></svg><div id="dnm-route" class="dnm-route" hidden></div><div class="dnm-zoom"><button type="button" class="fit" onclick="dnmFit(DNM.route ? dnmRouteNames() : null)" aria-label="처음 화면으로"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></button><button type="button" onclick="dnmZoom(1.4)" aria-label="확대">+</button><button type="button" onclick="dnmZoom(1/1.4)" aria-label="축소">−</button></div></div>
+    <div id="dnm-stage" class="dnm-stage"><div id="dnm-tiles" class="dnm-tiles" aria-hidden="true"></div><div id="dnm-attr" class="dnm-attr"></div><svg id="dnm-svg" role="img" aria-label="수도권 지하철 노선도"></svg><div id="dnm-route" class="dnm-route" hidden></div><div class="dnm-zoom"><button type="button" class="fit" onclick="dnmFit(DNM.route ? dnmRouteNames() : null)" aria-label="처음 화면으로"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></button><button type="button" onclick="dnmZoom(1.4)" aria-label="확대">+</button><button type="button" onclick="dnmZoom(1/1.4)" aria-label="축소">−</button></div></div>
     <div id="dnm-sheet" class="dnm-sheet" hidden></div>
   </div>
 </div>
@@ -27972,7 +27972,12 @@ html.ui-dark #dst-panel .dst-ttbtn{background:#1e232c}
 #dst-net-panel .dnm-lines button.on{color:#344054;border-color:#c9d3e1}
 #dst-net-panel .dnm-lines button.on i{opacity:1}
 #dst-net-panel .dnm-stage{position:relative;flex:1;overflow:hidden;touch-action:none;background:#fbfcfd}
-#dst-net-panel #dnm-svg{width:100%;height:100%;display:block;user-select:none}
+#dst-net-panel #dnm-svg{width:100%;height:100%;display:block;user-select:none;position:relative}
+#dst-net-panel .dnm-tiles{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#dst-net-panel .dnm-tiles img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none}
+#dst-net-panel .dnm-attr{position:absolute;left:6px;bottom:4px;z-index:2;font-size:10px;color:#5b6472;background:rgba(255,255,255,.75);padding:1px 5px;border-radius:4px;pointer-events:none}
+#dst-net-panel .dnm-attr:empty{display:none}
+#dnm-svg.dnm-on-map .dnm-geo,#dnm-svg.dnm-on-map .dnm-geo-lb{display:none}
 #dst-net-panel .dnm-lines path,#dst-net-panel .dnm-lines{}
 #dnm-svg .dnm-lines path{fill:none;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 #dnm-svg .dnm-lines.dim path{opacity:.16}
@@ -38151,6 +38156,54 @@ var a = p.querySelector('.dia-dialog-actions'), c = a ? a.firstChild : p.querySe
 var b = document.createElement('button'); b.type = 'button'; b.className = 'dia-text-btn'; b.textContent = '진단 내용 복사';
 b.onclick = function () { rsDiagCopy(x[1]); }; a.insertBefore(b, c);
 });
+})();
+</script>
+<script id="dnm-vworld-js">/* VWORLD-MAP-001: 지하철 노선도 바탕에 일반 지도(브이월드 배경지도, 국토교통부)
+   - 노선도 좌표는 위경도 그대로(1단위 ≈ 100m) → 지도 그림 한 장마다 네 귀퉁이 위경도를 같은 식으로 옮겨 정확히 겹침
+   - 브이월드 키는 등록한 사이트 주소에서만 열리는 공개용 키(지도 그림 주소에 넣는 것이 브이월드 사용법)
+   - 브이월드가 안 열리면(키 · 주소 · 장애) 일반 거리 지도(Esri)로 바꿈 · 너무 멀리(7단계 미만)서는 지도 없이 예전 그림 */
+(function () {
+var VW = 'https://api.vworld.kr/req/wmts/1.0.0/0E97D8CF-2B7B-4CE9-9C36-A1A8E716DB44/Base/{z}/{y}/{x}.png';
+var ST = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+var err = 0, ok = 0, cache = {};
+function useVw() { return !(err >= 4 && !ok); }
+function lon2t(lon, z) { return (lon + 180) / 360 * Math.pow(2, z); }
+function lat2t(lat, z) { var r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z); }
+function t2lon(x, z) { return x / Math.pow(2, z) * 360 - 180; }
+function t2lat(y, z) { var n = Math.PI - 2 * Math.PI * y / Math.pow(2, z); return 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))); }
+window.dnmTiles = function () {
+var box = document.getElementById('dnm-tiles'), svg = document.getElementById('dnm-svg'), at = document.getElementById('dnm-attr');
+if (!box || !DNM || !DNM.proj || !DNM.W) return;
+var k = DNM.k, kx = Math.cos(37.55 * Math.PI / 180) * 1110, dpr = Math.min(2, window.devicePixelRatio || 1);
+var z = Math.round(Math.log2(kx * k * 360 / 256 * dpr));
+if (z < 7) { box.innerHTML = ''; cache = {}; svg.classList.remove('dnm-on-map'); at.textContent = ''; return; }
+z = Math.min(19, z);
+var vw = useVw(), tpl = vw ? VW : ST;
+/* 화면 네 귀퉁이 → 위경도 (노선도 식의 반대) */
+var lonA = 126.98 + (-DNM.tx / k) / kx, lonB = 126.98 + ((DNM.W - DNM.tx) / k) / kx, latA = 37.55 - (-DNM.ty / k) / 1110, latB = 37.55 - ((DNM.H - DNM.ty) / k) / 1110;
+var x0 = Math.floor(lon2t(lonA, z)), x1 = Math.floor(lon2t(lonB, z)), y0 = Math.floor(lat2t(latA, z)), y1 = Math.floor(lat2t(latB, z));
+if ((x1 - x0 + 1) * (y1 - y0 + 1) > 80) return;   /* 안전: 한 번에 그림 80장 넘게 받지 않음 */
+var used = {};
+for (var x = x0; x <= x1; x++) for (var y = y0; y <= y1; y++) {
+var key = (vw ? 'v' : 's') + z + '/' + x + '/' + y, im = cache[key];
+if (!im) {
+im = document.createElement('img'); im.alt = ''; im.draggable = false; im._vw = vw;
+im.onload = function () { if (this._vw) ok++; };
+im.onerror = function () { this.style.visibility = 'hidden'; if (this._vw && ++err === 4 && !ok) { box.innerHTML = ''; cache = {}; dnmTiles(); } };
+im.src = tpl.replace('{z}', z).replace('{y}', y).replace('{x}', x);
+cache[key] = im; box.appendChild(im);
+}
+var p0 = DNM.proj([t2lat(y, z), t2lon(x, z)]), p1 = DNM.proj([t2lat(y + 1, z), t2lon(x + 1, z)]);
+var L = p0[0] * k + DNM.tx, T = p0[1] * k + DNM.ty, Wd = (p1[0] - p0[0]) * k, Hd = (p1[1] - p0[1]) * k;
+im.style.cssText = 'left:' + L.toFixed(1) + 'px;top:' + T.toFixed(1) + 'px;width:' + (Wd + .6).toFixed(1) + 'px;height:' + (Hd + .6).toFixed(1) + 'px';
+used[key] = 1;
+}
+for (var kk in cache) if (!used[kk]) { cache[kk].remove(); delete cache[kk]; }
+svg.classList.add('dnm-on-map');
+at.textContent = vw ? '지도 © 브이월드(국토교통부)' : '지도 © Esri';
+};
+var o = window.dnmApply;
+if (typeof o === 'function') window.dnmApply = function () { var r = o.apply(this, arguments); try { dnmTiles(); } catch (e) {} return r; };
 })();
 </script>
 </body>
