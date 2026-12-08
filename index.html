@@ -10359,7 +10359,7 @@ window.__piDiag = { at: Date.now(), date: key, routeDate: gRouteKey, dia: diaNo,
 picked: gOfficial ? '관리자 사진(예전 행로표)' : (gDraw ? gSrc : '다이아 기본 그림'), label: gOfficial ? '행로표' : '예상 행로표', live: !!gMemXr,
 plan: groupPlan ? { rows: (groupPlan.rows || []).length, xr: !!groupPlan.xr, xrUser: !!groupPlan.xrUser, viaViewer: !!groupPlan.viaViewer } : null,
 shared: { fetchedAgoSec: rsRouteFetchAt ? Math.round((Date.now() - rsRouteFetchAt) / 1000) : null, ok: rsRouteShareAvailable, members: Object.keys(rsSharedRouteCache || {}).length, hasMember: !!gSh,
-memberDias: gSh && gSh.routes ? Object.keys(gSh.routes).length : 0, thisDia: gShR ? { rows: (gShR.rows || []).length, xrOnly: !!gShR.xrOnly, src: gShR.src || '', xrDate: !!(gShR.xrDates && gShR.xrDates[gRouteKey]) } : null,
+memberDias: gSh && gSh.routes ? Object.keys(gSh.routes).length : 0, thisDia: gShR ? { rows: (gShR.rows || []).length, kept: !!gShR.kept, xrOnly: !!gShR.xrOnly, src: gShR.src || '', xrDate: !!(gShR.xrDates && gShR.xrDates[gRouteKey]) } : null,
 dateLinkedTo: gSh && gSh.dates && gSh.dates[gRouteKey] ? (String(gSh.dates[gRouteKey]).toUpperCase() === String(diaNo).toUpperCase() ? '같은 다이아' : '다른 다이아') : '' } };
 (window.__piHist = window.__piHist || []).push({ t: Date.now(), date: key, dia: diaNo, picked: window.__piDiag.picked, live: !!gMemXr, shared: window.__piDiag.shared.thisDia ? window.__piDiag.shared.thisDia.rows : -1 });
 if (window.__piHist.length > 20) window.__piHist.shift();
@@ -23854,6 +23854,7 @@ rsRouteFetching = false;
 if (r && r.success && r.members && typeof r.members === 'object') {
 rsRouteShareAvailable = true;
 rsSharedRouteCache = r.members;
+try { rsGrpKeepMerge(); } catch (e) {}   /* GROUP-ROUTE-002: 한 번 받은 동료 행로표는 서버에서 잠깐 빠져도 계속 보이게 */
 var mine = r.members[String(u.employeeId)];
 if (mine && mine.routes && typeof rpAll === 'function') {
 var own = rpAll(), changed = false;
@@ -23871,6 +23872,40 @@ if (cb) cb(false);
 }
 });
 }
+/* GROUP-ROUTE-002: 근무그룹 동료의 예상 행로표를 이 폰에 보관 (사용자 결정: 한 번 올라온 것은 계속 보이게)
+   - 서버 응답에 그 동료 · 다이아가 빠지거나 행로가 비어 있으면 보관본을 채워 넣음 (새로 받으면 보관본을 새 것으로 바꿈)
+   - XROIS 날짜별 출근 · 퇴근(xrDates)은 합침, 60일 지난 날짜는 지움 · 최대 400개(오래 안 본 것부터 지움) · 내 행로표는 건드리지 않음 */
+function rsGrpKeepKey() { return 'rsGrpRouteKeep_' + String(((typeof getCurrentUser === 'function' && getCurrentUser()) || {}).employeeId || ''); }
+function rsGrpKeepMerge() {
+var me = String(((typeof getCurrentUser === 'function' && getCurrentUser()) || {}).employeeId || ''); if (!me) return;
+var keep = {}; try { keep = JSON.parse(localStorage.getItem(rsGrpKeepKey()) || '{}') || {}; } catch (e) { keep = {}; }
+var now = Date.now(), old = new Date(now + 9 * 3600000 - 60 * 86400000).toISOString().slice(0, 10), changed = false;
+Object.keys(rsSharedRouteCache || {}).forEach(function (own) {   /* ① 새로 받은 것 → 보관 */
+if (own === me) return;
+var rs = (rsSharedRouteCache[own] || {}).routes || {};
+Object.keys(rs).forEach(function (dia) {
+var e = rs[dia]; if (!e || !Array.isArray(e.rows) || !e.rows.length) return;
+var k = own + '|' + String(dia).toUpperCase(), prev = keep[k] || {}, xd = {};
+Object.keys(prev.xrDates || {}).concat(Object.keys(e.xrDates || {})).forEach(function (d) { if (d >= old) xd[d] = (e.xrDates && e.xrDates[d]) || prev.xrDates[d]; });
+keep[k] = { rows: e.rows, src: e.src || prev.src || '', xr: e.xr || null, xrDates: xd, seen: now }; changed = true;
+});
+});
+Object.keys(keep).forEach(function (k) {   /* ② 서버에서 빠진 것 → 보관본으로 채움 */
+var i = k.indexOf('|'), own = k.slice(0, i), dia = k.slice(i + 1), v = keep[k];
+if (own === me || !v || !v.rows || !v.rows.length) return;
+var m = rsSharedRouteCache[own] || (rsSharedRouteCache[own] = { routes: {}, dates: {} });
+var rs = m.routes || (m.routes = {}), e = rs[dia];
+if (e && Array.isArray(e.rows) && e.rows.length) return;
+var xd = {}; Object.keys(v.xrDates || {}).forEach(function (d) { xd[d] = v.xrDates[d]; }); if (e && e.xrDates) Object.keys(e.xrDates).forEach(function (d) { xd[d] = e.xrDates[d]; });
+rs[dia] = { rows: v.rows, src: v.src, xr: v.xr, xrDates: xd, kept: true };
+});
+if (changed) {
+var ks = Object.keys(keep).sort(function (a, b) { return (keep[a].seen || 0) - (keep[b].seen || 0); });
+while (ks.length > 400) delete keep[ks.shift()];
+try { localStorage.setItem(rsGrpKeepKey(), JSON.stringify(keep)); } catch (e) {}
+}
+}
+setTimeout(function () { try { rsGrpKeepMerge(); } catch (e) {} }, 0); setTimeout(function () { try { rsGrpKeepMerge(); } catch (e) {} }, 4000);   /* 앱을 켜자마자(서버 응답 전)도 보관본으로 */
 function rsEstimatedPlan(diaNo, dateKey, employeeId) {
 var dia = String(diaNo || '').trim().toUpperCase();
 if (!dia || typeof rpTempTimes !== 'function') return null;
