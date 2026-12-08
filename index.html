@@ -37585,7 +37585,7 @@ if (d.waiting && d.phase !== 'boarding') return 'couple';
 return 'run';
 }
 function frPick(no, st) {
-var r = frRule(no); if (!r) return null;
+var r = frRule(no); if (!r) return passTrainType('', no) === 'freight' ? { body: 'loco7400', loco: 'loco7400' } : null;   /* FR-OLD-001: 번호표에 없는 화물열차도 예전 기관차 그림 대신 새 7400호대 그림 */
 var lo = LOCO[r.loco], k = frKind(r.cat, r.loco);
 if (r.single || st === 'compose') return { body: lo, loco: lo };
 if (st === 'couple') return { cars: k + '-2', loco: lo, body: lo };
@@ -37616,7 +37616,7 @@ passArtHasLoco = function (key) {
 if (/^fr:/.test(String(key))) return !!(cur && cur.pk.cars);
 return oHas.apply(this, arguments);
 };
-var FR_H = 25;   /* 기존 화물열차 그림과 같은 높이 */
+var FR_H = 13;   /* FR-SCALE-002: 기관차 · 화차를 여객 객차 차체 높이(약 14px)와 비슷하게 — 예전 25는 객차보다 2배 가까이 컸음 */
 var oSize = passArtSize;
 passArtSize = function (key) {
 if (!/^fr:/.test(String(key))) return oSize.apply(this, arguments);
@@ -37631,7 +37631,7 @@ passBuildCompose = function (compose, tt, no) {
 var r = oCompose.apply(this, arguments);
 if (!(tt === 'freight' && cur && cur.no === no && cur.pk.cars)) return r;
 try {
-var cd = DIM[cur.pk.cars], ld = DIM[cur.pk.loco], h = FR_H, ch = Math.round(FR_H / 2);   /* FR-CARS-HALF-001: 연결 대기 화차 그림은 1/2 크기(바닥 맞춤) */
+var cd = DIM[cur.pk.cars], ld = DIM[cur.pk.loco], h = FR_H, ch = FR_H;   /* 화차도 기관차와 같은 비율(같은 높이) */   /* FR-CARS-HALF-001: 연결 대기 화차 그림은 1/2 크기(바닥 맞춤) */
 var cw = Math.round(ch * cd[0] / cd[1]), lw = Math.round(h * ld[0] / ld[1]);
 var cars = compose.querySelectorAll('.pc-tank');
 for (var i = 0; i < cars.length; i++) {
