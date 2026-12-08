@@ -38735,7 +38735,8 @@ if (state === 'fail') { try { map.remove(); div.remove(); } catch (e) {} return;
 try {
 map.getStyle().layers.forEach(function (l) {
 var sl = l['source-layer'];
-if (sl === 'transportation_name' || sl === 'housenumber' || /rail/.test(l.id)) { map.setLayoutProperty(l.id, 'visibility', 'none'); return; }   /* 도로 이름 · 번지 빼기 · 지도 자체 철길(회색)도 빼고 철도비서 노선 색 선만 */
+if (sl === 'transportation_name' || sl === 'housenumber' || /rail/.test(l.id) || /minor-casing|service-track-casing|(^|-)path($|-)/.test(l.id)) {   /* MAP-ROAD-001: 골목길 회색 테두리 · 오솔길(점선)도 빼서 흰 골목만 은은하게 */
+ map.setLayoutProperty(l.id, 'visibility', 'none'); return; }   /* 도로 이름 · 번지 빼기 · 지도 자체 철길(회색)도 빼고 철도비서 노선 색 선만 */
 if (l.type === 'symbol' && l.layout && l.layout['text-field']) map.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:ko'], ['get', 'name']]);
 });
 } catch (e) {}
