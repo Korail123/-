@@ -39052,8 +39052,11 @@ return oS ? oS.apply(this, arguments) : undefined;
 };
 var oF = window.dnmTrainFollow;
 window.dnmTrainFollow = function () { if (sel) { follow = !follow; sheet(); if (follow) center(); return; } return oF && oF.apply(this, arguments); };
+var chipDown = null;   /* TRAIN-TAP-003: 손가락이 처음 닿은 열차 칩을 기억 → 지도 누르기 처리에서 위치 계산 없이 바로 그 열차 정보 (휴대폰에서 위치 계산이 빗나가 정보 창이 안 뜨던 문제) */
+document.addEventListener('pointerdown', function (e) { var c = e.target && e.target.closest ? e.target.closest('#dnm-trains .dnm-tr2') : null; chipDown = c ? { k: c.getAttribute('data-k'), t: Date.now() } : null; }, true);
 var oT = window.dnmTap;
-if (typeof oT === 'function') window.dnmTap = function (x, y) {   /* 지도를 누르면 이 정보 창만 닫힘 (열차 칩을 누른 건 안쪽 처리로) */
+if (typeof oT === 'function') window.dnmTap = function (x, y) {
+if (chipDown && x > -900 && Date.now() - chipDown.t < 800) { var ck = chipDown.k; chipDown = null; if (ck) { dnmTrainSheet(ck); return; } }
 var el = document.getElementById('dnm-trs-rl');
 if (el && !el.hidden && x > -900) {
 var st = document.getElementById('dnm-stage'), R = st ? st.getBoundingClientRect() : null, hit = false;
