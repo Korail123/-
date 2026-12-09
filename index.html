@@ -18021,20 +18021,16 @@ track.appendChild(el);
 }
 var st = $('pp-stops'); if (st) st.innerHTML = '';
 }
-function cancelSceneHtml(train, kind, ttOverride) {
+function cancelSceneHtml(train, kind, ttOverride) {   /* CANCEL-ART-001: 운휴 장면 = 그 열차의 실제 그림(화물은 번호표대로 기관차 + 화차, 여객은 그 열차 그림) — 예전 공통 유조차 4량 + 옛 기관차 그림 대신 */
 var tt = ttOverride || passTrainType(kind || '', train);
-var cArt = passArtKey(tt, train, kind), locoKey = /_e$|mugunghwa/.test(cArt) ? 'eloco' : 'dloco';
-var S = 30 / 71;   /* 원본 71px(기관차) = 30px 축척 */
-var ld = PASS_TRAIN_DIM[locoKey];
-var lH = Math.round(ld[1] * S), lW = Math.round(lH * ld[0] / ld[1]);
-var td = PASS_TRAIN_DIM.tank, tH = Math.round(td[1] * S * 1.08), tW = Math.round(tH * td[0] / td[1]);
-var tank = '<img class="cx-car" alt="" aria-hidden="true" src="' + PASS_TRAIN_ART.tank + '" style="width:' + tW + 'px;height:' + tH + 'px">';
+var key = passArtKey(tt, train, kind), src = PASS_TRAIN_ART[key], dm = PASS_TRAIN_DIM[key] || [358, 96];
+if (!src) { key = 'loco7400'; src = 'freight/loco7400.webp'; dm = [358, 96]; }
+var maxW = 300, H = 30; if (tt === 'freight') H = 30;   /* 화물: 기관차 몸 높이 30px 기준 */
+var W = Math.round(H * dm[0] / dm[1]); if (W > maxW) { W = maxW; H = Math.round(W * dm[1] / dm[0]); }
 return '<div class="cx-scene pp-track cx-pp" onclick="cancelSceneReplay(this)" title="눌러서 다시 보기">' +
 '<div class="pp-sky" aria-hidden="true"></div><div class="pp-hills" aria-hidden="true"></div>' +
 '<div class="cx-rail"></div>' +
-'<div class="cx-set">' + tank + tank + tank + tank +
-'<img class="cx-loco" alt="" aria-hidden="true" src="' + PASS_TRAIN_ART[locoKey] + '" style="width:' + lW + 'px;height:' + lH + 'px">' +
-'</div><div class="cx-stamp">운휴</div></div>';
+'<div class="cx-set"><img class="cx-loco cx-own" alt="" aria-hidden="true" src="' + src + '" style="width:' + W + 'px;height:' + H + 'px"></div><div class="cx-stamp">운휴</div></div>';
 }
 function cancelSceneReplay(el) {
 if (!el) return;
