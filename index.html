@@ -24160,7 +24160,8 @@ function rdUnclash(o) {
 }
 function rpSvg(dia, rows, opt) {
 opt = opt || {};
-rows = (rows || []).map(function (r) { return (r && (r.kind === '편승준비' || r.kind === '편승정리') && r.from && r.to && r.from !== r.to) ? Object.assign({}, r, { kind: '편승', _pz: r.kind }) : r; });   /* ROUTE-DETAIL-001 ② */
+var rdPy = (rows || []).filter(function (r) { return r && r.kind === '편승' && r.from && r.to; });   /* ROUTE-PYEON-DUP-001: 진짜 편승 줄이 이미 있으면 같은 구간의 편승준비 · 편승정리는 선으로 바꾸지 않음(편승이 두 줄로 겹쳐 보이던 문제) */
+rows = (rows || []).map(function (r) { return (r && (r.kind === '편승준비' || r.kind === '편승정리') && r.from && r.to && r.from !== r.to && !rdPy.some(function (p) { return (p.from === r.from && p.to === r.to) || (p.from === r.to && p.to === r.from); })) ? Object.assign({}, r, { kind: '편승', _pz: r.kind }) : r; });   /* ROUTE-DETAIL-001 ② */
 var rdMin = function (t) { var m = String(t || '').match(/(\d{1,2}):(\d{2})/); return m ? (+m[1]) * 60 + (+m[2]) : null; };
 var rdSpan = function (a, b) { var x = rdMin(a), z = rdMin(b); if (x == null || z == null) return null; var d = z - x; if (d < 0) d += 1440; return d; };
 var rdHM = function (n) { return n >= 60 ? Math.floor(n / 60) + '시간' + (n % 60 ? ' ' + (n % 60) + '분' : '') : n + '분'; };
@@ -24281,7 +24282,7 @@ if (rdTm) { var rdNm = function (q) { return String(q || '').replace(/\s/g, '').
 var rdSty = function (x) { return ''; };   /* 사용자 요청: 출발/도착 시각은 진하지 않은 검정 */
 if (xa < xb) { T(xa - 4, y + 2.5, rdDep, 'end', rdSty(rdDx)); T(xb + 5, y + 2.5, rdArr, '', rdSty(rdAx)); }
 else { T(xa + 5, y + 2.5, rdDep, '', rdSty(rdDx)); T(xb - 4, y + 2.5, rdArr, 'end', rdSty(rdAx)); }
-if (rdNow != null) { var rA = rdRel(rdDep), rB = rdRel(rdArr);   /* ROUTE-LIVEPOS-001: 지금 위치도 실제 · 지연 반영 시각으로 (일찍 도착하면 일찍, 늦으면 늦게) */ if (rB != null && rA != null && rB < rA) rB += 1440; if (rB != null && rdNow >= rB) rdFade(rdI0); else if (rA != null && rB != null && rdNow >= rA && rdNow < rB) { var rdCx = xa + (xb - xa) * (rdNow - rA) / Math.max(1, rB - rA); o.push(rdLn(Math.min(xa, rdCx), Math.max(xa, rdCx), y, dbl, '#c3cad4') + rdLn(Math.min(rdCx, xb), Math.max(rdCx, xb), y, dbl, '#e11d48')); rdAllS.forEach(function (q) { if (Math.abs(q.sx - rdCx) < 14 && Math.abs(q.sy - y) < 14) { q.sx = rdCx + q.sd * 14; q.sy = Math.min(q.sy, y - 9); } }); rdDot(rdCx, y, 1); } }   /* FB3-05 */   /* ROUTE-DETAIL-001 ⑦ + 002 ② */
+if (rdNow != null) { var rA = rdRel(rdDep), rB = rdRel(rdArr);   /* ROUTE-LIVEPOS-001: 지금 위치도 실제 · 지연 반영 시각으로 (일찍 도착하면 일찍, 늦으면 늦게) */ if (rB != null && rA != null && rB < rA) rB += 1440; if (rB != null && rdNow >= rB) rdFade(rdI0); else if (rA != null && rB != null && rdNow >= rA && rdNow < rB) { var rdCx = xa + (xb - xa) * (rdNow - rA) / Math.max(1, rB - rA); o.push(rdLn(Math.min(xa, rdCx), Math.max(xa, rdCx), y, dbl, '#c3cad4') + rdLn(Math.min(rdCx, xb), Math.max(rdCx, xb), y, dbl, '#e11d48')); rdAllS.forEach(function (q) { if (Math.abs(q.sx - rdCx) < 14 && Math.abs(q.sy - y) < 14) { q.sx = rdCx + q.sd * 14; q.sy = Math.min(q.sy, y - 9); } }); rdDot(rdCx, y, 1); } }   /* FB3-05 */   /* ROUTE-DETAIL-001 ⑦ + 002 ② · ROUTE-PYEON-DUP-001: 막 도착했으면 도착 시각 반대쪽에 '지금' */
 var next = k + 1 < mi.length ? mi[k + 1] : null;
 var between = rows.slice(mi[k] + 1, next == null ? rows.length : next);
 var stn = r.to, sd = side(xs[stn]);
@@ -24304,7 +24305,7 @@ var rdS = (function (g) { var out = [], mA = g.a, mB = g.b; if (mA == null || mB
  rdMids.forEach(function (md) { if (md.done) return; var mT = rdMin(md.t); if (mT == null || rdBase == null) return; if (md.next) mT += 1440; else if (mT < rdBase - 180) return; if (mT < mA || mT > mB) return; md.done = true; var fr = (mT - mA) / Math.max(1, mB - mA), sx = (g.xn === g.x || fr <= .5) ? g.x : g.xn; out.push({ md: md, sx: sx, sy: Math.max(g.y + 7, Math.min(g.y2 - 7, g.y + g.need * fr)), sd: side(sx) }); });
  return out; })({ a: rdRel(r.arr), b: rdRel(rows[next].dep), y: y, y2: y2, need: need, x: xs[stn], xn: xn });
 if (rdNow != null) { var gA = rdRel(rdArr), gB = rdRel(rows[next].dep); if (gA != null && gB != null && gB < gA && gA - gB < 180) gB = gA; if (gA != null && gB != null && gB < gA) gB += 1440;   /* ROUTE-LIVEPOS-001: 늦게 도착해 다음 출발 시각을 넘기면 대기 구간 없음 */ if (gB != null && rdNow >= gB) rdFade(rdI1); else if (gA != null && gB != null && rdNow >= gA && rdNow < gB) { var rdGy = y + need * (rdNow - gA) / Math.max(1, gB - gA); o.push('<line x1="' + xs[stn] + '" y1="' + y + '" x2="' + xs[stn] + '" y2="' + (xn === xs[stn] ? rdGy : Math.min(rdGy, y + need / 2)).toFixed(1) + '" stroke="#c3cad4"/>'); var rdNear = rdS.filter(function (q) { return q.sx === xs[stn] && Math.abs(q.sy - rdGy) < 12; }); rdNear.forEach(function (q) { q.sx += q.sd * 12; });   /* FB2-05: 도장은 바깥쪽으로 */
-rdDot(xs[stn], rdGy, rdNear.length ? -2 * side(xs[stn]) : (y2 - rdGy < 16) ? (xs[rows[next].to] > xs[rows[next].from] ? 2 : -2) : 1); } }   /* ROUTE-DETAIL-001 ⑦ 대기 중 + 002 ② */
+rdDot(xs[stn], rdGy, (rdGy - y < 10) ? (xa < xb ? -2 : 2) : rdNear.length ? -2 * side(xs[stn]) : (y2 - rdGy < 16) ? (xs[rows[next].to] > xs[rows[next].from] ? 2 : -2) : 1); } }   /* ROUTE-DETAIL-001 ⑦ 대기 중 + 002 ② */
 rdAllS = rdAllS.concat(rdS);   /* ROUTE-DETAIL-002 ③: 도장은 맨 끝에 그림 (FB2-05 · FB3-05) */
 y = y2;
 } else {
