@@ -237,21 +237,41 @@ self.addEventListener('push', function (e) {
   e.waitUntil(Promise.all([toApp, mark, show]));
 });
 
+/* SEC-P2-PUSH-001 (2026-12-10): 푸시 내용의 주소(a.u) · 키(a.k)는 쓰지 않는다. id만 받는다. */
+var ACK_HOST = 'qurksmjiifepecapyfky.supabase.co';                                  /* GPT 3차: 정확한 프로젝트 호스트 */
+var ACK_PATH = '/rest/v1/rpc/push_ack';
+var ACK_URL = 'https://' + ACK_HOST + ACK_PATH;                         /* 고정 */
+var ACK_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF1cmtzbWppaWZlcGVjYXB5Zmt5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0NDQxMDksImV4cCI6MjEwNzAyMDEwOX0.gI5o25kFdCRqblsvxiVhsjknoC2W99ntRwMmnBuVUCs';                                      /* index.html의 공개 anon 키와 같음 */
+var ACK_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function ackUrlOk(s) {   /* 고정 주소 자체를 한 번 더 검사 (배포 실수 방지) */
+  s = String(s || '');
+  try {
+    var u = new URL(s);
+    if (u.protocol !== 'https:' || u.host !== ACK_HOST || u.hostname !== ACK_HOST || u.port || u.username || u.password) return false;
+    if (u.pathname !== ACK_PATH || u.search || u.hash) return false;
+    /* 빈 ? · 빈 # · 대소문자 · 점 경로 같은 정규화 차이: 원본 문자열과 다시 조립한 주소가 글자까지 같아야 통과 */
+    return s === 'https://' + u.host + u.pathname && s === ACK_URL;
+  } catch (e) { return false; }
+}
 function pushAck(a) {
-  if (!a || !a.u || !a.id || !/^https:\/\//.test(String(a.u))) return Promise.resolve({ ok: false, error: 'ACK 정보 없음' });
-  var h = { 'Content-Type': 'application/json' };
-  if (a.k) { h.apikey = a.k; h.Authorization = 'Bearer ' + a.k; }
+  if (!a || !ACK_ID_RE.test(String(a.id || ''))) return Promise.resolve({ ok: false, error: 'ACK 정보 없음' });
+  if (!ackUrlOk(ACK_URL)) return Promise.resolve({ ok: false, error: 'ACK 주소 설정 오류' });
+  var diag = (a.u && a.u !== ACK_URL) ? ' · 푸시가 다른 주소를 보냄(무시함)' : '';
+  var h = { 'Content-Type': 'application/json', apikey: ACK_KEY, Authorization: 'Bearer ' + ACK_KEY };
   function once() {
-    return fetch(a.u, { method: 'POST', headers: h, body: JSON.stringify({ p: { id: a.id } }), cache: 'no-store' }).then(function (r) {
+    var ctl = null, tm = null;   /* 10초 타임아웃 — 응답 본문(json)까지 포함 (Fable 3차) */
+    try { ctl = new AbortController(); tm = setTimeout(function () { ctl.abort(); }, 10000); } catch (e) {}
+    function done() { if (tm) { clearTimeout(tm); tm = null; } }
+    return fetch(ACK_URL, { method: 'POST', headers: h, body: JSON.stringify({ p: { id: a.id } }), cache: 'no-store', credentials: 'omit', redirect: 'error', signal: ctl ? ctl.signal : undefined }).then(function (r) {
       return r.json().catch(function () { return null; }).then(function (j) {
+        done();
         if (!r.ok || !j || j.success !== true) throw new Error('ACK HTTP ' + r.status + (j && j.success === false ? ' · 기록 대상 없음' : ''));
-        return { ok: true, status: r.status };
+        return { ok: true, status: r.status, note: diag };
       });
-    });
+    }, function (err) { done(); throw err; });
   }
-  return once().catch(function () {
-    return new Promise(function (r) { setTimeout(r, 1500); }).then(once);
-  }).catch(function (err) { return { ok: false, error: String(err && err.message || err) }; });
+  return once().catch(function () { return new Promise(function (r) { setTimeout(r, 1500); }).then(once); })
+    .catch(function (err) { return { ok: false, error: String(err && err.message || err) + diag }; });
 }
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
