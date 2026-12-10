@@ -3728,6 +3728,8 @@ return String(t == null ? '' : t)
 .replace(/"/g, '&quot;')   /* 속성값(title="…", src="…") 안에서 따옴표로 빠져나오는 공격 방지 (게시물 첨부 주소 등) */
 .replace(/'/g, '&#39;');
 }
+/* SEC-P1-INL-001: 이벤트 속성(onclick 등, 큰따옴표) 안 JS 문자열 인자 — JSON 문자열 + 속성 이스케이프. 작은따옴표로 감싸지 말 것. href="javascript:" · <script> 안 · 따옴표 없는 속성 · 이중 평가 자리에는 쓰지 않는다 */
+function jsArg(v) { return esc(JSON.stringify(String(v == null ? '' : v)).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')); }
 function getDateKey(y, m, d) {
 return y + '-' + pad2(m + 1) + '-' + pad2(d);
 }
@@ -5661,7 +5663,7 @@ function trainLink(trainNo, explicitDateKey) {
 var n = String(trainNo || '').trim();
 if (!n) return '';
 var selectedDay = explicitDateKey || dateKeyForSelectedDay();
-return '<a class="dd-chip" href="#" onclick="return openNxLogis(\'' + esc(n) + '\',\'' + esc(selectedDay) + '\')" ' +
+return '<a class="dd-chip" href="#" onclick="return openNxLogis(' + jsArg(n) + ',' + jsArg(selectedDay) + ')" ' +
 'title="NXLogis에서 ' + esc(n) + ' 열차 조회">' + esc(n) + '</a>';
 }
 /* ============ 안드로이드 앱 연동 (앱 안에서 열렸을 때만 동작) ============
@@ -12392,7 +12394,7 @@ try { var d = new Date(rawDate); if (rawDate && !isNaN(d.getTime())) dateText = 
 var date = esc(dateText);
 var comments = Number(post.commentCount || post.commentsCount || (Array.isArray(post.comments) ? post.comments.length : 0)) || 0;
 var likes = Number(post.likes || post.likeCount || 0) || 0;
-return '<tr><td class="board-num">' + (posts.length - index) + '</td><td class="board-subject"><button type="button" class="board-open" onclick="openBoardDetail(\'' + type + '\',decodeURIComponent(\'' + encodeURIComponent(id) + '\'))">' + title + '</button></td><td class="board-author">' + author + '</td><td class="board-date">' + date + '</td></tr>';
+return '<tr><td class="board-num">' + (posts.length - index) + '</td><td class="board-subject"><button type="button" class="board-open" onclick="openBoardDetail(\'' + type + '\',' + jsArg(id) + ')">' + title + '</button></td><td class="board-author">' + author + '</td><td class="board-date">' + date + '</td></tr>';
 }).join('');
 list.innerHTML = '<table class="board-list-table"><thead><tr><th class="board-num">No</th><th>제목</th><th class="board-author">글쓴이</th><th class="board-date">작성시간</th></tr></thead><tbody>' + (rows || '<tr><td colspan="4" class="board-empty">등록된 게시물이 없습니다.</td></tr>') + '</tbody></table>';
 }
@@ -12539,8 +12541,8 @@ var owner = eid === myId;
 var text = c.content || c.text || '';
 var acts = owner                                  /* 내가 쓴 댓글만 수정·삭제 */
 ? '<div class="bp-c-acts">' +
-'<button type="button" onclick="editBoardComment(decodeURIComponent(\'' + encodeURIComponent(cid) + '\'))">수정</button>' +
-'<button type="button" class="bp-del" onclick="deleteBoardComment(decodeURIComponent(\'' + encodeURIComponent(cid) + '\'))">삭제</button></div>'
+'<button type="button" onclick="editBoardComment(' + jsArg(cid) + ')">수정</button>' +
+'<button type="button" class="bp-del" onclick="deleteBoardComment(' + jsArg(cid) + ')">삭제</button></div>'
 : '';
 return '<div class="bp-c-item" data-cid="' + esc(cid) + '">' +
 '<div class="bp-c-avatar">' + boardAvatar(nm, eid, 40) + '</div>' +
@@ -13482,7 +13484,7 @@ if (!mems.length) { box.innerHTML = '<div class="mt-empty">근무표를 먼저 �
 if (!MT.mate) { var other = mems.filter(function (z) { return String(z.employeeId) !== meId; })[0]; MT.mate = String((other || mems[0]).employeeId); }
 box.innerHTML = mems.map(function (z) {
 var id = String(z.employeeId);
-return '<button type="button" class="mt-chip' + (id === MT.mate ? ' on' : '') + '" onclick="matesPickMate(\'' + esc(id).replace(/'/g, '') + '\')">' + esc(String(z.name || id)) + (id === meId ? ' (나)' : '') + '</button>';
+return '<button type="button" class="mt-chip' + (id === MT.mate ? ' on' : '') + '" onclick="matesPickMate(' + jsArg(id) + ')">' + esc(String(z.name || id)) + (id === meId ? ' (나)' : '') + '</button>';
 }).join('');
 }
 function matesPickMate(id) { MT.mate = String(id); MT.sel = ''; matesChips(); matesRender(); }
@@ -15913,7 +15915,7 @@ var off = passOffList(c);
 var rows = [];
 rosterTrains.forEach(function (train) {
 var isOff = off.indexOf(train) >= 0;
-rows.push('<div class="pt-row' + (isOff ? ' off' : '') + '"><label class="pt-chk"><input type="checkbox"' + (isOff ? '' : ' checked') + ' onchange="passToggleRoster(\'' + esc(train) + '\',this.checked)"><b>' + esc(train) + '</b><small>근무표</small></label></div>');
+rows.push('<div class="pt-row' + (isOff ? ' off' : '') + '"><label class="pt-chk"><input type="checkbox"' + (isOff ? '' : ' checked') + ' onchange="passToggleRoster(' + jsArg(train) + ',this.checked)"><b>' + esc(train) + '</b><small>근무표</small></label></div>');
 });
 (c.trains || []).forEach(function (train, i) {
 rows.push('<div class="pt-row"><label class="pt-chk"><input type="checkbox" checked disabled><b>' + esc(train) + '</b><small>직접</small></label>' +
@@ -17730,7 +17732,7 @@ try { if (typeof wbgGlass === 'function') wbgGlass(); } catch (e) {}
 }
 function isRailAdmin() { try { var u = getCurrentUser() || {}; return String(u.employeeId || '') === '199878'; } catch (e) { return false; } }
 function gisDelay(tno, key) {
-var nxB = '<button type="button" class="dia-text-btn" onclick="gisClose();tqOpenNxWeb(\'' + esc(tno) + '\',\'' + esc(key) + '\')">NXLogis로 보기</button><button type="button" class="dia-text-btn" onclick="gisClose()">닫기</button>';
+var nxB = '<button type="button" class="dia-text-btn" onclick="gisClose();tqOpenNxWeb(' + jsArg(tno) + ',' + jsArg(key) + ')">NXLogis로 보기</button><button type="button" class="dia-text-btn" onclick="gisClose()">닫기</button>';
 var head = '<div class="gis-t">' + esc((trainClassByNo(tno, true) || '') + ' ' + tno + '열차 · ' + key) + '</div>';
 var fail = function (m) { gisPanel(head + '<div class="gis-n" style="font-size:13px;opacity:.9">' + m + '</div><div class="gis-btns">' + nxB + '</div>'); };
 gisPanel(head + '<div class="gis-n">TIDS 지연정보를 찾는 중…</div>');
@@ -17756,7 +17758,7 @@ gisPanel(out);
 var HIST_FN = 'train-history';
 function todayKeyKST() { var t = todayKST(); return getDateKey(t.y, t.m, t.d); }
 function gisHist(tno, key) {
-var nxB = '<button type="button" class="dia-text-btn" onclick="gisClose();tqOpenNxWeb(\'' + esc(tno) + '\',\'' + esc(key) + '\')">NXLogis로 보기</button><button type="button" class="dia-text-btn" onclick="gisClose()">닫기</button>';
+var nxB = '<button type="button" class="dia-text-btn" onclick="gisClose();tqOpenNxWeb(' + jsArg(tno) + ',' + jsArg(key) + ')">NXLogis로 보기</button><button type="button" class="dia-text-btn" onclick="gisClose()">닫기</button>';
 gisPanel('<div class="gis-t">' + esc(tno) + '열차 · ' + esc(key) + '</div><div class="gis-n">운행기록을 불러오는 중…</div>');
 var headers = { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY };
 if (/^eyJ/.test(SUPABASE_KEY)) headers['Authorization'] = 'Bearer ' + SUPABASE_KEY;
@@ -17792,7 +17794,7 @@ gisPanel(rows);
 }
 function gisShowTrain(tno, key, force) {
 var t = todayKST(), today = getDateKey(t.y, t.m, t.d);
-var nxBtn = '<button type="button" class="dia-text-btn" onclick="gisClose();tqOpenNxWeb(\'' + esc(tno) + '\',\'' + esc(key || '') + '\')">NXLogis로 보기</button>';
+var nxBtn = '<button type="button" class="dia-text-btn" onclick="gisClose();tqOpenNxWeb(' + jsArg(tno) + ',' + jsArg(key || '') + ')">NXLogis로 보기</button>';
 if (key && key < today) { gisHist(tno, key); return; }   /* 지난 날짜: 공공데이터 운행기록(train-history 함수) */
 if (key && key !== today) {   /* 실시간 정보라 오늘만 · NXLogis는 버튼을 눌러야 열림 */
 gisPanel('<div class="gis-t">' + esc(tno) + '열차</div><div class="gis-n" style="font-size:13px;opacity:.9">아직 지나지 않은 날짜는 운행기록이 없어요.<br>오늘 열차는 실시간, 어제까지는 운행기록으로 조회돼요.</div><div class="gis-btns">' + nxBtn + '<button type="button" class="dia-text-btn" onclick="gisClose()">닫기</button></div>'); return;
@@ -17800,13 +17802,13 @@ gisPanel('<div class="gis-t">' + esc(tno) + '열차</div><div class="gis-n" styl
 var num = String(tno).replace(/\D/g, '').replace(/^0+/, '');
 gisPanel('<div class="gis-t">' + esc(tno) + '열차</div><div class="gis-n">코레일 열차위치에서 불러오는 중…</div>');
 gisFetch(function (err, c) {
-if (err) { gisPanel('<div class="gis-t">' + esc(tno) + '열차</div><div class="gis-n" style="font-size:13px;opacity:.9">열차위치를 불러오지 못했어요.<br><span style="font-size:11px;opacity:.75">' + esc(String(err)) + '</span><br>잠시 뒤 다시 시도하거나 NXLogis로 확인해 주세요.</div><div class="gis-btns"><button type="button" class="dia-text-btn" onclick="gisHist(\'' + esc(tno) + '\',\'' + esc(key || today) + '\')">운행기록</button>' + nxBtn + '<button type="button" class="dia-text-btn" onclick="gisShowTrain(\'' + esc(tno) + '\',\'' + esc(key || '') + '\',true)">다시 시도</button><button type="button" class="dia-text-btn" onclick="gisClose()">닫기</button></div>'); return; }
+if (err) { gisPanel('<div class="gis-t">' + esc(tno) + '열차</div><div class="gis-n" style="font-size:13px;opacity:.9">열차위치를 불러오지 못했어요.<br><span style="font-size:11px;opacity:.75">' + esc(String(err)) + '</span><br>잠시 뒤 다시 시도하거나 NXLogis로 확인해 주세요.</div><div class="gis-btns"><button type="button" class="dia-text-btn" onclick="gisHist(' + jsArg(tno) + ',' + jsArg(key || today) + ')">운행기록</button>' + nxBtn + '<button type="button" class="dia-text-btn" onclick="gisShowTrain(' + jsArg(tno) + ',' + jsArg(key || '') + ',true)">다시 시도</button><button type="button" class="dia-text-btn" onclick="gisClose()">닫기</button></div>'); return; }
 var f = null;
 c.feats.forEach(function (x) { var pr = x.properties || {}; if (!f && String(pr.trn_no).replace(/^0+/, '') === num) f = pr; });
-var btn = '<div class="gis-btns"><button type="button" class="dia-text-btn" onclick="gisShowTrain(\'' + esc(tno) + '\',\'' + esc(key || '') + '\',true)">새로고침</button><button type="button" class="dia-text-btn" onclick="gisClose()">닫기</button></div>';
+var btn = '<div class="gis-btns"><button type="button" class="dia-text-btn" onclick="gisShowTrain(' + jsArg(tno) + ',' + jsArg(key || '') + ',true)">새로고침</button><button type="button" class="dia-text-btn" onclick="gisClose()">닫기</button></div>';
 if (!f) {
 gisPanel('<div class="gis-t">' + esc(tno) + '열차</div><div class="gis-n" style="font-size:13px;opacity:.9">지금 운행 중인 열차 목록에 없어요.<br>출발 전이거나 운행이 끝났거나, 오늘 운행하지 않는 열차일 수 있어요.</div>' +
-'<div class="gis-btns"><button type="button" class="dia-text-btn" onclick="gisHist(\'' + esc(tno) + '\',\'' + esc(key || today) + '\')">운행기록</button><button type="button" class="dia-text-btn" onclick="gisClose();tqOpenNxWeb(\'' + esc(tno) + '\',\'' + esc(key || '') + '\')">NXLogis로 보기</button>' + btn.replace('<div class="gis-btns">', ''));
+'<div class="gis-btns"><button type="button" class="dia-text-btn" onclick="gisHist(' + jsArg(tno) + ',' + jsArg(key || today) + ')">운행기록</button><button type="button" class="dia-text-btn" onclick="gisClose();tqOpenNxWeb(' + jsArg(tno) + ',' + jsArg(key || '') + ')">NXLogis로 보기</button>' + btn.replace('<div class="gis-btns">', ''));
 return;
 }
 var g = gisBuild(f, c.stamp);
@@ -26550,7 +26552,7 @@ arUser = arData[i]; if (!arUser) return;
 $('ar-back').style.display = ''; $('ar-title').textContent = (arUser.name || arUser.employeeId) + '님 백업 버전'; $('ar-msg').textContent = '';
 var vs = (arUser.versions || []).slice().sort(function (a, b) { return a.slot < b.slot ? 1 : -1; });
 $('ar-list').innerHTML = vs.length ? vs.map(function (v) {
-return '<button type="button" class="ar-row" onclick="arApply(\'' + esc(v.slot) + '\')"><b>' + arSlotLabel(v.slot) + '</b><small>근무변경 ' + (v.count != null ? v.count : '-') + '건</small><span>이 버전으로</span></button>';
+return '<button type="button" class="ar-row" onclick="arApply(' + jsArg(v.slot) + ')"><b>' + arSlotLabel(v.slot) + '</b><small>근무변경 ' + (v.count != null ? v.count : '-') + '건</small><span>이 버전으로</span></button>';
 }).join('') : '<div class="ar-empty">보관된 버전이 없어요.</div>';
 }
 function arApply(slot) {
@@ -31307,7 +31309,7 @@ if (!T1 || T1.off) { body.innerHTML = '<div class="dbs-none">오늘은 쉬는 �
 if (!T1.myIn) { body.innerHTML = '<div class="dbs-none">오늘은 출근하지 않아요.<br><small>비번</small></div>'; $('dbs-n1').textContent = 0; return; }
 if (!d.ins.length) { body.innerHTML = '<div class="dbs-none">출근하는 사람이 없어요.</div>'; return; }
 body.innerHTML = '<div class="dbs-list">' + d.ins.map(function (x) {
-return '<button type="button" class="dbs-row' + (x.me ? ' me' : '') + '" onclick="dbsInfo(\'' + esc(x.id) + '\')"><span class="dbs-tm">' + dbsHM(x.t) + '</span><b>' + esc(x.name) + dbsMeTag(x) + '</b></button>';
+return '<button type="button" class="dbs-row' + (x.me ? ' me' : '') + '" onclick="dbsInfo(' + jsArg(x.id) + ')"><span class="dbs-tm">' + dbsHM(x.t) + '</span><b>' + esc(x.name) + dbsMeTag(x) + '</b></button>';
 }).join('') + '</div><div class="dbs-tip">이름을 누르면 다이아 상세정보</div>';
 return;
 }
@@ -31319,7 +31321,7 @@ return '<div class="dbs-col"><div class="dbs-ch">' + title + '<b>' + (anchor ? d
 (anchor ? '<div class="dbs-cs">' + dbsHM(anchor.t - 30) + ' ~ ' + dbsHM(anchor.t + 30) + '</div>' : '') +
 '<div class="dbs-tl">' + (list.length ? list.map(function (x) {
 var r = dbsRel2(anchor, x);
-return '<button type="button" class="dbs-ti' + (x.me ? ' me' : '') + '" onclick="dbsInfo(\'' + esc(x.id) + '\')"><i></i><span>' + dbsHM(x.t) + '</span><b>' + esc(x.name) + dbsMeTag(x) + '</b><em class="' + r.c + '">' + r.t + '</em></button>';
+return '<button type="button" class="dbs-ti' + (x.me ? ' me' : '') + '" onclick="dbsInfo(' + jsArg(x.id) + ')"><i></i><span>' + dbsHM(x.t) + '</span><b>' + esc(x.name) + dbsMeTag(x) + '</b><em class="' + r.c + '">' + r.t + '</em></button>';
 }).join('') : '<div class="dbs-none">없음</div>') + '</div></div>';
 }
 body.innerHTML = '<div class="dbs-two">' + col('내가 출근할 때', T.myIn, T.atIn) + col('내가 퇴근할 때', T.myOut, T.atOut) + '</div><div class="dbs-tip">이름을 누르면 다이아 상세정보</div>';
