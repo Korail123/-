@@ -28519,11 +28519,27 @@ return '';
 }
 function boardAttSize(n) { n = +n || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB'; }
 function boardAttMarker(a) { return '[[첨부|' + a.kind + '|' + (a.size || 0) + '|' + String(a.name || '파일').replace(/[|\[\]\r\n]/g, ' ') + '|' + a.url + ']]'; }
+/* SEC-P0-ATT-001: 첨부 주소는 URL 객체로 다시 읽어 https · 우리 Supabase 프로젝트 · board-files 경로 · 안전한 글자만 허용 */
+var BOARD_ATT_HOST = (function () { try { return new URL(SUPABASE_URL).host; } catch (e) { return ''; } })();
+var BOARD_ATT_PATH_RE = /^\/storage\/v1\/object\/public\/board-files\/[A-Za-z0-9._\/-]{1,200}$/;
+var BOARD_ATT_KINDS = { image: 1, pdf: 1, apk: 1, doc: 1, sheet: 1, slide: 1, zip: 1, file: 1 };
+function boardAttSafeUrl(s) {
+s = String(s || '');
+if (!/^https:\/\//.test(s)) return '';
+var u; try { u = new URL(s); } catch (e) { return ''; }
+if (u.protocol !== 'https:' || u.username || u.password || u.port || u.search || u.hash) return '';
+if (!BOARD_ATT_HOST || u.host !== BOARD_ATT_HOST) return '';
+if (!BOARD_ATT_PATH_RE.test(u.pathname) || u.pathname.indexOf('..') >= 0 || u.pathname.indexOf('//') >= 0) return '';
+var clean = 'https://' + BOARD_ATT_HOST + u.pathname;   /* Fable R1: 끝의 ? · # 도 거부 — 부품으로 다시 조립해 원문과 비교 */
+if (clean !== s) return '';
+return clean;
+}
 function boardAttParse(content) {
 var atts = [], keep = [];
 String(content || '').replace(/\r/g, '').split('\n').forEach(function (line) {
 var m = BOARD_ATT_RE.exec(line.trim());
-if (m && /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/board-files\//.test(m[4])) atts.push({ kind: m[1], size: +m[2], name: m[3], url: m[4] });
+var safeUrl = m ? boardAttSafeUrl(m[4]) : '';
+if (safeUrl) atts.push({ kind: Object.prototype.hasOwnProperty.call(BOARD_ATT_KINDS, m[1]) ? m[1] : 'file', size: +m[2], name: m[3], url: safeUrl });
 else keep.push(line);
 });
 return { text: keep.join('\n').replace(/\s+$/, ''), atts: atts };
@@ -28596,7 +28612,8 @@ if (/^eyJ/.test(SUPABASE_KEY)) x.setRequestHeader('Authorization', 'Bearer ' + S
 x.upload.onprogress = function (e) { if (e.lengthComputable) { a.pct = Math.min(99, Math.round(e.loaded * 100 / e.total)); beAttRenderOne(a); } };
 x.onload = function () {
 var j = null; try { j = JSON.parse(x.responseText); } catch (e) {}
-if (j && j.success && j.url) { a.st = 'ok'; a.pct = 100; a.url = j.url; a.kind = boardAttKind(a.name) || a.kind; }
+if (j && j.success && j.url && !boardAttSafeUrl(j.url)) { a.st = 'err'; a.err = '서버가 준 첨부 주소 형식이 달라요'; }
+else if (j && j.success && j.url) { a.st = 'ok'; a.pct = 100; a.url = j.url; a.kind = boardAttKind(a.name) || a.kind; }
 else { a.st = 'err'; a.err = (j && j.message) || (x.status === 404 ? '서버 함수 board-files가 없어요 (Deploy 필요)' : '올리지 못했어요 (' + x.status + ')'); }
 beAttRender();
 };
@@ -28610,7 +28627,8 @@ beAtt.splice(i, 1); beAttRender();
 }
 function beAttRetry(i) { showToast('다시 골라서 올려주세요.'); beAttRemove(i); }
 function beAttItemHtml(a, i) {
-var ico = a.kind === 'image' && (a.thumb || a.url) ? '<span class="ba-thumb" style="background-image:url(\'' + esc(a.thumb || a.url) + '\')"></span>' : boardAttIco(a.kind, 30);
+var thumb = a.thumb && /^(blob:|data:image\/)[^'"()\\\s]*$/.test(a.thumb) ? a.thumb : boardAttSafeUrl(a.url);
+var ico = a.kind === 'image' && thumb ? '<span class="ba-thumb" style="background-image:url(\'' + esc(thumb) + '\')"></span>' : boardAttIco(a.kind, 30);
 var sub = a.st === 'up' ? '<span class="ba-bar"><i style="width:' + Math.max(4, a.pct) + '%"></i></span>'
 : a.st === 'err' ? '<small class="ba-err">' + esc(a.err || '실패') + '</small>'
 : '<small>' + boardAttLabel(a.kind) + ' · ' + boardAttSize(a.size) + '</small>';
@@ -28632,20 +28650,28 @@ if (!atts || !atts.length) return '';
 var imgs = atts.filter(function (a) { return a.kind === 'image'; }), files = atts.filter(function (a) { return a.kind !== 'image'; });
 var h = '';
 if (imgs.length) h += '<div class="bp-att-imgs n' + Math.min(imgs.length, 3) + '">' + imgs.map(function (a) {
-return '<button type="button" class="bp-att-img" onclick="boardAttOpen(decodeURIComponent(\'' + encodeURIComponent(a.url) + '\'),\'image\')" aria-label="' + esc(a.name) + ' 크게 보기"><img src="' + esc(a.url) + '" alt="' + esc(a.name) + '" loading="lazy"></button>';
+return '<button type="button" class="bp-att-img" data-att-url="' + esc(a.url) + '" data-att-kind="image" aria-label="' + esc(a.name) + ' 크게 보기"><img src="' + esc(a.url) + '" alt="' + esc(a.name) + '" loading="lazy"></button>';
 }).join('') + '</div>';
 if (files.length) h += '<div class="bp-att-files">' + files.map(function (a) {
-return '<button type="button" class="bp-att-file" onclick="boardAttOpen(decodeURIComponent(\'' + encodeURIComponent(a.url) + '\'),\'' + a.kind + '\')">' + boardAttIco(a.kind, 32) +
+return '<button type="button" class="bp-att-file" data-att-url="' + esc(a.url) + '" data-att-kind="' + esc(a.kind) + '">' + boardAttIco(a.kind, 32) +
 '<span class="ba-txt"><b>' + esc(a.name) + '</b><small>' + boardAttLabel(a.kind) + ' · ' + boardAttSize(a.size) + (a.kind === 'apk' ? ' · 눌러서 내려받기' : ' · 눌러서 열기') + '</small></span><span class="bp-att-dl">↓</span></button>';
 }).join('') + '</div>';
 return h;
 }
 function boardAttOpen(url, kind) {
+url = boardAttSafeUrl(url); if (!url) { showToast('열 수 없는 첨부 주소예요.'); return; }
 if (kind === 'image') { boardAttViewer(url); return; }
 if (rsAppHas('openUrl')) { rsAppCall('openUrl', url); return; }   /* 앱: 바깥 브라우저 · 다운로드 */
 try { window.open(url, '_blank', 'noopener'); } catch (e) { location.href = url; }
 }
+document.addEventListener('click', function (e) {
+var b = e.target && e.target.closest ? e.target.closest('button[data-att-url]') : null;
+if (!b) return;
+e.preventDefault();
+boardAttOpen(b.getAttribute('data-att-url'), b.getAttribute('data-att-kind'));
+});
 function boardAttViewer(url) {
+url = boardAttSafeUrl(url); if (!url) return;
 var v = document.createElement('div'); v.className = 'bp-att-viewer';
 v.innerHTML = '<img src="' + esc(url) + '" alt=""><div class="bav-bar"><button type="button" class="bav-dl">원본 열기</button><button type="button" class="bav-x">닫기</button></div>';
 v.onclick = function (e) { if (e.target === v || e.target.tagName === 'IMG') v.remove(); };
