@@ -25294,6 +25294,34 @@ if (typeof xrMyOverride === 'function' && xrMyOverride(emp, nextKey)) return;
 if (rsNextIsX(nextKey)) return;
 snapUpsertOverride(emp, nextKey, 'auto-status', '', '비');
 }
+/* XR-LEAVE-001: XROIS 당월승무근무표에 휴가(연차 · 병가 · 공가 · 출산 · 육아 · 돌봄)로 적힌 날은 근무표에 자동 기록 (사용자 결정 2026-12-10)
+   · 이미 직접 넣은 근무변경 · 근무교환이 있는 날은 건드리지 않음
+   · 자동으로 넣은 날은 따로 기억 → XROIS에서 휴가가 빠지면(취소) 그 자동 기록만 지움
+   · 저장은 근무변경과 같은 방식(status) → 자동 백업 → 근무그룹 · 휴가관리에도 그대로 */
+function xrLeaveKey(t) {
+t = String(t || '').replace(/\s+/g, '');
+if (!t) return '';
+var v = vacKeyNorm(t); if (v) return v;
+if (/반차|반일|시간/.test(t)) return '';   /* 반나절 · 시간 단위 휴가는 근무가 함께 있으니 자동으로 넣지 않음 */
+var W = [['병가', '병가'], ['공가', '공가'], ['출산', '출산휴가'], ['육아', '육아휴직'], ['돌봄', '돌봄'], ['연차', '연차'], ['연가', '연차']];
+for (var i = 0; i < W.length; i++) if (t.indexOf(W[i][0]) >= 0) return W[i][1];
+return '';
+}
+function xrLeaveReg(emp, o) { var k = 'rs_xr_leave_' + emp; if (o) { try { LS.setItem(k, JSON.stringify(o)); } catch (e) {} return o; } try { var v = JSON.parse(LS.getItem(k) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
+function xrLeaveSync(emp, k, x, dia, reg) {   /* 반환: 'add' | 'del' | '' */
+var lv = xrLeaveKey(x.off) || (/^[0-9A-Z]{3,8}$/.test(dia) ? '' : xrLeaveKey(x.dia));
+var cur = xrMyOverride(emp, k), mineAuto = !!(cur && reg[k] && cur[1] === 'status' && vacKeyNorm(cur[3]) === reg[k] && !String(cur[5] || '') && !String(cur[6] || ''));
+if (lv) {
+if (cur && !mineAuto) return '';                                  /* 직접 넣은 기록 우선 */
+if (mineAuto && reg[k] === lv) return '';                         /* 이미 같은 휴가 */
+snapUpsertOverride(emp, k, 'status', '', lv, '', '', lv); reg[k] = lv; return 'add';
+}
+if (reg[k]) {                                                       /* XROIS에서 휴가가 빠짐 → 내가 자동으로 넣은 것만 지움 */
+var had = reg[k]; delete reg[k];
+if (mineAuto && vacKeyNorm(cur[3]) === had) { snapRemoveOverride(emp, k); return 'del'; }
+}
+return '';
+}
 function xrMyOverride(emp, dateKey) {
 try {
 var loc = ensureLocal(emp), rows = (loc && loc.overrides) || [];
@@ -25326,6 +25354,7 @@ var months = []; keys.forEach(function (k) { var p = k.split('-'), ym = [+p[0], 
 xrMyDays(months, function (mine) {
 var seen = xrGet('seen', {}), info = xrGet('info', {}), kept = xrGet('kept', {}), emp = getCurrentUser().employeeId, changes = [];
 var xsEnd = xsRangeEnd(), xsDone = {};
+var lvReg = xrLeaveReg(emp), lvN = { add: 0, del: 0 };   /* XR-LEAVE-001 */
 keys.forEach(function (k) {
 var x = uniq[k], dia = xrNorm(x.dia), prevI = info[k] || null, prevSame = !!(prevI && xrNorm(prevI.dia) === dia && !prevI.est);
 var hs = xsStatusRow(crewMap, k, dia);                            /* 2순위: 승무근무현황 열차번호1·2 (없으면 null = 확인 불가) */
@@ -25339,6 +25368,7 @@ if (hs) { nI.t1 = hs.t1; nI.t2 = hs.t2; nI.hs = 1; nI.hsNow = 1; }
 else if (prevSame && prevI.hs) { nI.t1 = prevI.t1 || ''; nI.t2 = prevI.t2 || ''; nI.hs = 1; }   /* 이번에 못 받았으면 전에 받은 실제 값 유지 */
 xsDone[k] = 1;                                                    /* 다시 확인한 날 (휴무로 바뀐 날 포함) → 예전 알림 정리 */
 if (k < today) return;                                            /* 사용자 결정: 지난 날은 XROIS 정보를 저장하지 않음 */
+if (!rsLeaderXrOnly()) { try { var lvR = xrLeaveSync(emp, k, x, dia, lvReg); if (lvR) lvN[lvR]++; } catch (e) {} }   /* XR-LEAVE-001 */
 if (!/^[0-9A-Z]{3,8}$/.test(dia)) { if (!prevI || !/^[0-9A-Z]{3,8}$/.test(xrNorm(prevI.dia))) info[k] = nI; return; }   /* 휴무·비번 등: 다이아 정보는 지우지 않음 */
 seen[k] = dia;
 if (k > xsEnd) return;                                           /* 다음 달 이후는 건드리지 않음 */
@@ -25366,6 +25396,7 @@ kept = xrGet('kept', {}); Object.keys(kept).forEach(function (k) { if (k < today
 ['keptV', 'keptR', 'dsig'].forEach(function (nm) { var o = xrGet(nm, {}), ch = false; Object.keys(o).forEach(function (k) { if (k < today) { delete o[k]; ch = true; } }); if (ch) xrPut(nm, o); });
 /* XROIS-PAST-001: 지난 날짜의 다이아 정보 · 승무원 정보는 지우지 않고 보관 (저장공간이 모자라면 xrPut이 다시 받을 수 있는 캐시부터 정리) */
 xrPut('seen', seen); xrPut('info', info); xrPut('roster', roster);
+if (lvN.add || lvN.del) { xrLeaveReg(emp, lvReg); try { loadMyMonth(); } catch (e) {} showToast('XROIS 휴가를 근무표에 ' + (lvN.add ? lvN.add + '일 넣었' : '') + (lvN.add && lvN.del ? '고 ' : '') + (lvN.del ? lvN.del + '일 지웠' : '') + '어요.'); } else if (Object.keys(lvReg).length) xrLeaveReg(emp, lvReg);   /* XR-LEAVE-001 */
 try { xrStampRouteTimes(); } catch (e) {}
 var m2 = xrGet('meta', {}); m2.rosterAt = stampNow(); xrPut('meta', m2);
 var okYm = window.xsMonthsOk || {}, pend = xrGet('pending', []).filter(function (p) { return p.date >= today && p.date <= xsEnd && !xsDone[p.date] && !okYm[p.date.slice(0, 7)]; });   /* 조회 성공한 달인데 응답에 없는 날도 정리 */
