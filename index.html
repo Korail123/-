@@ -25208,6 +25208,7 @@ if (!u || !u.token || !pw || xrBusy) { if (manual && !pw) showToast('CREW 연동
 var m = xrGet('meta', {}), sig = xrSig(pw), now = Date.now();
 if (xrPwBlocked(m, sig) && !force) return;                 /* 로그인 실패 → 새 비밀번호 전까지 멈춤 */
 if (xrPwBlocked(m, sig) && manual) { showToast('비밀번호가 틀려서 멈춰 있어요. 비밀번호를 다시 저장해주세요.'); return; }
+if (!m.lv2Done && m.ok !== false) force = true;   /* XR-LEAVE-002: 업데이트 뒤 한 번은 바로 가져와 이번 달 휴가를 근무표에 반영 (1회만) */
 if (!force && m.ok !== false && m.at && now - m.at < XR_EVERY) return; /* 성공 상태일 때만 12시간 간격 적용 */
 if (!force && m.ok === false && m.tryAt && now - m.tryAt < 5 * 60000) return; /* 일시 오류 재시도 폭주 방지(5분) */
 if (manual && m.at && now - m.at < 60000) { showToast('방금 확인했어요. 잠시 후에 다시 눌러주세요.'); return; }
@@ -25231,7 +25232,7 @@ try { renderCrewSetting(); } catch (e) {}
 if (manual) showToast(err.message);
 return;
 }
-mm.ok = true; mm.msg = ''; mm.fail = false; mm.failCount = 0; mm.at = Date.now(); mm.stamp = stampNow().slice(5, 16); mm.tryAt = now;
+mm.ok = true; mm.msg = ''; mm.fail = false; mm.failCount = 0; mm.at = Date.now(); mm.lv2Done = 1; mm.stamp = stampNow().slice(5, 16); mm.tryAt = now;
 /* 서버가 월별 조회 성공 여부를 제공하면 다음 달 미등록 상태를 구분해 재시도한다. */
 try {
 var nextYm = yms[1], monthRows = Array.isArray(d.rosterMonths) ? d.rosterMonths : null;
@@ -25367,8 +25368,8 @@ if (prevDia && prevI.est && (!nI.sNow || !nI.eNow)) nI.est = true;   /* N-01: �
 if (hs) { nI.t1 = hs.t1; nI.t2 = hs.t2; nI.hs = 1; nI.hsNow = 1; }
 else if (prevSame && prevI.hs) { nI.t1 = prevI.t1 || ''; nI.t2 = prevI.t2 || ''; nI.hs = 1; }   /* 이번에 못 받았으면 전에 받은 실제 값 유지 */
 xsDone[k] = 1;                                                    /* 다시 확인한 날 (휴무로 바뀐 날 포함) → 예전 알림 정리 */
+if (k >= today.slice(0, 8) + '01' && !rsLeaderXrOnly()) { try { var lvR = xrLeaveSync(emp, k, x, dia, lvReg); if (lvR) lvN[lvR]++; } catch (e) {} }   /* XR-LEAVE-001/002: 이번 달 1일부터 휴가 반영 (사용자 결정: 이번 달 지난 날 포함) */
 if (k < today) return;                                            /* 사용자 결정: 지난 날은 XROIS 정보를 저장하지 않음 */
-if (!rsLeaderXrOnly()) { try { var lvR = xrLeaveSync(emp, k, x, dia, lvReg); if (lvR) lvN[lvR]++; } catch (e) {} }   /* XR-LEAVE-001 */
 if (!/^[0-9A-Z]{3,8}$/.test(dia)) { if (!prevI || !/^[0-9A-Z]{3,8}$/.test(xrNorm(prevI.dia))) info[k] = nI; return; }   /* 휴무·비번 등: 다이아 정보는 지우지 않음 */
 seen[k] = dia;
 if (k > xsEnd) return;                                           /* 다음 달 이후는 건드리지 않음 */
