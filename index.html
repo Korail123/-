@@ -9477,9 +9477,13 @@ briefLoginTimer = setInterval(function () {
 tries++;
 if (gen !== loginPopupGen || !getCurrentUser().token) { clearInterval(briefLoginTimer); briefLoginTimer = null; return; }
 if (snapshotUsable() && findMyMember()) { clearInterval(briefLoginTimer); briefLoginTimer = null; setTimeout(go, 1600); return; }   /* 환영 열차가 지나간 뒤 */
-if (tries >= 300) { clearInterval(briefLoginTimer); briefLoginTimer = null; }   /* 최대 약 30초 */
+if (tries >= 300) { clearInterval(briefLoginTimer); briefLoginTimer = null; go(); }   /* 최대 약 30초 · BRIEF-DAY-001: 근무표가 늦어도 브리핑은 띄움(근무 칸은 '불러오는 중') */
 }, 100);
 }
+/* BRIEF-DAY-001: 앱을 켜 둔 채 자정을 넘기거나 백그라운드에 있다가 다시 열 때도, 그날 처음 보는 순간 브리핑 (전에는 새로 로그인할 때만 확인) */
+function briefDayCheck() { try { if (document.hidden || briefLoginTimer || !getCurrentUser().token || !briefEnabled()) return; if (LS.getItem(briefKey('Day')) === todayKeyKST()) return; briefingLoginCheck(loginPopupGen); } catch (e) {} }
+document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(briefDayCheck, 1500); });
+setInterval(briefDayCheck, 60000);
 var swapTargetMember = null;
 var swapSelectableMembers = [];
 var swapCalendarMonth = null;
