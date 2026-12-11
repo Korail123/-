@@ -10366,7 +10366,7 @@ if (!gDraw) { try { var gVp = (typeof xrGroupPlanGet === 'function') ? xrGroupPl
 if (!gDraw) { try { var gRg = (typeof rpGet === 'function') ? rpGet(diaNo) : null; if (gRg && gRg.rows && gRg.rows.length) { gDraw = gRg.rows; gSrc = '보는사람 저장 행로표'; } } catch (e) {} }
 var gOfficial = (gMemXr || gDraw) ? '' : (window.rsOfficialRouteRaw || rsOfficialRouteUrl)(diaNo);   /* 연동 안 한 근무자 = 관리자 사진(보는 사람과 무관) */
 var gTm = crewIsMe ? undefined : ((groupPlan && groupPlan.xr && !groupPlan.xr.est && (groupPlan.xr.start || groupPlan.xr.end)) ? { start: groupPlan.xr.start || '', end: groupPlan.xr.end || '' } : null);   /* R2: 그림의 출근 · 퇴근은 그 근무자가 공유한 그 날짜 XROIS 시각만(보는 사람 XROIS 자료와 섞지 않음). 그 날짜 자료가 없으면 출근 · 퇴근 없이 그림 */
-var url = gOfficial || ((gDraw && typeof rpUrl === 'function') ? (gMemXr ? rdLiveUrl(gRouteKey, diaNo, groupPlan.rows, gTm, !!crewIsMe) : rpUrl(diaNo, gDraw)) : (window.diaImageUrlRaw || diaImageUrl)(diaNo));
+var url = gOfficial || ((gDraw && typeof rpUrl === 'function') ? (gMemXr ? rdLiveUrl(gRouteKey, diaNo, groupPlan.rows, gTm, !!crewIsMe) : rpUrl(diaNo, gDraw, null, '', { cancels: rdCancelsFor(gRouteKey, gDraw) })) : (window.diaImageUrlRaw || diaImageUrl)(diaNo));
 try {   /* GROUP-ROUTE-001: 근무그룹 팝업이 어떤 자료로 그렸는지 (진단 내용 복사용, 사번 · 이름 없음) */
 var gOwn = String(mem.employeeId || ''), gSh = (typeof rsSharedRouteCache === 'object' && rsSharedRouteCache[gOwn]) || null, gShR = gSh && gSh.routes && gSh.routes[String(diaNo).toUpperCase()];
 window.__piDiag = { at: Date.now(), date: key, routeDate: gRouteKey, dia: diaNo, type: type, regularDia: !!meta, me: !!crewIsMe, fromNight: !!infoFromNight,
@@ -10378,6 +10378,7 @@ dateLinkedTo: gSh && gSh.dates && gSh.dates[gRouteKey] ? (String(gSh.dates[gRout
 (window.__piHist = window.__piHist || []).push({ t: Date.now(), date: key, dia: diaNo, picked: window.__piDiag.picked, live: !!gMemXr, shared: window.__piDiag.shared.thisDia ? window.__piDiag.shared.thisDia.rows : -1 });
 if (window.__piHist.length > 20) window.__piHist.shift();
 } catch (e) {}
+if (!gMemXr && gDraw && url && !gOfficial && typeof rdCancelFetch === 'function') (function (u0, dk, d, rr) { rdCancelFetch(dk, rr, function () { var u1 = rpUrl(d, rr, null, '', { cancels: rdCancelsFor(dk, rr) }); Array.prototype.forEach.call(document.querySelectorAll('.pi-route img'), function (im) { if (im.getAttribute('src') === u0) im.setAttribute('src', u1); }); }); })(url, gRouteKey, diaNo, gDraw);   /* ROUTE-CANCEL-002 */
 if (gMemXr && url && typeof rdDelayFetch === 'function') (function (u0, dk, d, rr, tmx, me) { rdDelayFetch(dk, rr, function () { var u1 = rdLiveUrl(dk, d, rr, tmx, me); Array.prototype.forEach.call(document.querySelectorAll('.pi-route img'), function (im) { if (im.getAttribute('src') === u0) im.setAttribute('src', u1); }); }); })(url, gRouteKey, diaNo, groupPlan.rows, gTm, !!crewIsMe);
 if (url) {
 html += '<div class="pi-route">' +
@@ -24281,7 +24282,7 @@ var r = rows[mi[k]], xa = xs[r.from], xb = xs[r.to], dbl = r.kind === '편승';
 var rdI0 = o.length;
 Lh(Math.min(xa, xb), Math.max(xa, xb), y, dbl);
 var lab = dbl ? '(' + (r.train || 'K').replace(/[()]/g, '') + ')' : r.train;
-var rdCx = (opt.cancels && r.train && !dbl) ? !!opt.cancels[String(r.train).toUpperCase()] : false;   /* ROUTE-CANCEL-001 */ if (lab && !rdCx) T((xa + xb) / 2, y - 3.5, lab, 'middle'); if (lab && rdCx) { var rdLw = String(lab).length * 3.9, rdLx = (xa + xb) / 2; o.push('<line x1="' + Math.min(xa, xb) + '" y1="' + y + '" x2="' + Math.max(xa, xb) + '" y2="' + y + '" stroke="#fff" stroke-width="3"/>'); o.push('<line x1="' + Math.min(xa, xb) + '" y1="' + y + '" x2="' + Math.max(xa, xb) + '" y2="' + y + '" stroke="#dc2626" stroke-width="1.4" stroke-dasharray="3 2.5"/>'); T(rdLx, y - 3.5, lab, 'middle', ' fill="#94a3b8"'); o.push('<line x1="' + (rdLx - rdLw / 2 - 1).toFixed(1) + '" y1="' + (y - 5.6).toFixed(1) + '" x2="' + (rdLx + rdLw / 2 + 1).toFixed(1) + '" y2="' + (y - 5.6).toFixed(1) + '" stroke="#dc2626" stroke-width="1.2"/>'); o.push('<rect x="' + (rdLx + rdLw / 2 + 2.5).toFixed(1) + '" y="' + (y - 10.6).toFixed(1) + '" width="25" height="8" rx="4" fill="#dc2626" stroke="none"/>'); T(rdLx + rdLw / 2 + 15, y - 4.7, '열차운휴', 'middle', ' font-size="5.4" fill="#fff" font-weight="800"'); }
+var rdCx = (opt.cancels && r.train && !dbl) ? !!opt.cancels[String(r.train).toUpperCase()] : false;   /* ROUTE-CANCEL-001 */ if (lab && !rdCx) T((xa + xb) / 2, y - 3.5, lab, 'middle'); if (lab && rdCx) { var rdLw = String(lab).length * 3.9, rdLx = (xa + xb) / 2; o.push('<line x1="' + Math.min(xa, xb) + '" y1="' + y + '" x2="' + Math.max(xa, xb) + '" y2="' + y + '" stroke="#fff" stroke-width="3"/>'); o.push('<line x1="' + Math.min(xa, xb) + '" y1="' + y + '" x2="' + Math.max(xa, xb) + '" y2="' + y + '" stroke="#dc2626" stroke-width="1.4" stroke-dasharray="3 2.5"/>'); T(rdLx, y - 3.5, lab, 'middle', ' fill="#94a3b8"'); o.push('<line x1="' + (rdLx - rdLw / 2 - 1).toFixed(1) + '" y1="' + (y - 5.6).toFixed(1) + '" x2="' + (rdLx + rdLw / 2 + 1).toFixed(1) + '" y2="' + (y - 5.6).toFixed(1) + '" stroke="#dc2626" stroke-width="1.2"/>'); o.push('<rect x="' + (rdLx + rdLw / 2 + 2.5).toFixed(1) + '" y="' + (y - 10.6).toFixed(1) + '" width="25" height="8" rx="4" fill="#dc2626" stroke="none"/>'); T(rdLx + rdLw / 2 + 15, y - 4.7, (typeof opt.cancels[String(r.train).toUpperCase()] === 'string' ? opt.cancels[String(r.train).toUpperCase()] : '열차운휴'), 'middle', ' font-size="5.4" fill="#fff" font-weight="800"'); }
 var rlx = (opt.relay && r.train && !dbl) ? opt.relay[String(r.train).toUpperCase() + '|' + r.from + '|' + r.dep] : null;   /* RELAY-001: 중간출무처럼 그림 안 글자 */
 if (rlx) { var rdir = xa < xb ? 1 : -1, rnear = Math.abs(xb - xa) < 130;
 var rlChip = function (edge, grow, yy, name, col, bg, iconFirst) {   /* RELAY-001-R1: 순환 화살표 + 색 테두리 + 연한 바탕 칩 (grow 1: 오른쪽으로, -1: 왼쪽으로) */
@@ -24434,6 +24435,7 @@ return null;
 var rdQ = [], rdQRun = 0, RD_DL_MAX = 1;   /* R4: 행로표 지연 조회는 한 줄로 하나씩(passRoute의 5초 헤지 · 재시도 때문에 실제 HTTP는 더 겹칠 수 있음 · FR1-01)(passRoute 자체는 그대로) */
 function rdQPump() { while (rdQRun < RD_DL_MAX && rdQ.length) { (function (job) { var fin = false, tm = null, rel = function () { if (fin) return; fin = true; if (tm) clearTimeout(tm); rdQRun--; rdQPump(); }; rdQRun++; tm = setTimeout(rel, 45000); try { job(rel); } catch (e) { rel(); } })(rdQ.shift()); } }
 function rdDelayFetch(dk, rows, done) {
+try { rdCancelFetch(dk, rows, done); } catch (e) {}   /* ROUTE-CANCEL-002: 오늘이 아니어도 운휴는 확인 */
 try {
 if (!rdLiveMode(dk, rows) || typeof passRoute !== 'function') return;   /* 오늘 칸 · 아직 안 끝난 어제 야간 칸만 */
 rdDlTrains(dk, rows).forEach(function (z) {
@@ -24511,11 +24513,62 @@ return any ? out : null;
 } catch (e) { return null; }
 }
 /* ROUTE-CANCEL-001: 그날 운휴로 확인된 열차 (운휴 알림이 조회한 nxStatus 그대로) */
-function rdCancelsFor(dk) { var out = {}; try { Object.keys(nxStatus || {}).forEach(function (id) { var p = id.split('|'); if (p[0] === dk && nxStatus[id] && nxStatus[id].state === 'cancel') out[String(p[1]).toUpperCase()] = 1; }); } catch (e) {} return out; }
+function rdCancelsForDk(dk) { var out = {}; try { Object.keys(nxStatus || {}).forEach(function (id) { var p = id.split('|'); if (p[0] === dk && nxStatus[id] && nxStatus[id].state === 'cancel') out[String(p[1]).toUpperCase()] = 1; }); } catch (e) {} return out; }
+/* ROUTE-CANCEL-002 (사용자 요청 2026-12-11): 운휴면 행로표에 반영 — 내 근무표 · 근무그룹 모두
+   · 그림에 있는 열차를 그 열차가 실제로 다니는 날짜로 조회(야간이면 자정 넘은 열차는 다음 날)
+   · 팔당 연계처럼 연계 열차가 운휴면 그 연계를 맡는 열차(예: M6129)도 운휴 표시
+   · 내 운휴 알림 결과(nxStatus)를 먼저 쓰고, 없는 열차(동료 근무 등)만 따로 조회해 10분 기억 */
+var rdCxCache = {};
+function rdCxItems(dk, rows) {
+var out = [], seen = {}, nk = '', prev = -1, next = false;
+try { nk = snapShiftKey(dk, 1); } catch (e) {}
+(rows || []).forEach(function (r) {
+var m = parseHM(String(r.dep || r.arr || '').slice(0, 5));
+if (!isNaN(m)) { if (prev >= 0 && m < prev - 180) next = true; prev = m; }
+var tn = String(r.train || '').toUpperCase().trim(); if (!tn || !/\d/.test(tn)) return;
+var date = (next && nk) ? nk : dk;
+var put = function (t, link, from) { var id = date + '|' + t; if (seen[id]) return; seen[id] = 1; out.push({ id: id, train: t, date: date, link: link || '', from: from || '' }); };
+try { if (typeof alertTrainOk !== 'function' || alertTrainOk(tn)) put(tn); } catch (e) { put(tn); }
+var lk = (typeof NX_LINKED === 'object' && NX_LINKED) ? NX_LINKED[tn.replace(/[^0-9]/g, '')] : null;
+(lk || []).forEach(function (l) { put(String(l.train).toUpperCase(), l.label || '연계', tn); });
+});
+return out;
+}
+function rdCxState(it) {
+var a = (typeof nxStatus === 'object' && nxStatus) ? (nxStatus[it.id] || nxStatus[it.date + '|' + it.train]) : null;
+if (a && a.state && a.state !== 'unknown') return a.state;
+var c = rdCxCache[it.id]; return c ? c.s : '';
+}
+function rdCancelsFor(dk, rows) {
+var out = rdCancelsForDk(dk);
+if (!rows || !rows.length) return out;
+try { rdCxItems(dk, rows).forEach(function (it) { if (rdCxState(it) !== 'cancel') return; if (it.link) { if (!out[it.from]) out[it.from] = '연계운휴'; } else out[it.train] = 1; }); } catch (e) {}
+return out;
+}
+function rdCancelFetch(dk, rows, done) {
+try {
+if (!rows || !rows.length || typeof nxCallServer !== 'function') return;
+var u = getCurrentUser() || {}; if (!u.token) return;
+var t = todayKST(), lo = snapShiftKey(getDateKey(t.y, t.m, t.d), -1), hi = snapShiftKey(getDateKey(t.y, t.m, t.d), 7), now = Date.now();
+var need = rdCxItems(dk, rows).filter(function (it) {
+if (it.date < lo || it.date > hi) return false;
+var a = (typeof nxStatus === 'object' && nxStatus) ? nxStatus[it.id] : null; if (a && a.state && a.state !== 'unknown') return false;   /* 내 운휴 알림이 이미 조회한 열차 */
+var c = rdCxCache[it.id]; return !(c && (c.busy || now - c.at < 600000));
+});
+if (!need.length) return;
+need.forEach(function (it) { rdCxCache[it.id] = { s: (rdCxCache[it.id] || {}).s || '', at: now, busy: true }; });
+nxCallServer(need.map(function (it) { return { train: it.train, date: it.date }; }), function (res) {
+var map = {}, hit = false;
+(res || []).forEach(function (r) { if (r && r.train && r.date) map[String(r.date).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3') + '|' + String(r.train).toUpperCase().trim()] = r.state; });
+need.forEach(function (it) { var st = map[it.id] || 'unknown'; rdCxCache[it.id] = { s: st, at: Date.now() }; if (st === 'cancel') hit = true; });
+if (hit && typeof done === 'function') { try { done(); } catch (e) {} }
+});
+} catch (e) {}
+}
 function rdLiveUrl(dk, dia, rows, tm, mine) {   /* ROUTE-DETAIL-003: tm · mine 생략 = 본인(예전과 같음) */
 var lv = rdLiveMode(dk, rows);
 if (tm === undefined) tm = (typeof xrTimeFor === 'function') ? xrTimeFor(dk, dia) : null;
-return rpUrl(dia, rows, tm, lv ? lv.now : '', { nowNext: lv && lv.next, mids: mine === false ? [] : rdMidsFor(dk), delays: lv ? rdDelaysFor(dk, rows) : null, times: lv ? rdTimesFor(dk, rows) : null, relay: mine === false ? null : rsRelayFor(dk, dia, rows), cancels: rdCancelsFor(dk) });   /* RELAY-001 · ROUTE-CANCEL-001 */
+return rpUrl(dia, rows, tm, lv ? lv.now : '', { nowNext: lv && lv.next, mids: mine === false ? [] : rdMidsFor(dk), delays: lv ? rdDelaysFor(dk, rows) : null, times: lv ? rdTimesFor(dk, rows) : null, relay: mine === false ? null : rsRelayFor(dk, dia, rows), cancels: rdCancelsFor(dk, rows) });   /* RELAY-001 · ROUTE-CANCEL-001/002 */
 }   /* ROUTE-DETAIL-001: tm = XROIS 출근 · 퇴근 */
 function rpSavedUrl(dia, dk) { var s = rpGet(dia); if (!(s && s.rows && s.rows.length)) return ''; var D = String(dia).toUpperCase(); try { if (!dk) dk = (typeof dateKeyForSelectedDay === 'function' && dateKeyForSelectedDay()) || ''; if (!dk) { var t = todayKST(); dk = getDateKey(t.y, t.m, t.d); } if (typeof rdLiveUrl === 'function') return rdLiveUrl(dk, D, s.rows); } catch (e) {} return rpUrl(D, s.rows); }   /* ROUTE-004: 어디서 열어도 오늘이면 '지금' 표시 */
 function rpRowHtml(r, i) {
