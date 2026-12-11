@@ -10219,6 +10219,24 @@ if (onDone) onDone(true);
 });
 return true;
 }
+/* GROUP-MERGE-001: 근무자 근무표('@days')가 충당 기록 등으로 일부 열차만 있으면, 같은 사람이 공유한 그 날짜 · 같은 다이아 XROIS 행로로 빠진 구간을 채움
+   - 조건: 공유 행로가 그 날짜 XROIS로 확인됨(xrDates) · 공유 행로가 더 김 · 근무표의 열차가 모두 공유 행로에 있음(없으면 그날 행로가 바뀐 것 → 병합 안 함)
+   - 바탕은 공유 행로, 같은 열차 줄은 근무표 줄로 덮어씀(근무자 기록 우선) · 출근 · 퇴근은 근무표 그대로 */
+function rsMergeDayRows(dayRows, shEntry, dateKey) {
+try {
+if (!Array.isArray(dayRows) || !dayRows.length || !shEntry || !Array.isArray(shEntry.rows)) return null;
+var sh = shEntry.rows;
+if (sh.length <= dayRows.length) return null;
+if (!(shEntry.xrDates && shEntry.xrDates[dateKey])) return null;
+var tk = function (r) { return String((r && r.train) || '').replace(/[()\s]/g, '').toUpperCase(); };
+var shKeys = {}; sh.forEach(function (r) { var k = tk(r); if (k) shKeys[k] = 1; });
+var mine = {}, miss = false;
+dayRows.forEach(function (r) { var k = tk(r); if (!k || k === 'K') return; if (!shKeys[k]) miss = true; else if (!mine[k]) mine[k] = r; });
+if (miss || !Object.keys(mine).length) return null;
+var used = {};
+return sh.map(function (r) { var k = tk(r); if (k && mine[k] && !used[k]) { used[k] = 1; return Object.assign({}, r, mine[k]); } return r; });
+} catch (e) { return null; }
+}
 function rsGroupRosterRow(dateKey, diaNo, name) {
 if (typeof crewRosterLoad !== 'function') return null;
 var day = crewRosterLoad()[dateKey]; if (!day || !day.rows) return null;
@@ -10296,7 +10314,8 @@ if (gD0 && diaNo && xrNorm(gD0.dia) === xrNorm(diaNo)) {
 var gRows0 = gD0.rows || (gD0.ref && gR0[xrNorm(diaNo)] && gR0[xrNorm(diaNo)].rows) || null;
 if (gRows0 && gRows0.length) {
 var gDrv0 = []; gRows0.forEach(function (r) { var tn = String(r.train || '').toUpperCase(); if (/운전/.test(r.kind || '') && tn && tn !== 'K' && gDrv0.indexOf(tn) < 0) gDrv0.push(tn); });
-groupPlan = { dia: xrNorm(diaNo), rows: gRows0, xr: (gD0.start || gD0.end) ? { start: gD0.start || '', end: gD0.end || '', date: gRouteKey } : null, xrUser: true, viaViewer: false, trains: gDrv0, type: '', start: gD0.start || '', end: gD0.end || '', basis: '', day: true };
+var gMg0 = gD0.ref ? null : rsMergeDayRows(gRows0, gR0[xrNorm(diaNo)], gRouteKey);   /* GROUP-MERGE-001 */
+groupPlan = { dia: xrNorm(diaNo), rows: gMg0 || gRows0, xr: (gD0.start || gD0.end) ? { start: gD0.start || '', end: gD0.end || '', date: gRouteKey } : null, xrUser: true, viaViewer: false, trains: gDrv0, type: '', start: gD0.start || '', end: gD0.end || '', basis: '', day: true, merged: gMg0 ? { day: gRows0.length, shared: gR0[xrNorm(diaNo)].rows.length } : null };
 }
 }
 } catch (e) {}
@@ -10360,7 +10379,7 @@ var crewMe = getCurrentUser(), crewIsMe = crewMe && String(mem.employeeId || '')
 if (crewIsMe && diaNo && !infoFromNight && !crewSkipDay(diaNo, type, info.status, info.label)) html += crewMatesPiRow(key, diaNo, [train1, train2, train3], mem.name);
 if (diaNo) {
 var gMemXr = !!(groupPlan && groupPlan.rows && groupPlan.rows.length && groupPlan.xrUser && !groupPlan.viaViewer && typeof rdLiveUrl === 'function')   /* R2: 보는 사람이 받아 둔 자료(viaViewer)는 동료 연동 증거 아님 → 예전처럼 시각 없는 기본 그림 */ && !(crewIsMe && (window.rsOfficialRouteRaw || rsOfficialRouteUrl)(diaNo) && rsOfficialRouteUrl(diaNo));   /* 본인 칸은 근무표 상세와 같은 조건 (FB3-04) */   /* ROUTE-DETAIL-003: 근무자가 XROIS 연동자면 그린 행로표 */
-var gSrc = (groupPlan && groupPlan.rows && groupPlan.rows.length) ? (groupPlan.day ? '근무자 근무표 그대로' : groupPlan.viaViewer ? '보는사람 XROIS(gplan)' : '근무자 공유/내 행로표') : '';   /* GROUP-ROUTE-001 진단 */
+var gSrc = (groupPlan && groupPlan.rows && groupPlan.rows.length) ? (groupPlan.day ? (groupPlan.merged ? '병합(근무자 근무표 + 같은 다이아 XROIS 행로)' : '근무자 근무표 그대로') : groupPlan.viaViewer ? '보는사람 XROIS(gplan)' : '근무자 공유/내 행로표') : '';   /* GROUP-ROUTE-001 진단 */
 var gDraw = (groupPlan && groupPlan.rows && groupPlan.rows.length) ? groupPlan.rows : null;   /* ROUTE-PRIO-001: XROIS 다이아 자료가 있으면 철도비서 그림 우선, 없을 때만 관리자 사진 */
 if (!gDraw) { try { var gVp = (typeof xrGroupPlanGet === 'function') ? xrGroupPlanGet(diaNo, gRouteKey) : null; if (gVp && gVp.rows && gVp.rows.length) { gDraw = gVp.rows; gSrc = '보는사람 XROIS 캐시'; } } catch (e) {} }
 if (!gDraw) { try { var gRg = (typeof rpGet === 'function') ? rpGet(diaNo) : null; if (gRg && gRg.rows && gRg.rows.length) { gDraw = gRg.rows; gSrc = '보는사람 저장 행로표'; } } catch (e) {} }
@@ -10371,7 +10390,7 @@ try {   /* GROUP-ROUTE-001: 근무그룹 팝업이 어떤 자료로 그렸는지
 var gOwn = String(mem.employeeId || ''), gSh = (typeof rsSharedRouteCache === 'object' && rsSharedRouteCache[gOwn]) || null, gShR = gSh && gSh.routes && gSh.routes[String(diaNo).toUpperCase()];
 window.__piDiag = { at: Date.now(), date: key, routeDate: gRouteKey, dia: diaNo, type: type, regularDia: !!meta, me: !!crewIsMe, fromNight: !!infoFromNight,
 picked: gOfficial ? '관리자 사진(예전 행로표)' : (gDraw ? gSrc : '다이아 기본 그림'), label: gOfficial ? '행로표' : '예상 행로표', live: !!gMemXr,
-plan: groupPlan ? { rows: (groupPlan.rows || []).length, xr: !!groupPlan.xr, xrUser: !!groupPlan.xrUser, viaViewer: !!groupPlan.viaViewer } : null,
+plan: groupPlan ? { rows: (groupPlan.rows || []).length, xr: !!groupPlan.xr, xrUser: !!groupPlan.xrUser, viaViewer: !!groupPlan.viaViewer, merged: groupPlan.merged || null } : null,
 shared: { fetchedAgoSec: rsRouteFetchAt ? Math.round((Date.now() - rsRouteFetchAt) / 1000) : null, ok: rsRouteShareAvailable, members: Object.keys(rsSharedRouteCache || {}).length, hasMember: !!gSh,
 memberDias: gSh && gSh.routes ? Object.keys(gSh.routes).length : 0, thisDia: gShR ? { rows: (gShR.rows || []).length, kept: !!gShR.kept, xrOnly: !!gShR.xrOnly, src: gShR.src || '', xrDate: !!(gShR.xrDates && gShR.xrDates[gRouteKey]) } : null,
 dateLinkedTo: gSh && gSh.dates && gSh.dates[gRouteKey] ? (String(gSh.dates[gRouteKey]).toUpperCase() === String(diaNo).toUpperCase() ? '같은 다이아' : '다른 다이아') : '' } };
