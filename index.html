@@ -18887,13 +18887,19 @@ add(train2, followDate);
 add(train3, followDate);
 try {   /* 행로표 · XROIS 열차 목록에만 적힌 연계 대상 열차(예: M6129 · L6129)도 연계 열차 조회 */
 var more = [], xi = (typeof xrGet === 'function') ? (xrGet('info', {})[key] || {}) : {};
-(xi.trains || []).forEach(function (x) { more.push(x); });
-var rpa = (typeof rpAll === 'function') ? rpAll() : {}, rpd = d.dia && rpa[String(d.dia).toUpperCase()];
-((rpd && rpd.rows) || []).forEach(function (r) { more.push(r.train); });
-more.forEach(function (x) {
-var dg = String(x || '').replace(/[^0-9]/g, ''), lk = NX_LINKED[dg];
+/* NX-LINK-DATE-001: 야간 근무의 다음 날 아침 열차(예: 12/11 야간 → 12/12 M6129)는 연계 열차도 다음 날로 조회 (전에는 근무 시작일로 조회해서 운휴를 놓침) */
+var rpa = (typeof rpAll === 'function') ? rpAll() : {}, rpd = d.dia && rpa[String(d.dia).toUpperCase()], rowDate = {};
+var stM = parseHM(String(d.start || (meta && meta.start) || '').slice(0, 5));
+((rpd && rpd.rows) || []).forEach(function (r) {
+var dm = parseHM(String(r.dep || '').slice(0, 5));
+var dk = (type === '야' && !isNaN(dm) && !isNaN(stM) && dm < stM) ? followDate : key;
+more.push({ t: r.train, d: dk }); var dg0 = String(r.train || '').replace(/[^0-9]/g, ''); if (dg0 && !rowDate[dg0]) rowDate[dg0] = dk;
+});
+(xi.trains || []).forEach(function (x) { var dg0 = String(x || '').replace(/[^0-9]/g, ''); more.push({ t: x, d: rowDate[dg0] || (type === '야' ? followDate : key) }); });
+more.forEach(function (m) {
+var x = m.t, dk = m.d, dg = String(x || '').replace(/[^0-9]/g, ''), lk = NX_LINKED[dg];
 if (!lk) return;
-lk.forEach(function (l) { var lid = key + '|' + l.train; if (seen[lid] || !allowedDates[key]) return; seen[lid] = true; out.push({ id: lid, train: l.train, date: key, link: l.label, from: String(x).toUpperCase() }); });
+lk.forEach(function (l) { var lid = dk + '|' + l.train; if (seen[lid] || !allowedDates[dk]) return; seen[lid] = true; out.push({ id: lid, train: l.train, date: dk, link: l.label, from: String(x).toUpperCase() }); });
 });
 } catch (e) {}
 }
@@ -19409,7 +19415,7 @@ renderNxSub();
 if (getNxCfg().on) nxCacheLoad();
 }, 300);
 document.addEventListener('visibilitychange', function () {
-if (!document.hidden && !nxLoginTimer) nxRefresh(false, null, true);
+if (!document.hidden && !nxLoginTimer) nxRefresh(false, null, false);   /* NX-RESUME-001: 앱으로 돌아올 때 새로 생긴(확인 안 한) 운휴는 팝업 (전에는 조용히 조회만 함) */
 });
 })();
 /* ============ 새 공지사항 팝업 ============
