@@ -26343,7 +26343,8 @@ try { if (typeof cbfStore === 'function') cbfStore(); } catch (e) {} /* 이전 �
 cbAwaitFresh = false;
 cbRender();
 }
-function cbMove(n) { var nd = new Date(cbDate.getFullYear(), cbDate.getMonth(), cbDate.getDate() + n); if (nd < RS_START_DATE) { rsStartToast(); return; } cbDate = nd; cbAwaitFresh = false; cbRender(); }
+function cbMove(n) { if (!cbDate) { var t0 = todayKST(); cbDate = new Date(t0.y, t0.m, t0.d); }   /* CB-NULL-001: 날짜를 아직 안 정한 채 이 화면에 들어온 경우(뒤로 가기 · 화면 복원 등) 오늘부터 */
+var nd = new Date(cbDate.getFullYear(), cbDate.getMonth(), cbDate.getDate() + n); if (nd < RS_START_DATE) { rsStartToast(); return; } cbDate = nd; cbAwaitFresh = false; cbRender(); }
 (function () {
 function boot() {
 var sec = document.getElementById('crewboard-section'); if (!sec) return;
@@ -26417,7 +26418,8 @@ return (r.crew || []).slice(0, 2).concat(['', '']).slice(0, 2);   /* 예전 저�
 }
 function cbRender() {
 var title = $('cb-title'), list = $('cb-list'), stEl = $('cb-status');
-if (!title || !list || !cbDate) return;
+if (!title || !list) return;
+if (!cbDate) { var t0 = todayKST(); cbDate = new Date(t0.y, t0.m, t0.d); }   /* CB-NULL-001: 날짜 없이 들어와도 빈 화면 대신 오늘 */
 var dk = cbKey(cbDate), t = todayKST(), todayKey = getDateKey(t.y, t.m, t.d), isPast = dk < todayKey, isToday = t.y === cbDate.getFullYear() && t.m === cbDate.getMonth() && t.d === cbDate.getDate();
 title.textContent = (cbDate.getMonth() + 1) + '월 ' + cbDate.getDate() + '일 (' + '일월화수목금토'.charAt(cbDate.getDay()) + ')' + (isToday ? ' · 오늘' : '');
 if (typeof crewLinked === 'function' && !crewLinked()) {
