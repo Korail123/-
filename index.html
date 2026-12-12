@@ -2519,7 +2519,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
     <button type="button" class="sch-nav plain" onclick="changePayMonth(1)" aria-label="다음 달">▶&#xFE0E;</button>
   </div>
   <div id="ps-status" class="ps-status"></div>
-  <div class="ps-tabbar" role="tablist" aria-label="월급 화면">   <!-- PAY-TABS-001: 급여명세서 · 선택항목 · 공제입력 --><button type="button" role="tab" id="ps-tab-slip" class="on" aria-selected="true" aria-controls="ps-slip-box" onclick="payTab('slip')">급여명세서</button><button type="button" role="tab" id="ps-tab-me" aria-selected="false" aria-controls="ps-me-box" onclick="payTab('me')">선택항목</button><button type="button" role="tab" id="ps-tab-work" aria-selected="false" aria-controls="ps-work-box" onclick="payTab('work')">공제입력</button></div>
+  <div class="ps-tabbar" role="tablist" aria-label="월급 화면">   <!-- PAY-TABS-001: 급여명세서 · 선택항목 · 공제입력 --><button type="button" role="tab" id="ps-tab-slip" class="on" aria-selected="true" aria-controls="ps-slip-box" onclick="payTab('slip')">급여명세서</button><button type="button" role="tab" id="ps-tab-me" aria-selected="false" aria-controls="ps-me-box" onclick="payTab('me')">선택항목</button><button type="button" role="tab" id="ps-tab-work" aria-selected="false" aria-controls="ps-work-box" onclick="payTab('work')">근무집계 수정</button></div>
   <div id="ps-slip-box" class="ps-tabpane on" role="tabpanel" aria-labelledby="ps-tab-slip">
   <div id="ps-slip-inline" class="ps-slip-inline"></div>
   <div id="ps-summary" class="ps-summary"></div>
@@ -2531,7 +2531,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
     <div id="ps-me"></div>
   </div>
   <div id="ps-work-box" class="ps-card ps-fold ps-tabpane" role="tabpanel" aria-labelledby="ps-tab-work">
-    <div class="ps-card-h"><span>근무 집계 · 공제 입력</span><small id="ps-work-month"></small></div>
+    <div class="ps-card-h"><span>근무 집계 수정</span><small id="ps-work-month"></small></div>
     <div id="ps-work"></div>
   </div>
   <div class="ps-card"><div class="ps-card-h ps-h-pay"><span>지급 내역</span><b id="ps-pay-total"></b></div><div id="ps-pay"></div></div>
@@ -11765,7 +11765,7 @@ var PAY_HELP = [
 [/고용보험/, '실업급여 등을 위한 보험료예요. 근로자는 보수의 0.9%를 내요.'],
 [/지방소득세|주민세/, '소득세의 10%를 지방세(주민세)로 함께 떼요.'],
 [/소득세/, '매달 간이세액표로 미리 떼는 세금이에요. 실제 세금은 연말정산 때 다시 계산해서 돌려받거나 더 내요.'],
-[/공제조합/, '공제조합에 매달 적립하는 금액이에요. 1구좌당 5,000원이고, 근무 집계 › 공제 입력에서 구좌 수를 정해요.'],
+[/공제조합/, '공제조합에 매달 적립하는 금액이에요. 1구좌당 5,000원이고, 선택항목에서 구좌 수를 정해요.'],
 [/신협|동호회/, '철도신용협동조합(철도신협)으로 내는 회비예요. 승무회비는 월 3만원 고정이고, 가입한 동호회 회비는 직접 적을 수 있어요.'],
 [/조합/, '노동조합 조합원이 내는 조합비예요.']
 ];
@@ -12096,7 +12096,7 @@ var perUnit = paySetNum(S, '공제조합_1구좌', 5000);
 if (prefs.mutual > 0) out.ded.push({ name: '공제조합', amt: prefs.mutual * perUnit, detail: prefs.mutual + '구좌 × ' + won(perUnit) + '원' });
 if (prefs.cuCrew) out.ded.push({ name: '철도신협 승무회비', amt: paySetNum(S, '신협_승무회비', 30000), detail: '월 고정' });
 (prefs.clubs || []).forEach(function (c) {
-if (c.a > 0) out.ded.push({ name: '철도신협 ' + (c.n || '동호회'), amt: c.a, detail: '동호회 회비', help: '철도신협으로 내는 동호회 회비예요. 근무 집계 › 공제 입력에서 금액을 바꿀 수 있어요.' });
+if (c.a > 0) out.ded.push({ name: '철도신협 ' + (c.n || '동호회'), amt: c.a, detail: '동호회 회비', help: '철도신협으로 내는 동호회 회비예요. 선택항목에서 금액을 바꿀 수 있어요.' });
 });
 out.dedSum = out.ded.reduce(function (a, x) { return a + x.amt; }, 0);
 out.net = out.gross - out.dedSum;
@@ -12239,6 +12239,7 @@ w += tiles(['h', 'nh', 'hh', 'oh'], '근무 시간 <small>(시간)</small>');
 w += '<div class="ps-work-foot"><span>' + (wst && wst.src === 'xrois' ? '근무 시간은 <b>XROIS 개인근무명세서</b> 기준 · ' : '') + '✎ 숫자를 누르면 직접 고칠 수 있어요</span>' +
 (Object.keys(ed).length ? '<button type="button" class="ps-reset" onclick="payResetWork()">근무표 값으로</button>' : '') + '</div>';
 var eduV = +(prefs.extraOh || {})[payWorkKey(wm)] || 0;   /* PAY-EDU-001 */
+var wTop = w; w = '';   /* PAY-MOVE-001: 교육 추가 시간 · 공제 입력은 선택항목 탭 아래로 옮김 (사용자 요청) */
 w += '<div class="ps-sub-h">교육 등 추가 시간 <small>이 폰에만 저장 · ' + (wm.m + 1) + '월 근무</small></div><div class="ps-dedbox">' +
 '<div class="ps-ded-row"><span class="ps-ded-l"><b class="ps-nm">산업안전교육 등' + payHelpBtn('XROIS 개인근무명세서에 안 찍히는 시간(산업안전교육 · 회의 등)을 회사가 시간외로 더해 줄 때 넣어요. 넣은 시간은 초과 근무시간에 더해서 시간외근무수당 · 법정차액을 계산해요. 달마다 따로 저장돼요.') + '</b>' +
 '<small>' + (eduV > 0 ? 'XROIS ' + (+work.oh || 0) + ' + 교육 ' + eduV + ' = 초과 ' + (Math.round(((+work.oh || 0) + eduV) * 100) / 100) + '시간' : '시간외로 인정받은 교육 시간') + '</small></span>' +
@@ -12257,7 +12258,8 @@ return '<div class="ps-ded-row ps-club"><input class="ps-club-n" maxlength="20" 
 '<button type="button" class="ps-club-x" onclick="payClubDel(' + i + ')" aria-label="동호회 삭제">✕</button></div>';
 }).join('') +
 '<button type="button" class="ps-club-add" onclick="payClubAdd()">＋ 철도신협 동호회 회비 추가</button></div>';
-$('ps-work').innerHTML = w;
+$('ps-me').insertAdjacentHTML('beforeend', w);
+$('ps-work').innerHTML = wTop;
 }
 var sum = $('ps-summary'), payBox = $('ps-pay'), dedBox = $('ps-ded');
 if (!T) {
