@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script>/* ERRLOG-001: 화면 오류를 먼저 받아 두기 (보내기는 아래 errlog-js) */window.__rsErrQ=[];window.addEventListener("error",function(e){if(window.__rsErrQ)window.__rsErrQ.push(e)});window.addEventListener("unhandledrejection",function(e){if(window.__rsErrQ)window.__rsErrQ.push(e)});</script>
 <script>/* 로딩 중 흰색 노출 방지: 다크·밤이면 첫 화면부터 어두운 바탕 */
 (function(){try{var h=document.documentElement,o={};try{o=JSON.parse(localStorage.getItem('rs_ui')||'{}')||{}}catch(e){}
 var hr=new Date().getHours(),night=(hr>=19||hr<7),m=o.mode||'light';
@@ -14477,7 +14478,7 @@ if (old) return;
 var host = document.getElementById('settings-section'); if (!host) return;
 /* 사용자 요청: 환경설정 '카테고리'로 · 관리자만 · 제목 '인증코드 발급' · 문구는 짧게 */
 var sec = document.createElement('section'); sec.className = 'settings-category ac-sec'; sec.id = 'admin-code-sec';
-sec.innerHTML = '<h2 class="settings-category-title"><span class="settings-category-mark other"></span>관리자</h2><div class="setting-grid"><button type="button" class="set-tile" id="ac-open" onclick="adminCodeOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="비밀번호" alt="" aria-hidden="true"><span class="set-label">인증코드 발급</span></button><button type="button" class="set-tile" id="al-open" onclick="accessLogOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="근무통계" alt="" aria-hidden="true"><span class="set-label">접속 이력 확인</span></button><button type="button" class="set-tile" id="rt-open" onclick="railTestOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="열차운행조회" alt="" aria-hidden="true"><span class="set-label">KTX·일반 시간표 시험</span></button></div>';   /* RAIL-TEST-001 */   /* ACCESS-LOG-001 */
+sec.innerHTML = '<h2 class="settings-category-title"><span class="settings-category-mark other"></span>관리자</h2><div class="setting-grid"><button type="button" class="set-tile" id="ac-open" onclick="adminCodeOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="비밀번호" alt="" aria-hidden="true"><span class="set-label">인증코드 발급</span></button><button type="button" class="set-tile" id="al-open" onclick="accessLogOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="근무통계" alt="" aria-hidden="true"><span class="set-label">접속 이력 확인</span></button><button type="button" class="set-tile" id="el-open" onclick="errLogOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="알림소리" alt="" aria-hidden="true"><span class="set-label">오류 · 진단 기록</span></button><button type="button" class="set-tile" id="rt-open" onclick="railTestOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="열차운행조회" alt="" aria-hidden="true"><span class="set-label">KTX·일반 시간표 시험</span></button></div>';   /* RAIL-TEST-001 */   /* ACCESS-LOG-001 */
 var ver = document.getElementById('app-version'); if (ver && ver.parentNode === host) host.insertBefore(sec, ver); else host.appendChild(sec);
 if (!document.getElementById('admin-code-pop')) {   /* 팝업은 한 번만 만들고 다시 쓰기 (입력 중인 칸이 지워지지 않게 · 같은 id 두 개 방지) */
 var pop = document.createElement('div'); pop.id = 'admin-code-pop'; pop.className = 'dia-modal'; pop.setAttribute('onclick', 'if(event.target===this)adminCodeClose()');
@@ -38496,6 +38497,7 @@ base.pushStage = r[2] ? { at: kst(r[2].at), stage: r[2].stage, kind: r[2].kind, 
 base.swPrefs = r[3] ? { popup: r[3].popup, sound: r[3].sound, vib: r[3].vib, vol: r[3].vol, dnd: !!r[3].dnd, kinds: r[3].kinds } : null;
 base.detail = PART[kind] ? safe(PART[kind]) : null;
 var t = JSON.stringify(base, null, 1);
+try { if (window.rsErrSend) rsErrSend({ kind: 'diag', msg: String(base.what || kind), src: String(kind), info: base }); } catch (e) {}   /* ERRLOG-001: 관리자 '오류 · 진단 기록'에도 */
 var done = function () { showToast('진단 내용을 복사했어요. 채팅에 붙여 넣어 주세요.'); };
 try { navigator.clipboard.writeText(t).then(done, function () { prompt('아래 내용을 복사해 주세요', t); }); } catch (e) { prompt('아래 내용을 복사해 주세요', t); }
 });
@@ -39114,6 +39116,120 @@ window.accessLogClose = function () { var el = $a('al-pop'); if (el) el.classLis
 window.accessLogDay = function (n) { var k = shift(day, n); if (k > today()) return; day = k; load(); };
 window.accessLogGo = function (k) { if (k > today()) return; day = k; load(); };
 try { var ob = closeTopOverlayForBack; closeTopOverlayForBack = function () { var el = $a('al-pop'); if (el && el.classList.contains('active')) { accessLogClose(); return true; } return ob.apply(this, arguments); }; } catch (e) {}
+})();
+</script>
+<style id="errlog-css">/* ERRLOG-001 */
+#el-pop .el-card{max-width:480px;width:100%}
+#el-pop .el-tabs{display:flex;gap:6px;margin:4px 0 8px}
+#el-pop .el-tabs button{flex:1;height:34px;border:1px solid #d6dce5;border-radius:10px;background:#fff;font:inherit;font-weight:800;font-size:13px;color:#344054}
+#el-pop .el-tabs button.on{background:#2f6fd6;border-color:#2f6fd6;color:#fff}
+#el-pop .el-sum{display:flex;gap:6px;margin-bottom:8px}
+#el-pop .el-sum div{flex:1;background:#f3f5f8;border-radius:10px;padding:6px 8px;text-align:center}
+#el-pop .el-sum small{display:block;font-size:11px;color:#667085}#el-pop .el-sum b{font-size:16px}
+#el-pop .el-list{max-height:52vh;overflow:auto}
+#el-pop .el-row{border-bottom:1px solid #eef0f3;padding:8px 2px;font-size:13px;line-height:1.45}
+#el-pop .el-row .h{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#el-pop .el-row .k{font-size:11px;font-weight:800;padding:1px 7px;border-radius:99px;color:#fff;background:#E5484D}
+#el-pop .el-row .k.d{background:#2f6fd6}
+#el-pop .el-row .w{color:#667085;font-size:12px}
+#el-pop .el-row .m{font-weight:700;word-break:break-all;margin-top:2px}
+#el-pop .el-row .s{color:#667085;font-size:12px;word-break:break-all}
+#el-pop .el-row pre{display:none;white-space:pre-wrap;word-break:break-all;font-size:11px;background:#f6f7f9;border-radius:8px;padding:6px;margin:6px 0 0;max-height:240px;overflow:auto}
+#el-pop .el-row.open pre{display:block}
+#el-pop .el-row .c{margin-top:4px;border:0;background:none;color:#2f6fd6;font:inherit;font-size:12px;font-weight:800;padding:0}
+#el-pop .el-msg{font-size:13px;color:#667085;text-align:center;padding:14px 0}
+html.ui-dark #el-pop .el-tabs button,html.ui-dark #el-pop .el-sum div,html.ui-dark #el-pop .el-row pre{background:#232a35;color:#e4e7ec;border-color:#2f3744}
+html.ui-dark #el-pop .el-tabs button.on{background:#2f6fd6;color:#fff}
+html.ui-dark #el-pop .el-row{border-color:#2f3744}
+</style>
+<script id="errlog-js">/* ERRLOG-001: 사용자 앱 오류(자동) · 진단 내용 복사를 서버(public.app_errlog)로 보내고, 관리자는 환경설정 › 관리자 › '오류 · 진단 기록'(public.app_errlist)에서 봄
+   보내는 내용: 오류 문구 · 위치 · 스택 · 화면 이름 · 앱 버전 · 기기 요약 (사번처럼 보이는 숫자 · 토큰은 지움) / 한 번 켤 때 최대 15건 · 같은 오류는 한 번 */
+(function () {
+var Q = [], seen = {}, sent = 0, timer = null, MAX = 15;
+function user() { try { var u = getCurrentUser(); return u && u.token && u.employeeId ? u : null; } catch (e) { return null; } }
+function ver() { try { return (typeof rsAppVersion === 'function' && rsAppVersion()) || 'web'; } catch (e) { return 'web'; } }
+function ua() { return String(navigator.userAgent || '').replace(/\(([^)]*)\)/, function (m, x) { return '(' + x.split(';').slice(0, 2).join(';') + ')'; }).slice(0, 160); }
+function scrub(t) { return String(t || '').replace(/eyJ[\w-]+\.[\w-]+\.[\w-]*/g, '#').replace(/\b\d{7,8}\b/g, '#'); }
+function where() { try { return (typeof currentPageSection === 'function' && currentPageSection()) || ''; } catch (e) { return ''; } }
+function flush() {
+timer = null; var u = user(); if (!Q.length) return;
+if (!u) { timer = setTimeout(flush, 30000); return; }   /* 로그인 전이면 로그인 뒤에 */
+var items = Q.splice(0, 10);
+var h = { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY }; if (/^eyJ/.test(SUPABASE_KEY)) h['Authorization'] = 'Bearer ' + SUPABASE_KEY;
+try { fetch(SUPABASE_URL + '/rest/v1/rpc/app_errlog', { method: 'POST', headers: h, body: JSON.stringify({ p: { employeeId: u.employeeId, token: u.token, items: items } }), keepalive: true }).catch(function () {}); } catch (e) {}   /* api() 대신 직접: 실패해도 로그아웃 창 안 띄움 */
+if (Q.length) timer = setTimeout(flush, 4000);
+}
+window.rsErrSend = function (it) {
+if (!it || sent >= MAX) return;
+if (it.kind === 'js') { var k = it.msg + '|' + it.src; if (seen[k]) return; seen[k] = 1; }
+sent++; it.ver = ver(); it.ua = ua(); Q.push(it);
+if (!timer) timer = setTimeout(flush, 4000);
+};
+function onErr(ev) {
+try {
+if (!ev) return;
+if (ev.type === 'unhandledrejection') {
+var r = ev.reason, m0 = scrub(r && r.message ? r.message : String(r || '')).slice(0, 300);
+if (!m0 || /AbortError|Load failed|Failed to fetch|NetworkError/i.test(m0)) return;   /* 통신 끊김은 앱 오류 아님 */
+rsErrSend({ kind: 'js', msg: '(Promise) ' + m0, src: where(), info: { stack: scrub(r && r.stack || '').slice(0, 1500), screen: where() } });
+return;
+}
+var m = String(ev.message || '');
+if (!m || /^Script error\.?$/i.test(m) || /ResizeObserver loop/i.test(m)) return;   /* 다른 사이트 스크립트 · 브라우저 경고는 빼기 */
+var f = String(ev.filename || '').split('/').pop().split('?')[0];
+rsErrSend({ kind: 'js', msg: scrub(m).slice(0, 300), src: (f + ':' + (ev.lineno || 0) + ':' + (ev.colno || 0)).slice(0, 200), info: { stack: scrub(ev.error && ev.error.stack || '').slice(0, 1500), screen: where() } });
+} catch (e) {}
+}
+(window.__rsErrQ || []).forEach(onErr); window.__rsErrQ = null;
+window.addEventListener('error', onErr); window.addEventListener('unhandledrejection', onErr);
+
+/* 관리자 화면 */
+var kind = '', days = 7, rows = [], busy = false;
+function $e(id) { return document.getElementById(id); }
+function E(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function at(iso) { var d = new Date(new Date(iso).getTime() + 9 * 3600000); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + ' ' + ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2); }
+function nameOf(emp) { try { var ms = (snapshot && snapshot.raw && snapshot.raw.members) || []; for (var i = 0; i < ms.length; i++) if (String(ms[i].employeeId) === String(emp)) return ms[i].name || ''; } catch (e) {} return ''; }
+function pop() {
+var el = $e('el-pop'); if (el) return el;
+el = document.createElement('div'); el.id = 'el-pop'; el.className = 'dia-modal'; el.setAttribute('onclick', 'if(event.target===this)errLogClose()');
+el.innerHTML = '<div class="dia-dialog el-card"><div class="dia-dialog-title">오류 · 진단 기록</div>'
++ '<div class="el-tabs" id="el-tabs"><button type="button" data-k="" class="on">전체</button><button type="button" data-k="js">앱 오류</button><button type="button" data-k="diag">진단 복사</button></div>'
++ '<div class="el-sum"><div><small>최근 7일</small><b id="el-n">-</b></div><div><small>사람</small><b id="el-p">-</b></div><div><small>오늘</small><b id="el-t">-</b></div></div>'
++ '<div id="el-list" class="el-list"></div>'
++ '<div class="dia-dialog-actions"><button type="button" class="dia-text-btn" onclick="errLogLoad()">새로고침</button><button type="button" class="dia-text-btn" onclick="errLogClose()">닫기</button></div></div>';
+document.body.appendChild(el);
+Array.prototype.forEach.call(el.querySelectorAll('#el-tabs button'), function (b) { b.onclick = function () { kind = b.getAttribute('data-k'); Array.prototype.forEach.call(el.querySelectorAll('#el-tabs button'), function (x) { x.classList.toggle('on', x === b); }); load(); }; });
+return el;
+}
+function load() {
+var u = user(); if (!u) return;
+$e('el-list').innerHTML = '<div class="el-msg">불러오는 중…</div>';
+if (busy) return; busy = true; var want = kind;
+api({ action: 'errlist', employeeId: u.employeeId, token: u.token, days: days, kind: want }, function (r) {
+busy = false; if (want !== kind) { load(); return; }
+if (!r || !r.success) { $e('el-list').innerHTML = '<div class="el-msg">' + E((r && r.message) || '불러오지 못했어요.') + '</div>'; return; }
+rows = r.rows || [];
+var people = {}, tday = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), tn = 0;
+rows.forEach(function (x) { people[x.emp] = 1; if (new Date(new Date(x.at).getTime() + 9 * 3600000).toISOString().slice(0, 10) === tday) tn++; });
+$e('el-n').textContent = rows.length + '건'; $e('el-p').textContent = Object.keys(people).length + '명'; $e('el-t').textContent = tn + '건';
+$e('el-list').innerHTML = rows.length ? rows.map(function (x, i) {
+var nm = nameOf(x.emp) || '이름 모름';
+return '<div class="el-row" id="el-r' + i + '"><div class="h"><span class="k' + (x.kind === 'diag' ? ' d' : '') + '">' + (x.kind === 'diag' ? '진단' : '오류') + '</span><b>' + E(nm) + '</b><span class="w">' + at(x.at) + ' · ' + E(x.ver || '') + '</span></div>'
++ '<div class="m">' + E(x.msg || '') + '</div>' + (x.src ? '<div class="s">' + E(x.src) + '</div>' : '')
++ '<button type="button" class="c" onclick="errLogMore(' + i + ')">자세히 · 복사</button><pre>' + E(JSON.stringify({ at: at(x.at), kind: x.kind, msg: x.msg, src: x.src, ver: x.ver, ua: x.ua, info: x.info }, null, 1)) + '</pre></div>';
+}).join('') : '<div class="el-msg">최근 7일 동안 들어온 기록이 없어요.</div>';
+});
+}
+window.errLogOpen = function () { pop().classList.add('active'); load(); };
+window.errLogLoad = load;
+window.errLogClose = function () { var el = $e('el-pop'); if (el) el.classList.remove('active'); };
+window.errLogMore = function (i) {   /* 펼치고 복사(이름 · 사번은 빼고) */
+var r = $e('el-r' + i); if (!r) return; var open = !r.classList.contains('open'); r.classList.toggle('open', open);
+if (!open) return; var x = rows[i]; if (!x) return;
+var t = JSON.stringify({ at: at(x.at), kind: x.kind, msg: x.msg, src: x.src, ver: x.ver, ua: x.ua, info: x.info }, null, 1);
+try { navigator.clipboard.writeText(t).then(function () { showToast('복사했어요. 채팅에 붙여 넣어 주세요.'); }, function () {}); } catch (e) {}
+};
+try { var ob = closeTopOverlayForBack; closeTopOverlayForBack = function () { var el = $e('el-pop'); if (el && el.classList.contains('active')) { errLogClose(); return true; } return ob.apply(this, arguments); }; } catch (e) {}
 })();
 </script>
 <script id="dnm-trs-close-js">/* TRS-CLOSE-001: 열차 정보 창이 열려 있을 때 지도를 한 번 누르면 정보 창만 닫힘 (역 고르기 등은 다음 누름부터) */
