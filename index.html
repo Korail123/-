@@ -25462,11 +25462,11 @@ xrLeaveReg(emp, reg);
 }
 st.fail = 0; st.next = m0 + ms.length; st.n = (st.n || 0) + n; if (st.next > lastM) st.done = 1; save();
 if (n) { try { loadMyMonth(); } catch (e) {} }
-if (st.done) { if (st.n) showToast('XROIS에서 올해 지난 휴가 ' + st.n + '일을 휴가관리에 넣었어요.'); }
-else setTimeout(xrLeaveBackfill, 5000);
+if (!st.done) setTimeout(xrLeaveBackfill, 5000);   /* XR-LEAVE-004: 알림 없이 조용히 (사용자 요청) */
 });
 } catch (e) { xrBusy = false; }
 }
+setTimeout(function () { try { var m = xrGet('meta', {}); if (m && m.ok && m.at) xrLeaveBackfill(); } catch (e) {} }, 8000);   /* XR-LEAVE-004: 전에 XROIS 연동이 된 사람은 앱을 열면 바로 (다음 정기 연동을 기다리지 않음) */
 function xrMyOverride(emp, dateKey) {
 try {
 var loc = ensureLocal(emp), rows = (loc && loc.overrides) || [];
