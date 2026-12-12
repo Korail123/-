@@ -7903,7 +7903,7 @@ if (!ddOffLike && ((!isStatus && diaNo) || (typeof rpForDate === 'function' && r
 var ddKey = ddRouteKey;   /* NIGHT-OFF-ROUTE-001: 비번 = 전날(야간) 날짜로 그림 · 실시간 위치 */
 var ddRt = (typeof rsRouteFor === 'function') ? rsRouteFor(ddKey, diaNo) : null;
 if (ddCover && ddCover.rows.length) ddRt = null;   /* STANDBY-COVER-001: 충당한 열차 구간으로 그림 */
-if ((!ddRt || !ddRt.official) && diaNo && rsPlan && rsPlan.rows && rsPlan.rows.length && typeof rdLiveUrl === 'function') {   /* ROUTE-DETAIL-002 ⑥: 관리자 정식 사진이 아니면 자세한 그림으로 */
+if ((!ddRt || !ddRt.official || (typeof rdLiveMode === 'function' && rdLiveMode(ddKey, rsPlan && rsPlan.rows))) && diaNo && rsPlan && rsPlan.rows && rsPlan.rows.length && typeof rdLiveUrl === 'function') {   /* LIVEPOS-ALL-001: 오늘 칸은 관리자 사진 대신 지금 위치가 있는 그림 */   /* ROUTE-DETAIL-002 ⑥: 관리자 정식 사진이 아니면 자세한 그림으로 */
 ddRt = { url: rdLiveUrl(ddKey, diaNo, rsPlan.rows), dia: diaNo, official: false };
 (function (k, d, rr, u0) { window.__rdLive = { url: u0, k: k, d: String(d) }; rdDelayFetch(k, rr, function () { var me = window.__rdLive, u1 = rdLiveUrl(k, d, rr), old = me && me.url; if (!me || me.k !== k || me.d !== String(d) || (typeof dateKeyForSelectedDay === 'function' && dateKeyForSelectedDay() !== k && dateKeyForSelectedDay() !== snapShiftKey(k, 1)) || !old || old === u1) return;   /* FB2-01 · FB3-02: 지금 화면이 같은 날짜 · 다이아일 때만 */ Array.prototype.forEach.call(document.querySelectorAll('img.dd-dia-image'), function (im) { if (im.getAttribute('src') === old) im.setAttribute('src', u1); }); me.url = u1; }); })(ddKey, diaNo, rsPlan.rows, ddRt.url);
 }
@@ -10385,7 +10385,7 @@ if (!gDraw) { try { var gVp = (typeof xrGroupPlanGet === 'function') ? xrGroupPl
 if (!gDraw) { try { var gRg = (typeof rpGet === 'function') ? rpGet(diaNo) : null; if (gRg && gRg.rows && gRg.rows.length) { gDraw = gRg.rows; gSrc = '보는사람 저장 행로표'; } } catch (e) {} }
 var gOfficial = (gMemXr || gDraw) ? '' : (window.rsOfficialRouteRaw || rsOfficialRouteUrl)(diaNo);   /* 연동 안 한 근무자 = 관리자 사진(보는 사람과 무관) */
 var gTm = crewIsMe ? undefined : ((groupPlan && groupPlan.xr && !groupPlan.xr.est && (groupPlan.xr.start || groupPlan.xr.end)) ? { start: groupPlan.xr.start || '', end: groupPlan.xr.end || '' } : null);   /* R2: 그림의 출근 · 퇴근은 그 근무자가 공유한 그 날짜 XROIS 시각만(보는 사람 XROIS 자료와 섞지 않음). 그 날짜 자료가 없으면 출근 · 퇴근 없이 그림 */
-var url = gOfficial || ((gDraw && typeof rpUrl === 'function') ? (gMemXr ? rdLiveUrl(gRouteKey, diaNo, groupPlan.rows, gTm, !!crewIsMe) : rpUrl(diaNo, gDraw, null, '', { cancels: rdCancelsFor(gRouteKey, gDraw) })) : (window.diaImageUrlRaw || diaImageUrl)(diaNo));
+var url = gOfficial || ((gDraw && typeof rpUrl === 'function') ? (gMemXr ? rdLiveUrl(gRouteKey, diaNo, groupPlan.rows, gTm, !!crewIsMe) : rdLiveUrl(gRouteKey, diaNo, gDraw, gTm, !!crewIsMe)) : (window.diaImageUrlRaw || diaImageUrl)(diaNo));
 try {   /* GROUP-ROUTE-001: 근무그룹 팝업이 어떤 자료로 그렸는지 (진단 내용 복사용, 사번 · 이름 없음) */
 var gOwn = String(mem.employeeId || ''), gSh = (typeof rsSharedRouteCache === 'object' && rsSharedRouteCache[gOwn]) || null, gShR = gSh && gSh.routes && gSh.routes[String(diaNo).toUpperCase()];
 window.__piDiag = { at: Date.now(), date: key, routeDate: gRouteKey, dia: diaNo, type: type, regularDia: !!meta, me: !!crewIsMe, fromNight: !!infoFromNight,
@@ -24214,7 +24214,7 @@ var rdLn = function (a, b, yy, dbl, c) { var f = function (q) { return '<line x1
 var rdStamp = function (x, yy, k, tm, sdS) { var c = '#f76707', ct = '#f76707';   /* MID-COLOR-001: 출무 = 주황 */ o.push('<rect x="' + (x - 8.6).toFixed(1) + '" y="' + (yy - 4.8).toFixed(1) + '" width="17.2" height="9.6" rx="4.8" fill="' + c + '" stroke="' + c + '" stroke-width="1"/>'); T(x, yy + 2.2, '출무', 'middle', ' font-size="6.2" fill="#fff" font-weight="900"'); T(x + sdS * 11.6, yy + 2.3, tm, sdS > 0 ? '' : 'end', ' font-size="7" fill="' + ct + '" font-weight="900"'); };   /* MID-UNIFY-001: 출 · 出 구분을 하기 전에는 알 수 없어 '출무' 하나로 통일 (검정 알약 모양) */   /* ROUTE-MIDTIME-001: 진한 빨강 */   /* ROUTE-DETAIL-002 ③: 출 = 동그라미, 出 = 네모 (검정) */
 var rdAllS = [];
 var rdMids = (opt.mids || []).map(function (q) { return { t: q.t, k: q.k === '出' ? '出' : '출', foot: !!q.foot, next: !!q.next, done: false }; });
-var rdDot = function (x, yy, below) { o.push('<circle cx="' + x.toFixed(1) + '" cy="' + yy.toFixed(1) + '" r="6" fill="none" stroke="#e11d48" stroke-width="1" opacity=".45"/><circle cx="' + x.toFixed(1) + '" cy="' + yy.toFixed(1) + '" r="3.3" fill="#e11d48" stroke="#fff" stroke-width=".8"/>'); var rdNL = ' font-size="6.6" fill="#e11d48" font-weight="700" stroke="#fff" stroke-width="2" paint-order="stroke"'; if (below === 1) T(x, yy + 12, '지금 ' + opt.now, 'middle', rdNL); else T(x + (below > 0 ? 8 : -8), yy + 2.3, '지금 ' + opt.now, below > 0 ? '' : 'end', rdNL); };   /* ROUTE-DETAIL-002: 글자는 점 밑(대기 끝 가까이면 시각과 안 겹치게 옆으로) */
+var rdDotN = 0, rdDot = function (x, yy, below, txt) { rdDotN = 1; o.push('<circle cx="' + x.toFixed(1) + '" cy="' + yy.toFixed(1) + '" r="6" fill="none" stroke="#e11d48" stroke-width="1" opacity=".45"/><circle cx="' + x.toFixed(1) + '" cy="' + yy.toFixed(1) + '" r="3.3" fill="#e11d48" stroke="#fff" stroke-width=".8"/>'); var rdNL = ' font-size="6.6" fill="#e11d48" font-weight="700" stroke="#fff" stroke-width="2" paint-order="stroke"'; if (below === 1) T(x, yy + 12, txt || ('지금 ' + opt.now), 'middle', rdNL); else T(x + (below > 0 ? 8 : -8), yy + 2.3, txt || ('지금 ' + opt.now), below > 0 ? '' : 'end', rdNL); };   /* ROUTE-DETAIL-002: 글자는 점 밑(대기 끝 가까이면 시각과 안 겹치게 옆으로) */
 var W = 330, X0 = 62, X1 = 262, ex = rpEsc;
 var moves = rows.filter(rpIsMove);
 var st = [];
@@ -24296,6 +24296,7 @@ y += 26;
 o.push('<polyline points="' + xo + ',' + (y - 26) + ' ' + xo + ',' + (y - 18) + ' ' + (xo + dz) + ',' + (y - 12) + ' ' + xo + ',' + (y - 6) + ' ' + xo + ',' + y + '" fill="none"/>');
 label(xo, y - 16, leadOut.dep, so); label(xo, y - 8, leadOut.arr, so);
 }
+var rdSx = mi.length ? xs[rows[mi[0]].from] : (xs[startSt] != null ? xs[startSt] : X0), rdSy = y;   /* LIVEPOS-ALL-001: 출근 전 점 자리 */
 for (var k = 0; k < mi.length; k++) {
 var r = rows[mi[k]], xa = xs[r.from], xb = xs[r.to], dbl = r.kind === '편승';
 var rdI0 = o.length;
@@ -24373,6 +24374,12 @@ y += 12;
 }
 }
 if (!mi.length) { y += drawStop(rows, startSt, y, 1) + 10; }
+if (rdNow != null && !rdDotN && rdBase != null && rdSx != null) {   /* LIVEPOS-ALL-001 (사용자 요청: 전부 보이게): 근무 시간 밖이면 출근 전 = 첫 역, 근무 끝 = 마지막 역에 점 */
+var rdLm = null; for (var z = rows.length - 1; z >= 0; z--) { if (rows[z] && rows[z].to && xs[rows[z].to] != null) { rdLm = rows[z]; break; } }
+var rdEx = rdLm ? xs[rdLm.to] : rdSx;
+if (rdNow < rdBase) rdDot(rdSx, rdSy - 12, rdSx > (X0 + X1) / 2 ? -2 : 2, '출근 전 · 지금 ' + opt.now);
+else rdDot(rdEx, y - 3, rdEx > (X0 + X1) / 2 ? -2 : 2, '근무 끝 · 지금 ' + opt.now);
+}
 rdAllS.forEach(function (q) { rdStamp(q.sx, q.sy, q.md.k, q.md.t, q.sd); });   /* ROUTE-DETAIL-002 ③ */
 rdMids.forEach(function (md) { var m0 = rdMin(md.t); if (!md.done && md.foot && !md.next && m0 != null && rdBase != null && m0 >= rdBase - 180) foot.push(md.k + ' ' + md.t); });   /* ROUTE-DETAIL-002 ③ */
 if (opt.end && moves.length) { var xe = xs[moves[moves.length - 1].to] != null ? xs[moves[moves.length - 1].to] : X0; T(xe, y + 8, '퇴근 ' + opt.end, 'middle', ' font-size="6.6" fill="#1d4ed8" font-weight="700"'); y += 10; }   /* ROUTE-DETAIL-001 ② · ROUTE-NODASH: 출퇴근 점선 삭제(글자만) */
