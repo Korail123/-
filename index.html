@@ -25350,6 +25350,7 @@ try { midStore(d, 'xrRoster'); } catch (e) {}
 try { var sp = xrGet('spec', {}); Object.keys(d.spec || {}).forEach(function (k) { sp[k] = d.spec[k]; }); var od = new Date(t.y, t.m - 13, 1), ok = getDateKey(od.getFullYear(), od.getMonth(), 1); Object.keys(sp).forEach(function (k) { if (k < ok) delete sp[k]; }); xrPut('spec', sp); } catch (e) {}
 try { window.xsMonthsOk = {}; (d.rosterMonths || []).forEach(function (x) { if (x && x.ok && x.count && /^\d{6}$/.test(String(x.ym))) window.xsMonthsOk[String(x.ym).slice(0, 4) + '-' + String(x.ym).slice(4)] = 1; }); } catch (e) {}
 xrApply(d.days || [], manual, d.crew || {});
+setTimeout(xrLeaveBackfill, 4000);   /* XR-LEAVE-003 */
 try { renderCrewSetting(); } catch (e) {}
 });
 }
@@ -25424,6 +25425,47 @@ var had = reg[k]; delete reg[k];
 if (mineAuto && vacKeyNorm(cur[3]) === had) { snapRemoveOverride(emp, k); return 'del'; }
 }
 return '';
+}
+function xrLeaveBackfill() {   /* XR-LEAVE-003 (사용자 요청: 올해 지난 달 휴가도): 1월 ~ 지난달 당월승무근무표를 2달씩 한 번만 가져와 휴가만 근무표 · 휴가관리에 반영
+   · 직접 넣은 기록은 그대로 (xrLeaveSync 규칙 같음) · 다 하면 다시 안 함 · XROIS가 그 달을 안 주면 건너뜀 */
+try {
+if (window.rsBgMode || xrBusy || rsLeaderXrOnly()) return;
+var u = getCurrentUser(); if (!u || !u.token || !getCrewPw()) return;
+var t = todayKST(), Y = t.y, emp = u.employeeId, fk = 'rs_xr_leave_bf_' + emp, st;
+try { st = JSON.parse(LS.getItem(fk) || '{}') || {}; } catch (e) { st = {}; }
+if (st.y !== Y) st = { y: Y, next: 1, n: 0 };
+var save = function () { try { LS.setItem(fk, JSON.stringify(st)); } catch (e) {} };
+if (st.done) return;
+if (st.fail && st.tryAt && Date.now() - st.tryAt < 6 * 3600000) return;   /* 잠깐 오류면 6시간 뒤 다시 */
+var m0 = st.next || 1, lastM = t.m;   /* t.m = 이번 달(0부터) → 지난달까지 = 1 ~ t.m */
+if (m0 > lastM) { st.done = 1; save(); return; }
+var ms = [m0]; if (m0 + 1 <= lastM) ms.push(m0 + 1);
+var yms = ms.map(function (mm) { return Y + String(mm).padStart(2, '0'); });
+xrBusy = true; st.tryAt = Date.now(); save();
+xrCall({ action: 'xrRoster', yms: yms }, function (err, d) {
+xrBusy = false;
+if (err && err.code !== 'NOT_FOUND') { st.fail = 1; save(); return; }
+var n = 0;
+if (!err && d && Array.isArray(d.days)) {
+var byDate = {}, myName = (typeof crewMask === 'function') ? crewMask(u.name) : '', monthStart = getDateKey(t.y, t.m, 1);
+d.days.forEach(function (x) { if (x && /^\d{4}-\d{2}-\d{2}$/.test(x.date)) (byDate[x.date] = byDate[x.date] || []).push(x); });
+var reg = xrLeaveReg(emp);
+Object.keys(byDate).sort().forEach(function (k) {
+if (k >= monthStart || k.slice(0, 4) !== String(Y)) return;
+var a = byDate[k], mine = a.filter(function (x) { return x.me === true; })[0];
+if (!mine && a.length === 1 && a[0].me !== false) mine = a[0];
+if (!mine && myName) mine = a.filter(function (x) { return (x.crew || []).indexOf(myName) >= 0; })[0];
+if (!mine) return;
+try { if (xrLeaveSync(emp, k, mine, xrNorm(mine.dia), reg) === 'add') n++; } catch (e) {}
+});
+xrLeaveReg(emp, reg);
+}
+st.fail = 0; st.next = m0 + ms.length; st.n = (st.n || 0) + n; if (st.next > lastM) st.done = 1; save();
+if (n) { try { loadMyMonth(); } catch (e) {} }
+if (st.done) { if (st.n) showToast('XROIS에서 올해 지난 휴가 ' + st.n + '일을 휴가관리에 넣었어요.'); }
+else setTimeout(xrLeaveBackfill, 5000);
+});
+} catch (e) { xrBusy = false; }
 }
 function xrMyOverride(emp, dateKey) {
 try {
