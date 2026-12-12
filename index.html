@@ -2422,7 +2422,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
   <div style="display:flex;justify-content:flex-start;gap:8px;margin:8px 0 10px;">
     <button type="button" class="group-swap-open-btn" onclick="openGroupSwapSelector()"><img class="cmp-ico" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="근무교환" data-ic-center alt="" aria-hidden="true" decoding="async"><span>근무 교환</span></button>
     <button type="button" class="group-swap-open-btn group-cmp-open-btn" onclick="openGroupCompareSelector()"><img class="cmp-ico" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="비교하기" data-ic-center alt="" aria-hidden="true" decoding="async"><span>비교하기</span></button>
-    <button type="button" class="group-swap-open-btn gf-open-btn" onclick="openGroupFolders()"><img class="cmp-ico" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="그룹탭" data-ic-center alt="" aria-hidden="true" decoding="async"><span>그룹 탭</span></button>
+    <button type="button" class="group-swap-open-btn tv-open-btn" onclick="openTeamView()"><img class="cmp-ico" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="근무그룹" data-ic-center alt="" aria-hidden="true" decoding="async"><span>각 조 확인</span></button>
   </div>
   <div id="group-table-card" class="group-table-container">
     <table class="group-table" id="group-schedule-table">
@@ -39373,6 +39373,7 @@ Array.prototype.forEach.call(v.children, function (b) { b.onclick = function () 
 head.parentNode.insertBefore(v, head.nextSibling);
 }
 var cur = view();
+document.getElementById('cmp-vt').classList.toggle('cmp-vt-hide', !cmpChosen);   /* CMP-VT-002: 조회한 뒤에만 */
 Array.prototype.forEach.call(document.getElementById('cmp-vt').children, function (b) { var on = b.getAttribute('data-v') === cur; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
 var t = document.getElementById('cmp-title');
 if (t && cmpRange && cmpChosen) t.textContent = md(cmpRange.a) + ' ~ ' + md(cmpRange.b) + ' ▾';
@@ -40781,6 +40782,92 @@ html.wbg-night:not(#gfw1):not(#gfw2):not(#gfw3):not(#gfw4):not(#gfw5):not(#gfw6)
 </style>
 <style id="ps-tab-night">/* PS-TAB-NIGHT-001: 밤·다크 — 미리보는 월급 탭(선택항목·공제입력) 글씨 흰색 고정 */
 html.wbg-night:not(#psw1):not(#psw2):not(#psw3):not(#psw4):not(#psw5):not(#psw6):not(#psw7):not(#psw8):not(#psw9):not(#psw10):not(#psw11):not(#psw12):not(#psw13):not(#psw14):not(#psw15):not(#psw16):not(#psw17):not(#psw18):not(#psw19):not(#psw20):not(#psw21):not(#psw22):not(#psw23):not(#psw24):not(#psw25):not(#psw26):not(#psw27):not(#psw28):not(#psw29):not(#psw30):not(#psw31):not(#psw32):not(#psw33):not(#psw34):not(#psw35):not(#psw36):not(#psw37):not(#psw38):not(#psw39):not(#psw40):not(#psw41):not(#psw42):not(#psw43):not(#psw44):not(#psw45) body .ps-tabbar button:not(.on),html.ui-dark:not(#psw1):not(#psw2):not(#psw3):not(#psw4):not(#psw5):not(#psw6):not(#psw7):not(#psw8):not(#psw9):not(#psw10):not(#psw11):not(#psw12):not(#psw13):not(#psw14):not(#psw15):not(#psw16):not(#psw17):not(#psw18):not(#psw19):not(#psw20):not(#psw21):not(#psw22):not(#psw23):not(#psw24):not(#psw25):not(#psw26):not(#psw27):not(#psw28):not(#psw29):not(#psw30):not(#psw31):not(#psw32):not(#psw33):not(#psw34):not(#psw35):not(#psw36):not(#psw37):not(#psw38):not(#psw39):not(#psw40):not(#psw41):not(#psw42):not(#psw43):not(#psw44):not(#psw45) body .ps-tabbar button:not(.on){color:#fff!important;-webkit-text-fill-color:#fff!important;opacity:1!important;transition:none!important}
+</style>
+<style id="tv-css">/* TEAM-VIEW-001: 근무그룹 '각 조 확인' — 조를 골라 그 조 사람들의 한 주 근무를 보는 팝업 (사용자 요청) */
+#tv-panel .tv-dialog{max-width:520px;width:calc(100% - 16px);max-height:calc(100dvh - 32px);overflow:auto;padding:14px 12px 12px;border-radius:20px}
+#tv-panel .tv-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+#tv-panel .tv-head b{font-size:17px;font-weight:900}
+#tv-panel .tv-x{width:34px;height:34px;border:0;border-radius:50%;background:rgba(127,140,160,.2);color:inherit;font-size:20px;cursor:pointer}
+#tv-panel .tv-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px;scrollbar-width:none}
+#tv-panel .tv-chips button{flex:none;height:34px;padding:0 13px;border-radius:17px;border:1px solid rgba(127,140,160,.35);background:rgba(127,140,160,.12);color:inherit;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+#tv-panel .tv-chips button.on{background:#2f6fd6;border-color:#2f6fd6;color:#fff}
+#tv-panel .tv-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+#tv-panel .tv-nav button{width:36px;height:34px;border-radius:10px;border:1px solid rgba(127,140,160,.35);background:rgba(127,140,160,.14);color:inherit;font:inherit;font-weight:900;cursor:pointer}
+#tv-panel .tv-nav span{font-size:15px;font-weight:900}
+#tv-panel .tv-wrap{overflow-x:auto;border-radius:12px;border:1px solid rgba(127,140,160,.25)}
+#tv-panel .tv-table{width:100%;border-collapse:collapse;font-size:13px;text-align:center}
+#tv-panel .tv-table th,#tv-panel .tv-table td{padding:7px 2px;border-bottom:1px solid rgba(127,140,160,.15);font-weight:800;white-space:nowrap}
+#tv-panel .tv-table th{font-size:11.5px;opacity:.85}#tv-panel .tv-table th b{display:block;font-size:13px}
+#tv-panel .tv-table th.sun,#tv-panel .tv-table th.sun b{color:#e5484d}#tv-panel .tv-table th.sat,#tv-panel .tv-table th.sat b{color:#3b82f6}
+#tv-panel .tv-table .nm{text-align:left;padding-left:8px;width:64px;max-width:64px;overflow:hidden;text-overflow:ellipsis}
+#tv-panel .tv-table tr.me td{background:rgba(47,111,214,.10)}
+#tv-panel .tv-table .td{background:rgba(47,111,214,.08)}
+#tv-panel .tv-table td.g-day{color:#e5a800}#tv-panel .tv-table td.g-night{color:#1a73e8}#tv-panel .tv-table td.g-off{color:#e53935}#tv-panel .tv-table td.g-status{color:#e53935;font-size:11px}
+html.ui-dark #tv-panel .tv-table td.g-night,html.wbg-night #tv-panel .tv-table td.g-night{color:#7fb0ff}
+#tv-panel .tv-msg{padding:18px 8px;text-align:center;font-size:13.5px;opacity:.8}
+#tv-panel .tv-cnt{font-size:12px;opacity:.75;margin:6px 2px 0}
+</style>
+<div id="tv-panel" class="dia-modal" onclick="if(event.target===this)tvClose()"><div class="dia-dialog tv-dialog" role="dialog" aria-label="각 조 확인">
+<div class="tv-head"><b>각 조 확인</b><button type="button" class="tv-x" onclick="tvClose()" aria-label="닫기">×</button></div>
+<div class="tv-chips" id="tv-chips" role="tablist"></div>
+<div class="tv-nav"><button type="button" onclick="tvShift(-7)" aria-label="이전 주">◀</button><span id="tv-range"></span><button type="button" onclick="tvShift(7)" aria-label="다음 주">▶</button></div>
+<div class="tv-wrap" id="tv-wrap"></div><div class="tv-cnt" id="tv-cnt"></div>
+</div></div>
+<script id="tv-js">/* TEAM-VIEW-001: 기존 다른 조 근무표 받기(gfLoadTeam · getTeamSnapshot)와 같은 계산(gfDay · rsGroupCalendarDuty)을 그대로 씀 — 새 저장 키 · 서버 변경 없음 */
+(function () {
+var tvTeam = '', tvStart = null, WK = ['일', '월', '화', '수', '목', '금', '토'];
+function E(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function teams() { var mine = ''; try { mine = myTeam(); } catch (e) {} var l = RS_TEAMS.slice(); if (mine && l.indexOf(mine) > 0) { l.splice(l.indexOf(mine), 1); l.unshift(mine); } return l; }
+function days() { var o = []; for (var i = 0; i < 7; i++) { var d = new Date(tvStart.getFullYear(), tvStart.getMonth(), tvStart.getDate() + i); o.push({ y: d.getFullYear(), m: d.getMonth(), d: d.getDate(), dow: d.getDay(), key: getDateKey(d.getFullYear(), d.getMonth(), d.getDate()) }); } return o; }
+function membersOf(team, cb) {
+var mine = ''; try { mine = myTeam(); } catch (e) {}
+if (team === mine && snapshot && snapshot.raw && (snapshot.raw.members || []).length) return cb(snapshot.raw.members.map(function (m) { var x = {}; for (var k in m) x[k] = m[k]; x.team = team; return x; }));
+gfLoadTeam(team, function (T) { cb(T ? T.members.map(function (m) { var x = {}; for (var k in m) x[k] = m[k]; x.team = team; return x; }) : null); });
+}
+function render() {
+var ch = document.getElementById('tv-chips'); if (!ch) return;
+ch.innerHTML = teams().map(function (t) { return '<button type="button" role="tab" aria-selected="' + (t === tvTeam) + '" class="' + (t === tvTeam ? 'on' : '') + '" onclick="tvPick(\'' + t + '\')">' + E(teamLabel(t)) + '</button>'; }).join('');
+var ds = days(), a = ds[0], b = ds[6];
+document.getElementById('tv-range').textContent = (a.m + 1) + '월 ' + a.d + '일 ~ ' + (b.m + 1) + '월 ' + b.d + '일';
+var wrap = document.getElementById('tv-wrap'), cnt = document.getElementById('tv-cnt'), want = tvTeam;
+wrap.innerHTML = '<div class="tv-msg">' + E(teamLabel(want)) + ' 근무표를 불러오는 중…</div>'; cnt.textContent = '';
+membersOf(want, function (ms) {
+if (want !== tvTeam) return;
+if (!ms) { wrap.innerHTML = '<div class="tv-msg">근무표를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.</div>'; return; }
+if (!ms.length) { wrap.innerHTML = '<div class="tv-msg">이 조에 등록된 사람이 없어요.</div>'; return; }
+var me = (getCurrentUser() || {}).employeeId, tk = todayKeyKST();
+ms.sort(function (x, y) { if (String(x.employeeId) === String(me)) return -1; if (String(y.employeeId) === String(me)) return 1; return String(x.name || '').localeCompare(String(y.name || ''), 'ko'); });
+var h = '<table class="tv-table"><thead><tr><th class="nm">이름</th>' + ds.map(function (d) { return '<th class="' + (d.dow === 0 ? 'sun' : d.dow === 6 ? 'sat' : '') + (d.key === tk ? ' td' : '') + '">' + WK[d.dow] + '<b>' + d.d + '</b></th>'; }).join('') + '</tr></thead><tbody>';
+ms.forEach(function (m) {
+h += '<tr' + (String(m.employeeId) === String(me) ? ' class="me"' : '') + '><td class="nm">' + E(m.name || '') + '</td>';
+ds.forEach(function (d) {
+var info = null, txt = '-', cls = '';
+try { info = gfDay(m, d.key); } catch (e) {}
+if (info && (info.label || info.type || info.status)) {
+try { txt = rsGroupCalendarDuty(info, d.key, m) || '-'; cls = rsDutyCls(rsGroupCode(info, d.key, m), 'g').trim(); } catch (e) { txt = String(info.label || '-'); }
+}
+h += '<td class="' + cls + (d.key === tk ? ' td' : '') + '">' + E(txt) + '</td>';
+});
+h += '</tr>';
+});
+wrap.innerHTML = h + '</tbody></table>'; cnt.textContent = teamLabel(want) + ' · ' + ms.length + '명';
+});
+}
+window.openTeamView = function () { try { tvTeam = myTeam() || RS_TEAMS[0]; } catch (e) { tvTeam = RS_TEAMS[0]; } tvStart = (typeof groupWeekStart !== 'undefined' && groupWeekStart) ? new Date(groupWeekStart.getTime()) : thisWeekStart(); var p = document.getElementById('tv-panel'); if (p) p.classList.add('active'); render(); };
+window.tvClose = function () { var p = document.getElementById('tv-panel'); if (p) p.classList.remove('active'); };
+window.tvPick = function (t) { tvTeam = t; render(); };
+window.tvShift = function (n) { tvStart = new Date(tvStart.getFullYear(), tvStart.getMonth(), tvStart.getDate() + n); render(); };
+try { var ob = closeTopOverlayForBack; closeTopOverlayForBack = function () { var p = document.getElementById('tv-panel'); if (p && p.classList.contains('active')) { tvClose(); return true; } return ob.apply(this, arguments); }; } catch (e) {}
+})();
+</script>
+<style id="cmp-vt-mini">/* CMP-VT-002: 근무표 비교 표/달력 고르기 — 조회한 뒤에만, 메인화면 MY · 근무 · 편의 탭처럼 작게 (사용자 요청) */
+html body #group-compare-panel .cmp-vt{display:flex!important;gap:3px;width:150px;margin:0 auto 8px!important;padding:3px!important;border-radius:11px!important;background:#eef2f7!important}
+html body #group-compare-panel .cmp-vt button{flex:1;height:28px!important;border-radius:8px!important;font-size:13px!important;color:#667085!important;opacity:1!important;background:transparent!important}
+html body #group-compare-panel .cmp-vt button.on{background:#fff!important;color:#1d6fd8!important;box-shadow:0 1px 4px rgba(16,40,80,.12)}
+html.ui-dark body #group-compare-panel .cmp-vt,html.wbg-night body #group-compare-panel .cmp-vt{background:rgba(255,255,255,.10)!important}
+html.ui-dark body #group-compare-panel .cmp-vt button,html.wbg-night body #group-compare-panel .cmp-vt button{color:#c9d3e0!important}
+html.ui-dark body #group-compare-panel .cmp-vt button.on,html.wbg-night body #group-compare-panel .cmp-vt button.on{background:rgba(255,255,255,.92)!important;color:#1d6fd8!important}
+html body #group-compare-panel .cmp-vt.cmp-vt-hide,html body #group-compare-panel:has(#cmp-picker:not([hidden])) .cmp-vt{display:none!important}
 </style>
 </body>
 </html>
