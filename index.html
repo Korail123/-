@@ -2835,7 +2835,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
         <input type="range" id="mid-range" class="alarm-range ns-range" min="0" max="5" step="1" value="0" oninput="midUiUpdate()" onchange="midAutoSave(false)">
         <div class="alarm-scale"><span>1시간 전</span><span>10분 전</span></div>
         <div id="mid-list" class="mid-list"></div>
-        <div class="mid-acts"><button type="button" id="mid-fetch" onclick="midFetchNow(true)">지금 가져오기</button><button type="button" id="mid-diag" onclick="midCopyDiag()">진단 내용 복사</button></div>
+        <div class="mid-acts"><button type="button" id="mid-fetch" onclick="midFetchNow(true)">지금 가져오기</button><button type="button" id="mid-diag" class="rs-admin-only" onclick="midCopyDiag()">진단 내용 복사</button></div>
       </div>
       <div class="ns-row">
         <span class="ns-k"><img class="ns-ico" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="팝업알림" alt="" aria-hidden="true"><span><b class="ns-t">휴대폰 팝업</b><small>상단 팝업·잠금화면 · 앱 꺼짐 알림 포함</small></span></span>
@@ -14473,6 +14473,7 @@ if (getCurrentUser().employeeId !== u.employeeId) return;   /* 응답 전에 사
 if (r && r.success && r.resetPending) pinPendingShow(r.resetAt);   /* Fable G-01: 내 계정 재설정 요청 알림 · 취소 */
 var old = document.getElementById('admin-code-sec');
 if (!(r && r.success)) return;   /* 연결 실패 · 잠깐 오류면 그대로 둠 (열려 있는 발급 팝업이 사라지지 않게) */
+document.documentElement.classList.toggle('rs-admin', !!r.isAdmin);   /* DIAG-ADMIN-001: '진단 내용 복사'는 관리자만 */
 if (!r.isAdmin) { if (old) old.remove(); var op = document.getElementById('admin-code-pop'); if (op) op.remove(); return; }
 if (old) return;
 var host = document.getElementById('settings-section'); if (!host) return;
@@ -38506,7 +38507,7 @@ window.midCopyDiag = function () { rsDiagCopy('mid'); };
 [['group-info-panel', 'group'], ['perm-panel', 'alarm'], ['nx-panel', 'nx'], ['pass-panel', 'pass'], ['py-panel', 'py']].forEach(function (x) {
 var p = document.getElementById(x[0]); if (!p) return;
 var a = p.querySelector('.dia-dialog-actions'), c = a ? a.firstChild : p.querySelector('button[onclick^="closePySettings"]'); if (!a && c) a = c.parentNode; if (!a) return;
-var b = document.createElement('button'); b.type = 'button'; b.className = 'dia-text-btn'; b.textContent = '진단 내용 복사';
+var b = document.createElement('button'); b.type = 'button'; b.className = 'dia-text-btn rs-admin-only'; b.textContent = '진단 내용 복사';   /* DIAG-ADMIN-001: 관리자에게만 */
 b.onclick = function () { rsDiagCopy(x[1]); }; a.insertBefore(b, c);
 });
 })();
@@ -39119,6 +39120,7 @@ try { var ob = closeTopOverlayForBack; closeTopOverlayForBack = function () { va
 })();
 </script>
 <style id="errlog-css">/* ERRLOG-001 */
+html:not(.rs-admin) .rs-admin-only{display:none!important}   /* DIAG-ADMIN-001 */
 #el-pop .el-card{max-width:480px;width:100%}
 #el-pop .el-tabs{display:flex;gap:6px;margin:4px 0 8px}
 #el-pop .el-tabs button{flex:1;height:34px;border:1px solid #d6dce5;border-radius:10px;background:#fff;font:inherit;font-weight:800;font-size:13px;color:#344054}
