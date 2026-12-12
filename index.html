@@ -28503,8 +28503,9 @@ function schRowInfo(y, m, d) {
 var key = getDateKey(y, m, d), info = getInfo(y, m, d);
 var o = { duty: '', dia: '', start: '', end: '', t1: '', t2: '', manual: false, swap: '', cls: '' };
 if (!info || !(info.label || info.type || info.status)) return o;
+var calDuty = '';
 try {
-var duty = rsCalDuty(info, key, rsMySeqCtx());
+var duty = calDuty = rsCalDuty(info, key, rsMySeqCtx());
 if (duty) {
 o.duty = rsLabelStyled(rsDutyShort(duty), info);
 o.cls = rsDutyCls(duty, 't') || (toneOf(duty) === 'night' ? ' t-night' : '');
@@ -28514,6 +28515,8 @@ o.manual = !!info.manual;
 o.swap = String(info.swapPartnerName || '').trim();
 var isStatus = info.overrideType === 'status' && !info.nightCarryover;
 if (isStatus) return o;
+/* SCH-TBL-OFF-001: 달력이 휴·X·휴가로 보는 날은 표에도 다이아·시각·열차를 쓰지 않음 (예: 근무를 바꿔 휴무가 됐는데 옛 다이아가 기록에 남은 날) */
+if (calDuty && !info.nightCarryover && !/^(주|야|비)$/.test(calDuty)) return o;
 var diaNo = String(info.dia || '').trim();
 if (!diaNo && diaByNumber(info.label)) diaNo = String(info.label);
 var meta = diaNo ? diaByNumber(diaNo) : null;
