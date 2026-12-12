@@ -39276,6 +39276,101 @@ var on = t.querySelector('button.on'); if (on && cur) try { t.scrollLeft = Math.
 window.gfTabAdd = function () { openGroupFolders(); gfNewOpen = true; gfRenderList(); setTimeout(function () { var i = document.getElementById('gf-new-name'); if (i) i.focus(); }, 30); };
 })();
 </script>
+<style id="cmp-view-css">/* CMP-VIEW-001: 근무표 비교 = 표 / 달력 두 가지 + ◀ ▶ 넘기기 + 스와이프 */
+#group-compare-panel .cmp-head{gap:6px!important}
+#group-compare-panel .cmp-nav{flex:none;width:38px;height:38px;border-radius:12px;border:1px solid rgba(127,140,160,.35);background:rgba(127,140,160,.14);color:inherit;font:inherit;font-size:16px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center}
+#group-compare-panel .cmp-vt{display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:11px;background:rgba(127,140,160,.16);margin:0 0 10px}
+#group-compare-panel .cmp-vt button{height:32px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13.5px;font-weight:800;opacity:.75;cursor:pointer}
+#group-compare-panel .cmp-vt button.on{background:#2f80ed;color:#fff;opacity:1}
+#group-compare-panel .cc-legend{display:flex;justify-content:center;gap:14px;font-size:12px;font-weight:800;opacity:.85;margin:0 0 6px}
+#group-compare-panel .cc-legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:0}
+#group-compare-panel .cc-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+#group-compare-panel .cc-h{text-align:center;font-size:12px;font-weight:800;opacity:.8;padding-bottom:2px}
+#group-compare-panel .cc-h.sun{color:#ff6b6b}#group-compare-panel .cc-h.sat{color:#5b9dff}
+#group-compare-panel .cc-c{min-height:62px;border-radius:10px;border:1px solid rgba(127,140,160,.3);padding:3px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;overflow:hidden}
+#group-compare-panel .cc-c.out{opacity:.25;border-style:dashed}
+#group-compare-panel .cc-c.today{border:2px solid #5b9dff}
+#group-compare-panel .cc-c .cc-d{font-size:11px;font-weight:800;opacity:.8;line-height:1.1}
+#group-compare-panel .cc-c .cc-d.sun{color:#ff6b6b}#group-compare-panel .cc-c .cc-d.sat{color:#5b9dff}
+#group-compare-panel .cc-c .sd-duty{display:block;width:100%;text-align:center;font-size:13px;line-height:1.35;border-radius:5px;white-space:nowrap;overflow:hidden}
+#group-compare-panel .cc-c .cc-me{background:rgba(47,128,237,.16)}
+#group-compare-panel .cc-c .cc-ot{background:rgba(127,140,160,.14)}
+</style>
+<script id="cmp-view-js">/* CMP-VIEW-001: 근무표 비교 — 표 / 달력 보기 · ◀ ▶ 같은 길이만큼 앞뒤로 · 좌우 스와이프 (보기 방식만 이 폰에 저장) */
+(function () {
+if (typeof renderGroupCompare !== 'function') return;
+var orig = renderGroupCompare, VK = 'rs_cmp_view';
+function view() { try { return localStorage.getItem(VK) === 'cal' ? 'cal' : 'table'; } catch (e) { return 'table'; } }
+function W(i) { return ['일', '월', '화', '수', '목', '금', '토'][i]; }
+function nDays() { return Math.max(1, Math.min(42, Math.round((cmpRange.b - cmpRange.a) / 86400000) + 1)); }
+function md(d) { return (d.getMonth() + 1) + '/' + d.getDate() + '(' + W(d.getDay()) + ')'; }
+function ensureUi() {
+var head = document.querySelector('#group-compare-panel .cmp-head'); if (!head) return;
+if (!document.getElementById('cmp-prev')) {
+var p = document.createElement('button'); p.type = 'button'; p.id = 'cmp-prev'; p.className = 'cmp-nav'; p.setAttribute('aria-label', '이전 기간'); p.textContent = '◀'; p.onclick = function () { cmpShift(-1); };
+var n = document.createElement('button'); n.type = 'button'; n.id = 'cmp-next'; n.className = 'cmp-nav'; n.setAttribute('aria-label', '다음 기간'); n.textContent = '▶'; n.onclick = function () { cmpShift(1); };
+head.insertBefore(p, head.firstChild); head.appendChild(n);
+}
+if (!document.getElementById('cmp-vt')) {
+var v = document.createElement('div'); v.id = 'cmp-vt'; v.className = 'cmp-vt'; v.setAttribute('role', 'tablist');
+v.innerHTML = '<button type="button" role="tab" data-v="table">표</button><button type="button" role="tab" data-v="cal">달력</button>';
+Array.prototype.forEach.call(v.children, function (b) { b.onclick = function () { try { localStorage.setItem(VK, b.getAttribute('data-v')); } catch (e) {} renderGroupCompare(); }; });
+head.parentNode.insertBefore(v, head.nextSibling);
+}
+var cur = view();
+Array.prototype.forEach.call(document.getElementById('cmp-vt').children, function (b) { var on = b.getAttribute('data-v') === cur; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+var t = document.getElementById('cmp-title');
+if (t && cmpRange && cmpChosen) t.textContent = md(cmpRange.a) + ' ~ ' + md(cmpRange.b) + ' ▾';
+}
+function cal() {
+var me = getCurrentUser(), todayKey = todayKeyKST(), a = cmpRange.a, n = nDays();
+var start = new Date(a.getFullYear(), a.getMonth(), a.getDate() - a.getDay());
+var end = new Date(a.getFullYear(), a.getMonth(), a.getDate() + n - 1); end = new Date(end.getFullYear(), end.getMonth(), end.getDate() + (6 - end.getDay()));
+var h = '<div class="cc-legend"><span><i style="background:#2f80ed"></i>위: 나</span><span><i style="background:#8a96a8"></i>아래: ' + esc(cmpTarget.name) + '</span></div><div class="cc-grid">';
+for (var i = 0; i < 7; i++) h += '<div class="cc-h' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '') + '">' + W(i) + '</div>';
+for (var d = new Date(start); d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+var key = getDateKey(d.getFullYear(), d.getMonth(), d.getDate()), inR = d >= a && d <= cmpRange.b;
+var hol = typeof holidayName === 'function' && holidayName(d.getFullYear(), d.getMonth(), d.getDate());
+var dc = (d.getDay() === 0 || hol) ? ' sun' : d.getDay() === 6 ? ' sat' : '';
+if (!inR) { h += '<div class="cc-c out"><span class="cc-d' + dc + '">' + d.getDate() + '</span></div>'; continue; }
+var x = cmpCellData(String(me.employeeId), key), y = cmpCellData(cmpTarget.employeeId, key);
+h += '<div class="cc-c' + (key === todayKey ? ' today' : '') + '"><span class="cc-d' + dc + '">' + (d.getDate() === 1 ? (d.getMonth() + 1) + '/' : '') + d.getDate() + '</span>'
++ '<b class="sd-duty cc-me ' + x.cls + '">' + (x.manual ? '<i class="g-star">*</i>' : '') + esc(x.code) + '</b>'
++ '<b class="sd-duty cc-ot ' + y.cls + '">' + (y.manual ? '<i class="g-star">*</i>' : '') + esc(y.code) + '</b></div>';
+}
+document.getElementById('cmp-table').innerHTML = h + '</div>';
+}
+window.renderGroupCompare = renderGroupCompare = function () {
+if (!cmpTarget || !cmpWeekStart) return orig.apply(this, arguments);
+var r = orig.apply(this, arguments);   /* 원래 표 (기간 · 자료 준비도 여기서) */
+try { if (view() === 'cal' && cmpRange) cal(); ensureUi(); } catch (e) {}
+return r;
+};
+window.cmpShift = function (dir) {
+if (!cmpRange) return;
+var n = nDays(), a = new Date(cmpRange.a.getFullYear(), cmpRange.a.getMonth(), cmpRange.a.getDate() + dir * n), b = new Date(cmpRange.b.getFullYear(), cmpRange.b.getMonth(), cmpRange.b.getDate() + dir * n);
+if (typeof RS_START_DATE !== 'undefined' && b < RS_START_DATE) { try { rsStartToast(); } catch (e) {} return; }
+cmpRange = { a: a, b: b }; cmpChosen = true;
+try { cmpPickerClose(true); } catch (e) {}
+renderGroupCompare();
+};
+var tb = document.getElementById('cmp-table');
+if (tb) {
+var sx = 0, sy = 0, on = false, sl = null;
+tb.addEventListener('touchstart', function (e) { if (e.touches.length !== 1) { on = false; return; } on = true; sx = e.touches[0].clientX; sy = e.touches[0].clientY; sl = tb.querySelector('.cmp-scroll'); }, { passive: true });
+tb.addEventListener('touchend', function (e) {
+if (!on) return; on = false;
+var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+if (sl && sl.scrollWidth > sl.clientWidth + 2) {   /* 표가 옆으로 길면 끝까지 밀었을 때만 넘김 */
+if (dx < 0 && sl.scrollLeft + sl.clientWidth < sl.scrollWidth - 2) return;
+if (dx > 0 && sl.scrollLeft > 2) return;
+}
+cmpShift(dx < 0 ? 1 : -1);
+}, { passive: true });
+}
+})();
+</script>
 <script id="dnm-trs-close-js">/* TRS-CLOSE-001: 열차 정보 창이 열려 있을 때 지도를 한 번 누르면 정보 창만 닫힘 (역 고르기 등은 다음 누름부터) */
 (function () { var o = window.dnmTap; if (typeof o !== 'function') return;
 window.dnmTap = function (x, y) {
