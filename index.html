@@ -39284,7 +39284,11 @@ window.gfTabAdd = function () { openGroupFolders(); gfNewOpen = true; gfRenderLi
 #group-compare-panel .cmp-vt button.on{background:#2f80ed;color:#fff;opacity:1}
 #group-compare-panel .cc-legend{display:flex;justify-content:center;gap:14px;font-size:12px;font-weight:800;opacity:.85;margin:0 0 6px}
 #group-compare-panel .cc-legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:0}
-#group-compare-panel .cc-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+#group-compare-panel .cc-grid{display:grid;grid-template-columns:40px repeat(7,1fr);gap:4px}
+#group-compare-panel .cc-lab{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:3px 0;min-width:0;border:1px solid transparent}
+#group-compare-panel .cc-lab .cc-me{background:rgba(47,128,237,.16)}#group-compare-panel .cc-lab .cc-ot{background:rgba(127,140,160,.14)}
+#group-compare-panel .cc-lab b{display:block;font-size:11px;font-weight:800;height:1.35em;line-height:1.35em;font-size:13px!important;transform:scale(.85);transform-origin:center;text-align:center;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#group-compare-panel .cc-lab .cc-d{font-size:11px;line-height:1.1}
 #group-compare-panel .cc-h{text-align:center;font-size:12px;font-weight:800;opacity:.8;padding-bottom:2px}
 #group-compare-panel .cc-h.sun{color:#ff6b6b}#group-compare-panel .cc-h.sat{color:#5b9dff}
 #group-compare-panel .cc-c{min-height:62px;border-radius:10px;border:1px solid rgba(127,140,160,.3);padding:3px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;overflow:hidden}
@@ -39292,7 +39296,7 @@ window.gfTabAdd = function () { openGroupFolders(); gfNewOpen = true; gfRenderLi
 #group-compare-panel .cc-c.today{border:2px solid #5b9dff}
 #group-compare-panel .cc-c .cc-d{font-size:11px;font-weight:800;opacity:.8;line-height:1.1}
 #group-compare-panel .cc-c .cc-d.sun{color:#ff6b6b}#group-compare-panel .cc-c .cc-d.sat{color:#5b9dff}
-#group-compare-panel .cc-c .sd-duty{display:block;width:100%;text-align:center;font-size:13px;line-height:1.35;border-radius:5px;white-space:nowrap;overflow:hidden}
+#group-compare-panel .cc-c .sd-duty{display:block;width:100%;text-align:center;font-size:13px;line-height:1.35;min-height:1.35em;border-radius:5px;white-space:nowrap;overflow:hidden}
 #group-compare-panel .cc-c .cc-me{background:rgba(47,128,237,.16)}
 #group-compare-panel .cc-c .cc-ot{background:rgba(127,140,160,.14)}
 </style>
@@ -39326,12 +39330,14 @@ function cal() {
 var me = getCurrentUser(), todayKey = todayKeyKST(), a = cmpRange.a, n = nDays();
 var start = new Date(a.getFullYear(), a.getMonth(), a.getDate() - a.getDay());
 var end = new Date(a.getFullYear(), a.getMonth(), a.getDate() + n - 1); end = new Date(end.getFullYear(), end.getMonth(), end.getDate() + (6 - end.getDay()));
-var h = '<div class="cc-legend"><span><i style="background:#2f80ed"></i>위: 나</span><span><i style="background:#8a96a8"></i>아래: ' + esc(cmpTarget.name) + '</span></div><div class="cc-grid">';
+var lab = '<div class="cc-lab"><span class="cc-d">&nbsp;</span><b class="cc-me">나</b><b class="cc-ot">' + esc(cmpTarget.name) + '</b></div>';   /* CMP-VIEW-002: 주마다 왼쪽에 나 · 상대 */
+var h = '<div class="cc-grid"><div class="cc-h"></div>';
 for (var i = 0; i < 7; i++) h += '<div class="cc-h' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '') + '">' + W(i) + '</div>';
 for (var d = new Date(start); d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
 var key = getDateKey(d.getFullYear(), d.getMonth(), d.getDate()), inR = d >= a && d <= cmpRange.b;
 var hol = typeof holidayName === 'function' && holidayName(d.getFullYear(), d.getMonth(), d.getDate());
 var dc = (d.getDay() === 0 || hol) ? ' sun' : d.getDay() === 6 ? ' sat' : '';
+if (d.getDay() === 0) h += lab;
 if (!inR) { h += '<div class="cc-c out"><span class="cc-d' + dc + '">' + d.getDate() + '</span></div>'; continue; }
 var x = cmpCellData(String(me.employeeId), key), y = cmpCellData(cmpTarget.employeeId, key);
 h += '<div class="cc-c' + (key === todayKey ? ' today' : '') + '"><span class="cc-d' + dc + '">' + (d.getDate() === 1 ? (d.getMonth() + 1) + '/' : '') + d.getDate() + '</span>'
