@@ -39468,6 +39468,12 @@ cmpShift(dx < 0 ? 1 : -1);
 #rq-panel .rq-lb-r i{font-style:normal;font-size:20px;width:26px;text-align:center}#rq-panel .rq-lb-r i em{font-style:normal;font-size:14px;font-weight:900;opacity:.75}#rq-panel .rq-lb-r b{flex:1;font-weight:800}#rq-panel .rq-lb-r span{font-weight:900}
 #rq-panel .rq-lb-me{margin-top:6px;font-size:12.5px;opacity:.85}#rq-panel .rq-lb-me b{font-weight:900}
 #rq-panel .rq-lb-e{font-size:13px;opacity:.8;padding:4px 0}
+#rq-panel .rq-btn2{display:flex;gap:8px}#rq-panel .rq-btn2 .rq-go{flex:1;margin-top:10px}#rq-panel .rq-btn2 small{font-weight:900;opacity:.75;margin-left:2px}
+#rq-panel .rq-note{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+#rq-panel .rq-note>div{padding:10px 12px;border-radius:12px;background:rgba(127,140,160,.1);border-left:4px solid #e5484d;line-height:1.5;word-break:keep-all}
+#rq-panel .rq-note .q{font-size:14.5px;font-weight:800}#rq-panel .rq-note .q em{font-style:normal;font-size:11.5px;font-weight:900;color:#e5484d;margin-left:4px}
+#rq-panel .rq-note .a{font-size:13.5px;font-weight:900;color:#16a34a;margin-top:3px}#rq-panel .rq-note .my{font-size:12.5px;opacity:.75}
+#rq-panel .rq-note .e{font-size:12.5px;opacity:.85;margin-top:3px}
 </style>
 <script id="rq-js">/* RAIL-QUIZ-001/002: 한 번에 5문제 · 하루 최대 20 · 한 달 최대 500 · 사람마다 섞인 순서(그달 문제를 다 풀 때까지 중복 없음) · 이달 1~10등은 서버(app_quizput/app_quiztop) */
 var RQ_BANK = [
@@ -40014,6 +40020,34 @@ s.v = 2;
 return s;
 }
 function rqSave(s) { try { localStorage.setItem('rs_quiz_day', JSON.stringify(s)); } catch (e) {} }
+function rqYm() { return rqToday().slice(0, 7); }
+function rqWrongList() {   /* RAIL-QUIZ-003: 이달 오답노트 (이 폰에만 · 달이 바뀌면 새로) */
+var w = null; try { w = JSON.parse(localStorage.getItem('rs_quiz_wrong') || 'null'); } catch (e) {}
+return w && w.ym === rqYm() && Array.isArray(w.items) ? w.items : [];
+}
+function rqWrongSync(st) {   /* 아직 오답노트에 안 넣은 답을 넣음 (틀린 것만, 같은 문제는 한 줄 + 틀린 횟수) */
+var done = typeof st.wn === 'number' ? st.wn : 0; if (done >= st.ans.length) return;
+var items = rqWrongList();
+for (var i = done; i < st.ans.length; i++) {
+var a = st.ans[i], p = st.picks[i]; if (a === 0 || !p) continue;
+var Q = RQ_BANK[p.qi]; if (!Q) continue;
+var hit = items.filter(function (x) { return x.q === Q.q; })[0];
+if (hit) { hit.n = (hit.n || 1) + 1; hit.my = Q.o[a] || ''; hit.at = st.day; }
+else items.unshift({ q: Q.q, a: Q.o[0], my: Q.o[a] || '', e: Q.e, n: 1, at: st.day });
+}
+try { localStorage.setItem('rs_quiz_wrong', JSON.stringify({ ym: rqYm(), items: items.slice(0, 500) })); } catch (e) {}
+st.wn = st.ans.length; rqSave(st);
+}
+window.rqNote = function () {
+var b = document.getElementById('rq-body'); if (!b) return;
+var it = rqWrongList(), m = +rqYm().slice(5, 7);
+b.innerHTML = '<div class="rq-n">' + m + '월 오답노트 · ' + it.length + '문제 <small>이 폰에만 저장 · 매달 1일 새로 시작</small></div>'
++ (it.length ? '<div class="rq-note">' + it.map(function (x) { return '<div><div class="q">' + rqEsc(x.q) + (x.n > 1 ? ' <em>' + x.n + '번 틀림</em>' : '') + '</div><div class="a">정답: ' + rqEsc(x.a) + '</div>' + (x.my ? '<div class="my">내 답: ' + rqEsc(x.my) + '</div>' : '') + '<div class="e">' + rqEsc(x.e) + '</div></div>'; }).join('') + '</div>'
+: '<div class="rq-sum"><div class="sub">이번 달에 틀린 문제가 없어요. 👏</div></div>')
++ '<div class="rq-btn2"><button type="button" class="rq-go rq-go2" onclick="rqShown=false;rqRender()">결과로</button><button type="button" class="rq-go rq-go2" onclick="closeRailQuiz()">닫기</button></div>';
+var d = document.querySelector('#rq-panel .rq-dialog'); if (d) d.scrollTop = 0;
+};
+
 function rqStat() { try { return JSON.parse(localStorage.getItem('rs_quiz_stat') || '{}') || {}; } catch (e) { return {}; } }
 function rqEsc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 var rqCur = null, rqShown = false, rqBoard = null, rqBoardBusy = false;
@@ -40050,15 +40084,16 @@ function rqDots(st, at) { var base = Math.floor(Math.max(0, (at < 0 ? st.ans.len
 function rqRender() {
 var st = rqLoad(), b = document.getElementById('rq-body'); if (!b) return;
 if (!st.picks.length) { rqDraw(st); rqSave(st); }
+rqWrongSync(st);
 var i = st.ans.length;
 if (i >= st.picks.length && !rqShown) {
 var from = Math.floor((i - 1) / RQ_DAY) * RQ_DAY, set = st.ans.slice(from), ok = set.filter(function (a) { return a === 0; }).length, s = rqStat();
 var dayOk = st.ans.filter(function (a) { return a === 0; }).length, monDone = rqBoard && rqBoard.me ? +rqBoard.me.solved || 0 : 0, more = st.picks.length < RQ_MAX && monDone < RQ_MONTH;
 b.innerHTML = rqDots(st, -1) + '<div class="rq-sum"><div class="big">' + ok + ' / ' + set.length + '</div><div class="sub">' + (ok === set.length ? '모두 맞혔어요! 🎉' : ok >= 3 ? '잘했어요!' : '다음에 또 도전해요!') + (s.streak > 1 ? ' · ' + s.streak + '일 연속' : '') + '</div><div class="sub">오늘 ' + st.ans.length + ' / ' + RQ_MAX + '문제 · 맞힌 ' + dayOk + '개</div></div>'
 + '<div id="rq-lb-box">' + rqBoardHtml() + '</div>'
-+ '<div class="rq-rev">' + st.picks.slice(from, i).map(function (p, k) { var Q = RQ_BANK[p.qi], a = st.ans[from + k]; return '<div class="' + (a === 0 ? 'o' : 'x') + '"><i>' + (a === 0 ? 'O' : 'X') + '</i>' + rqEsc(Q.q) + '<br><b>정답: ' + rqEsc(Q.o[0]) + '</b></div>'; }).join('') + '</div>'
-+ (more ? '<button type="button" class="rq-go" onclick="rqMore()">5문제 더 풀기 (' + st.ans.length + ' / ' + RQ_MAX + ')</button><button type="button" class="rq-go rq-go2" onclick="closeRailQuiz()">닫기</button>'
-: '<div class="rq-sum"><div class="sub">' + (monDone >= RQ_MONTH ? '이번 달 500문제를 모두 풀었어요. 다음 달 1일에 새 문제로 만나요!' : '오늘 20문제를 모두 풀었어요. 내일 또 만나요!') + '</div></div><button type="button" class="rq-go" onclick="closeRailQuiz()">닫기</button>');
++ (more ? '<button type="button" class="rq-go" onclick="rqMore()">5문제 더 풀기 (' + st.ans.length + ' / ' + RQ_MAX + ')</button>'
+: '<div class="rq-sum"><div class="sub">' + (monDone >= RQ_MONTH ? '이번 달 500문제를 모두 풀었어요. 다음 달 1일에 새 문제로 만나요!' : '오늘 20문제를 모두 풀었어요. 내일 또 만나요!') + '</div></div>')
++ '<div class="rq-btn2"><button type="button" class="rq-go rq-go2" onclick="rqNote()">오답노트 <small>' + rqWrongList().length + '</small></button><button type="button" class="rq-go rq-go2" onclick="closeRailQuiz()">닫기</button></div>';
 if (st.ans.length > st.sent) rqSend(); else if (!rqBoard || rqBoard.err) rqTop();
 return;
 }
