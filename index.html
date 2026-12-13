@@ -25918,7 +25918,20 @@ if (hs) { nI.t1 = hs.t1; nI.t2 = hs.t2; nI.hs = 1; nI.hsNow = 1; if (hs.start) {
 else if (prevSame && prevI.hs) { nI.t1 = prevI.t1 || ''; nI.t2 = prevI.t2 || ''; nI.hs = 1; }   /* 이번에 못 받았으면 전에 받은 실제 값 유지 */
 xsDone[k] = 1;                                                    /* 다시 확인한 날 (휴무로 바뀐 날 포함) → 예전 알림 정리 */
 if (k >= today.slice(0, 8) + '01' && !(RS_LEADER_XROIS_ONLY && rsIsLeaderTeam())) { try { var lvR = xrLeaveSync(emp, k, x, dia, lvReg); if (lvR) lvN[lvR]++; } catch (e) {} }   /* XR-LEAVE-001/002: 이번 달 1일부터 휴가 반영 (사용자 결정: 이번 달 지난 날 포함) */
-if (rsLeaderXrOnly()) { info[k] = nI; if (/^[0-9A-Z]{3,8}$/.test(dia)) seen[k] = dia; xsDone[k] = 1; try { xrSyncRow(xrRows, emp, k, dia, nI); } catch (e) {} return; }   /* WELCOME-004: XROIS 방식은 묻지 않고 바로 근무표에 (이번 달 1일부터 · ~ = 비번 · S = 휴무) */
+if (rsLeaderXrOnly()) { info[k] = nI; if (/^[0-9A-Z]{3,8}$/.test(dia)) seen[k] = dia; xsDone[k] = 1; try { xrSyncRow(xrRows, emp, k, dia, nI); } catch (e) {}
+try {   /* XR-WARN-002: XROIS 방식에서도 직접 바꾼 날 · 교환한 날은 덮지 않음 → XROIS와 다르면 경고만 (출근 착각 방지) */
+if (k >= today) { var kd = xrGet('keptDiff', {}), ov2 = xrMyOverride(emp, k), my2 = mine[k] || {};
+var myD = xrNorm((ov2 && ov2[2]) || my2.dia || ''), myL = String(my2.label || my2.type || (ov2 && ov2[3]) || '').replace(/^고정:/, '');
+var isDia = /^[0-9A-Z]{3,8}$/.test(dia) && /[0-9]/.test(dia), myIsDia = /^[0-9A-Z]{3,8}$/.test(myD) && /[0-9]/.test(myD);
+var xl = isDia ? '' : xrLab(dia), diff = false;
+if (ov2 && !/^auto/.test(String(ov2[1] || ''))) {
+if (isDia || myIsDia) diff = !(isDia && myIsDia && (myD === dia || rsDiaSame(myD, dia)));
+else if (xl) diff = (typeof swxLab === 'function' ? swxLab(xl) !== swxLab(myL) : xl !== myL);
+}
+if (diff) kd[k] = { to: isDia ? dia : (xl || dia), from: myIsDia ? myD : myL, start: isDia ? nI.start || '' : '', end: isDia ? nI.end || '' : '', t1: nI.t1 || '', t2: nI.t2 || '', kind: 'kept' }; else delete kd[k];
+xrPut('keptDiff', kd); }
+} catch (e) {}
+return; }   /* WELCOME-004: XROIS 방식은 묻지 않고 바로 근무표에 (이번 달 1일부터 · ~ = 비번 · S = 휴무) */
 if (k < today) return;                                            /* 사용자 결정: 지난 날은 XROIS 정보를 저장하지 않음 */
 if (!/^[0-9A-Z]{3,8}$/.test(dia)) { if (!prevI || !/^[0-9A-Z]{3,8}$/.test(xrNorm(prevI.dia))) info[k] = nI; return; }   /* 휴무·비번 등: 다이아 정보는 지우지 않음 */
 seen[k] = dia;
@@ -30746,9 +30759,12 @@ html.ui-dark #day-detail .dd-cover .cv-strip{background:#1b2027;color:#e3e8ef}
 <script id="xr-warn-js">/* XR-WARN-001: XROIS(승무근무표 현황)와 철도비서 근무가 다른데 아직 '적용/그대로'를 안 고른 날은 오늘 근무 카드 · 날짜 상세 맨 위에 눈에 띄게 알림 */
 function xrWarnText(dk) {
 try {
-var c = (typeof xrAskFind === 'function') ? xrAskFind(dk) : null; if (!c) return '';
+var c = (typeof xrAskFind === 'function') ? xrAskFind(dk) : null;
+if (!c) { try { c = (xrGet('keptDiff', {}) || {})[dk] || null; } catch (e) { c = null; } }   /* XR-WARN-002 */
+if (!c) return '';
 var p = [];
-if (c.kind === 'dia' || xrNorm(c.to) !== xrNorm(c.from || '')) p.push('다이아 <b>' + esc(c.to) + '</b>');
+if (c.kind === 'kept') p.push((/[0-9]/.test(String(c.to)) ? '다이아 ' : '') + '<b>' + esc(c.to) + '</b>');
+else if (c.kind === 'dia' || xrNorm(c.to) !== xrNorm(c.from || '')) p.push('다이아 <b>' + esc(c.to) + '</b>');
 if (c.start) p.push('출근 <b>' + esc(c.start) + '</b>');
 if (c.end) p.push('퇴근 ' + esc(c.end));
 var tr = [c.t1, c.t2].filter(Boolean); if (tr.length) p.push('열차 ' + esc(tr.join('·')));
@@ -30756,11 +30772,12 @@ if (!p.length) return '';
 return 'XROIS는 ' + p.join(' · ') + ' — 철도비서와 달라요. 눌러서 확인';
 } catch (e) { return ''; }
 }
+function xrWarnTap(dk) { try { if (xrAskFind(dk)) { xrShowChanges(); return; } } catch (e) {} showToast('직접 바꾼(교환) 근무라 자동으로 바꾸지 않았어요. 실제 근무를 확인하고 근무 변경에서 맞춰 주세요.'); }
 function xrWarnHtml(dk) {
 try {
 var t = todayKST(), k0 = dk || getDateKey(t.y, t.m, t.d), txt = xrWarnText(k0), out = '';
-if (txt) out += '<div class="xr-warn" onclick="event.stopPropagation();xrShowChanges()"><i>⚠️</i><span>' + (dk ? '' : '오늘 ') + txt + '</span></div>';
-if (!dk) { var n = new Date(t.y, t.m, t.d + 1), k1 = getDateKey(n.getFullYear(), n.getMonth(), n.getDate()), t1 = xrWarnText(k1); if (t1) out += '<div class="xr-warn" onclick="event.stopPropagation();xrShowChanges()"><i>⚠️</i><span>내일 ' + t1 + '</span></div>'; }
+if (txt) out += '<div class="xr-warn" onclick="event.stopPropagation();xrWarnTap(\'' + k0 + '\')"><i>⚠️</i><span>' + (dk ? '' : '오늘 ') + txt + '</span></div>';
+if (!dk) { var n = new Date(t.y, t.m, t.d + 1), k1 = getDateKey(n.getFullYear(), n.getMonth(), n.getDate()), t1 = xrWarnText(k1); if (t1) out += '<div class="xr-warn" onclick="event.stopPropagation();xrWarnTap(\'' + k1 + '\')"><i>⚠️</i><span>내일 ' + t1 + '</span></div>'; }
 return out;
 } catch (e) { return ''; }
 }
