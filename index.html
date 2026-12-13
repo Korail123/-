@@ -25871,6 +25871,12 @@ var arr = byDate[x.date] || (byDate[x.date] = []), sig = xrNorm(x.dia) + '|' + (
 if (!arr.some(function (y) { return y.__s === sig; })) { x.__s = sig; arr.push(x); }
 });
 var roster = xrGet('roster', {});
+try {   /* XR-HS-001: 로그인 때 받은 승무근무표 현황(오늘~)도 같이 씀 — 이번 응답에 없는 날만 */
+var cbS = (typeof cbStore === 'function') ? cbStore() : {}, cm2 = {};
+Object.keys(crewMap || {}).forEach(function (k) { cm2[k] = crewMap[k]; });
+Object.keys(cbS || {}).forEach(function (k) { if (k >= today && !cm2[k] && cbS[k] && Array.isArray(cbS[k].rows) && cbS[k].rows.length) cm2[k] = cbS[k].rows; });
+crewMap = cm2;
+} catch (e) {}
 Object.keys(crewMap || {}).forEach(function (k) { roster[k] = (crewMap[k] || []).map(function (x) { return { dia: xrNorm(x.dia), trains: x.trains || [], crew: x.crew || [] }; }); });
 var uniq = {};
 Object.keys(byDate).forEach(function (k) {
@@ -25887,7 +25893,12 @@ var xsEnd = xsRangeEnd(), xsDone = {};
 var lvReg = xrLeaveReg(emp), lvN = { add: 0, del: 0 };   /* XR-LEAVE-001 */
 var xrRows = [];   /* XR-SYNC-001 */
 keys.forEach(function (k) {
-var x = uniq[k], dia = xrNorm(x.dia), prevI = info[k] || null, prevSame = !!(prevI && xrNorm(prevI.dia) === dia && !prevI.est);
+var x = uniq[k], dia = xrNorm(x.dia);
+if (k >= today && /^[0-9A-Z]{3,8}$/.test(dia)) {   /* XR-HS-001: 승무근무표 현황이 최우선 — 현황의 내 줄 다이아가 월간승무표와 다르면 현황 다이아 · 시각 · 열차로 */
+var hsMe = xsStatusMine(crewMap, k, myName);
+if (hsMe && hsMe.dia !== dia && !rsDiaSame(hsMe.dia, dia)) { x = uniq[k] = Object.assign({}, x, { dia: hsMe.dia, start: hsMe.start || '', end: hsMe.end || '', trains: hsMe.trains.length ? hsMe.trains : [hsMe.t1, hsMe.t2].filter(Boolean), hsDia: 1 }); dia = hsMe.dia; }
+}
+var prevI = info[k] || null, prevSame = !!(prevI && xrNorm(prevI.dia) === dia && !prevI.est);
 var hs = xsStatusRow(crewMap, k, dia);                            /* 2순위: 승무근무현황 열차번호1·2 (없으면 null = 확인 불가) */
 var nI = { dia: dia, start: xsHm(x.start), end: xsHm(x.end), trains: x.trains || [], off: x.off || '' };   /* 1순위: 당월승무근무표 (시각 형식 통일) */
 nI.sNow = nI.start ? 1 : 0; nI.eNow = nI.end ? 1 : 0;              /* 이번에 실제로 받은 시각인지 (빈 값은 확인 불가) */
@@ -25895,7 +25906,7 @@ var prevDia = !!(prevI && xrNorm(prevI.dia) === dia);
 if (!nI.start && prevDia && prevI.start) nI.start = prevI.start; /* R5: XROIS가 빈 시각을 주면 기존 값 유지 (추정 안 함) */
 if (!nI.end && prevDia && prevI.end) nI.end = prevI.end;
 if (prevDia && prevI.est && (!nI.sNow || !nI.eNow)) nI.est = true;   /* N-01: 추정 시각을 가져왔으면 계속 '추정' (확정 · 공유되지 않음) */
-if (hs) { nI.t1 = hs.t1; nI.t2 = hs.t2; nI.hs = 1; nI.hsNow = 1; }
+if (hs) { nI.t1 = hs.t1; nI.t2 = hs.t2; nI.hs = 1; nI.hsNow = 1; if (hs.start) { nI.start = hs.start; nI.sNow = 1; } if (hs.end) { nI.end = hs.end; nI.eNow = 1; } }   /* XR-HS-001: 출퇴근 시각도 현황 최우선 */
 else if (prevSame && prevI.hs) { nI.t1 = prevI.t1 || ''; nI.t2 = prevI.t2 || ''; nI.hs = 1; }   /* 이번에 못 받았으면 전에 받은 실제 값 유지 */
 xsDone[k] = 1;                                                    /* 다시 확인한 날 (휴무로 바뀐 날 포함) → 예전 알림 정리 */
 if (k >= today.slice(0, 8) + '01' && !(RS_LEADER_XROIS_ONLY && rsIsLeaderTeam())) { try { var lvR = xrLeaveSync(emp, k, x, dia, lvReg); if (lvR) lvN[lvR]++; } catch (e) {} }   /* XR-LEAVE-001/002: 이번 달 1일부터 휴가 반영 (사용자 결정: 이번 달 지난 날 포함) */
@@ -26140,9 +26151,9 @@ return { kind: String(x.kind || '').replace(/\s+/g, ''), train: String(x.train |
 }).filter(function (x) { return x.kind && (x.dep || x.arr); });
 if ((!r.ok || !rows.length) && !wkOk && !crOk) { if (!quiet) showToast('XROIS에 ' + dia + ' (' + xrDateLabel(dk) + ') 정보가 없어요.'); return false; }
 var start = '', end = '', trains = [], t1 = '', t2 = '';
-if (wkOk) { start = wk.start || ''; end = wk.end || ''; }        /* 1순위: 당월승무근무표 */
+if (crOk) { start = cr.start || ''; end = cr.end || ''; }        /* XR-HS-001: 1순위 승무근무표 현황 (사용자 결정 2026-12-13) */
+if (wkOk) { if (!start) start = wk.start || ''; if (!end) end = wk.end || ''; }   /* 2순위: 당월승무근무표 */
 if (crOk) {
-if (!start) start = cr.start || ''; if (!end) end = cr.end || '';
 t1 = cr.t1 || ''; t2 = cr.t2 || '';                               /* 2순위: 승무근무현황 열차번호1·2 */
 [cr.t1, cr.t2].forEach(function (t) { if (t && trains.indexOf(t) < 0) trains.push(t); });
 }
@@ -37705,7 +37716,15 @@ function xsStatusRow(crewMap, dk, dia) {
 var a = (crewMap && crewMap[dk]) || null; if (!Array.isArray(a)) return null;
 var r = a.filter(function (x) { return xrNorm(x && x.dia) === dia; })[0];
 if (!r || !(r.t1 || r.t2 || (r.trains || []).length)) return null;
-return { t1: String(r.t1 || '').toUpperCase(), t2: String(r.t2 || '').toUpperCase() };
+return { t1: String(r.t1 || '').toUpperCase(), t2: String(r.t2 || '').toUpperCase(), start: xsHm(r.start || ''), end: xsHm(r.end || '') };
+}
+/* XR-HS-001: 승무근무표 현황에서 내 이름(첫 글자 가림)이 들어 있는 줄 — 딱 한 줄일 때만 (같은 가린 이름이 둘 이상이면 판단 안 함) */
+function xsStatusMine(crewMap, dk, myName) {
+var a = (crewMap && crewMap[dk]) || null; if (!Array.isArray(a) || !myName) return null;
+var hit = a.filter(function (x) { return x && Array.isArray(x.crew) && x.crew.indexOf(myName) >= 0; });
+if (hit.length !== 1) return null;
+var r = hit[0], dia = xrNorm(r.dia || ''); if (!/^[0-9A-Z]{3,8}$/.test(dia)) return null;
+return { dia: dia, start: xsHm(r.start || ''), end: xsHm(r.end || ''), t1: String(r.t1 || '').toUpperCase(), t2: String(r.t2 || '').toUpperCase(), trains: r.trains || [] };
 }
 function xsKeptV() { return xrGet('keptV', {}); }
 function xsUnrefuse(dk) { var kv = xsKeptV(); if (kv[dk]) { delete kv[dk]; xrPut('keptV', kv); } var kp = xrGet('kept', {}); if (kp[dk]) { delete kp[dk]; xrPut('kept', kp); } }
