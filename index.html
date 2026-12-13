@@ -30670,11 +30670,11 @@ var top = null;
 for (var s = -6; s <= 0; s++) { var sum = 0, pl = false, st0 = new Date(y, m, best.d + s);
 for (var i = 0; i < 7; i++) { var q = minOf(new Date(y, m, best.d + s + i)); sum += q.min; if (q.plan) pl = true; }
 if (!top || sum > top.sum) top = { sum: sum, s: st0, e: new Date(y, m, best.d + s + 6), plan: pl }; }
-window.st27Week = { from: getDateKey(top.s.getFullYear(), top.s.getMonth(), top.s.getDate()), to: getDateKey(top.e.getFullYear(), top.e.getMonth(), top.e.getDate()) };
+window.st27Week = { from: getDateKey(top.s.getFullYear(), top.s.getMonth(), top.s.getDate()), to: getDateKey(top.e.getFullYear(), top.e.getMonth(), top.e.getDate()), peak: getDateKey(y, m, best.d), sum: top.sum };   /* STATS-52-002: 기준일 · 합계도 달력 띠에 씀 */
 var over = top.sum > 52 * 60, md = function (dt) { return (dt.getMonth() + 1) + '/' + dt.getDate(); };
 return '<div class="st27-card st27-52' + (over ? ' over' : '') + '"><div class="st27-52h"><b>주 52시간 점검</b><em>' + (over ? '52h 초과' : '52h 이내') + '</em></div>' +
 '<div class="st27-52v"><strong>' + Math.floor(top.sum / 60) + '<i>h</i>' + (top.sum % 60 ? ' ' + (top.sum % 60) + '<i>분</i>' : '') + '</strong><span>' + md(top.s) + ' ~ ' + md(top.e) + ' (7일)' + (top.plan ? ' · 예정 포함' : '') + '</span></div>' +
-'<div class="st27-52n">가장 많이 일한 날 <b>' + (m + 1) + '/' + best.d + ' (' + hm(best.min) + ')</b>을 포함한 7일 중 합계가 가장 큰 구간이에요. 달력에 테두리로 표시했어요.</div></div>';
+'<div class="st27-52n">가장 많이 일한 날 <b>' + (m + 1) + '/' + best.d + ' (' + hm(best.min) + ')</b>을 포함한 7일 중 합계가 가장 큰 구간이에요. 달력에 띠로 표시했어요.</div></div>';
 })();
 var t = todayKST(), cg = '', cells = [];
 var pv = new Date(y, m, 0), nx = new Date(y, m + 1, 1);
@@ -30689,7 +30689,9 @@ var cc = cells[w + j], d2 = cc.d;
 var x = cc.o ? st27Day(getDateKey(cc.y, cc.m, cc.d), mb) : days[d2], dow = j, hol = typeof holidayName === 'function' && holidayName(cc.y, cc.m, d2);
 if (x && x.min) { wk += x.min; if (!x.restKnown) wkEst = true; }
 var cls = 'st27-c' + (cc.o ? ' oth' : '') + (dow === 0 ? ' su' : dow === 6 ? ' sa' : '') + (hol ? ' hol' : '') + (t.y === cc.y && t.m === cc.m && t.d === d2 ? ' td' : '') + (window.st27Week && getDateKey(cc.y, cc.m, d2) >= window.st27Week.from && getDateKey(cc.y, cc.m, d2) <= window.st27Week.to ? ' wk52' : '');
-cg += '<div class="' + cls + '"><em>' + (cc.o && d2 === 1 ? (cc.m + 1) + '/' : '') + d2 + '</em>' + (x && x.lab ? '<span style="background:' + (ST27_COL[x.g] || '#9aa6b8') + '">' + esc(x.lab) + '</span>' : '') +
+var k52 = getDateKey(cc.y, cc.m, d2), W52 = window.st27Week, in52 = cls.indexOf(' wk52') >= 0, tag52 = '';   /* STATS-52-002 (사용자 선택 후보 2): 7일을 한 줄 띠로 · 첫날 위 합계 배지 · 기준일 테두리 */
+if (in52) { if (k52 === W52.from || dow === 0) cls += ' w52s'; if (k52 === W52.to || dow === 6) cls += ' w52e'; if (k52 === W52.peak) cls += ' w52p'; if (!W52.tagged) { W52.tagged = true; tag52 = '<b class="w52-tag">' + (Math.round(W52.sum / 6) / 10) + 'h · 7일</b>'; } }
+cg += '<div class="' + cls + '">' + tag52 + '<em>' + (cc.o && d2 === 1 ? (cc.m + 1) + '/' : '') + d2 + '</em>' + (x && x.lab ? '<span style="background:' + (ST27_COL[x.g] || '#9aa6b8') + '">' + esc(x.lab) + '</span>' : '') +
 (x && x.min ? '<small class="' + (x.plan ? 'plan' : x.restKnown ? '' : 'est') + '">' + hm(x.min) + '</small>' : '') + '</div>';
 }
 /* STATS-52-001: 일~토 주 합계 칸은 없앰 (아래 '가장 많이 일한 날 기준 7일' 점검으로 대신) */
@@ -41461,5 +41463,28 @@ window.closeHallOfFame = function () { clearTimeout(timer); var st = document.ge
 try { window.FAM_ICONS = window.FAM_ICONS || {}; Object.keys(I).forEach(function (k) { window.FAM_ICONS[k] = I[k]; });
 window.FAM_ICONS_DARK = null; try { IC_CENTER_CACHE = {}; } catch (e) {} if (typeof applyAppIcons === 'function') { applyAppIcons(document); if (typeof renderBottomNav === 'function') renderBottomNav(); applyAppIcons(document); } } catch (e) {}
 })();</script>
+<style id="stats52-band">/* STATS-52-002: 주 52시간 의심 7일 — 한 줄 띠 (52h 이내 초록 · 넘으면 빨강) */
+#stats-section .st27-c.wk52{position:relative;box-shadow:none!important;border-radius:0!important;background:#e8f6ee;overflow:visible}
+#stats-section .st27-c.wk52:not(.w52e)::after{content:'';position:absolute;top:0;bottom:0;right:-2px;width:2px;background:inherit}
+#stats-section .st27-c.wk52.w52s{border-top-left-radius:12px!important;border-bottom-left-radius:12px!important}
+#stats-section .st27-c.wk52.w52e{border-top-right-radius:12px!important;border-bottom-right-radius:12px!important}
+#stats-section .st27-c.wk52.td{box-shadow:inset 0 0 0 2px #2f6fd6!important}
+#stats-section .st27-c.wk52.w52p{box-shadow:inset 0 0 0 2px #2fa866!important;border-radius:10px!important}
+#stats-section .st27-c .w52-tag{position:absolute;top:-13px;left:1px;z-index:3;font-size:9.5px;font-weight:900;line-height:15px;background:#2fa866;color:#fff;-webkit-text-fill-color:#fff;border-radius:8px;padding:0 6px!important;white-space:nowrap;max-width:none!important;overflow:visible!important}
+#stats-section .st27-52.over~.st27-card .st27-c.wk52{background:#fdecec}
+#stats-section .st27-52.over~.st27-card .st27-c.wk52.w52p{box-shadow:inset 0 0 0 2px #e5484d!important}
+#stats-section .st27-52.over~.st27-card .st27-c .w52-tag{background:#e5484d}
+#stats-section .st27-cg{overflow:visible;padding-top:10px}
+#stats-section .st27-c.wk52.oth{opacity:1}
+#stats-section .st27-c.wk52.oth>em,#stats-section .st27-c.wk52.oth>span,#stats-section .st27-c.wk52.oth>small{opacity:.38}
+html.wbg-on.theme-day:not(.ui-dark):not(#sd1):not(#sd2):not(#sd3):not(#sd4):not(#sd5):not(#sd6):not(#sd7):not(#sd8) body #stats-section .st27-c.wk52{background:#e8f6ee!important}
+html.wbg-on.theme-day:not(.ui-dark):not(#sd1):not(#sd2):not(#sd3):not(#sd4):not(#sd5):not(#sd6):not(#sd7):not(#sd8) body #stats-section .st27-52.over~.st27-card .st27-c.wk52{background:#fde3e4!important}
+html.wbg-on.theme-day:not(.ui-dark):not(#sd1):not(#sd2):not(#sd3):not(#sd4):not(#sd5):not(#sd6):not(#sd7):not(#sd8) body #stats-section .st27-52.over~.st27-card .st27-c.wk52.w52p{background:#fbd0d2!important}
+html.wbg-on.theme-day:not(.ui-dark):not(#sd1):not(#sd2):not(#sd3):not(#sd4):not(#sd5):not(#sd6):not(#sd7):not(#sd8) body #stats-section .st27-c.wk52.w52p{background:#cfeedd!important}
+</style>
+<style id="ui-dark-stats52-band">/* STATS-52-002 밤 · 다크 */
+html.wbg-night:not(#sb1):not(#sb2):not(#sb3):not(#sb4):not(#sb5):not(#sb6):not(#sb7):not(#sb8):not(#sb9):not(#sb10):not(#sb11):not(#sb12) body #stats-section .st27-c.wk52,html.ui-dark:not(#sb1):not(#sb2):not(#sb3):not(#sb4):not(#sb5):not(#sb6):not(#sb7):not(#sb8):not(#sb9):not(#sb10):not(#sb11):not(#sb12) body #stats-section .st27-c.wk52{background:rgba(47,168,102,.22)!important}
+html.wbg-night:not(#sb1):not(#sb2):not(#sb3):not(#sb4):not(#sb5):not(#sb6):not(#sb7):not(#sb8):not(#sb9):not(#sb10):not(#sb11):not(#sb12) body #stats-section .st27-52.over~.st27-card .st27-c.wk52,html.ui-dark:not(#sb1):not(#sb2):not(#sb3):not(#sb4):not(#sb5):not(#sb6):not(#sb7):not(#sb8):not(#sb9):not(#sb10):not(#sb11):not(#sb12) body #stats-section .st27-52.over~.st27-card .st27-c.wk52{background:rgba(229,72,77,.24)!important}
+</style>
 </body>
 </html>
