@@ -25665,7 +25665,9 @@ return null;
    → 자동 백업으로 서버에 올라가 다른 기기 · 근무그룹에서도 같게 보임. 직접 바꾼 날 · 근무교환 · 휴가는 건드리지 않음 */
 function xrSyncRow(out, emp, k, dia, nI) {
 var off = String(nI.off || '').trim(), ty = '', d = '';
-if (dia === '~' || dia === '-') ty = '비';
+var pn = xrNightBefore(out, k);   /* XR-NIGHT-001 (사용자 규칙): 야간 다음 날은 무조건 그 야간 다이아 정보 · 근무구분 비번 */
+if (pn && !(off && !/^[0-9A-Z]{3,8}$/.test(dia))) { ty = '비'; d = pn + '~'; }
+else if (dia === '~' || dia === '-') ty = '비';
 else if (dia === 'S') ty = '휴';
 else if (dia === 'X') ty = 'X';
 else if (/^[0-9A-Z]{3,8}$/.test(dia)) {
@@ -25673,12 +25675,24 @@ d = dia; var meta = null; try { meta = diaByNumber(dia); } catch (e) {}
 var mt = String(meta && meta.type || '');
 if (mt === '주' || mt === '야') ty = mt; else { var a = parseHM(nI.start), b = parseHM(nI.end); ty = (!isNaN(a) && !isNaN(b) && b < a) ? '야' : '주'; }
 }
+out.__ty = out.__ty || {}; if (ty) out.__ty[k] = { ty: ty, d: d };
 if (!ty || (off && !d)) return;                                  /* 휴가 · 알 수 없는 날은 휴가 연동(XR-LEAVE)에 맡김 */
 var cur = (ensureLocal(emp).overrides || []).filter(function (r) { return r && r[0] === k; })[0];
 if (cur && !/^auto/.test(String(cur[1] || ''))) return;            /* 직접 바꾼 날 · 교환 · 휴가는 그대로 */
-var st = '고정:' + ty, du = (d && (nI.start || nI.end)) ? 'XR:' + (nI.start || '') + '-' + (nI.end || '') : 'XR:-';
+var st = '고정:' + ty, du = (d && ty !== '비' && (nI.start || nI.end)) ? 'XR:' + (nI.start || '') + '-' + (nI.end || '') : 'XR:-';   /* 비번 날에는 시각을 넣지 않음 (근무시간은 야간 날에) */
 if (cur && cur[1] === 'auto-dia' && String(cur[2] || '') === d && String(cur[3] || '') === st && String(cur[7] || '') === du) return;   /* 같으면 그대로 */
 out.push([k, 'auto-dia', d, st, stampNow(), '', '', du]);
+}
+function xrNightBefore(out, k) {   /* 전날이 야간이면 그 다이아 번호 */
+var pk = snapShiftKey(k, -1), p = out.__ty && out.__ty[pk];
+if (p) return p.ty === '야' && p.d ? p.d : '';
+try {
+var i = xrGet('info', {})[pk]; if (!i) return '';
+var pd = xrNorm(i.dia); if (!/^[0-9A-Z]{3,8}$/.test(pd)) return '';
+var meta = null; try { meta = diaByNumber(pd); } catch (e) {}
+var mt = String(meta && meta.type || ''); if (mt) return mt === '야' ? pd : '';
+var a = parseHM(i.start), b = parseHM(i.end); return (!isNaN(a) && !isNaN(b) && b < a) ? pd : '';
+} catch (e) { return ''; }
 }
 function xrSyncFlush(emp, rows) {
 if (!rows || !rows.length) return;
@@ -30892,7 +30906,7 @@ var raw = String(x.dia || '').trim().toUpperCase(), off = String(x.off || '').tr
 if (off && !/^[0-9A-Z]{3,8}$/.test(raw)) { d.type = off; d.status = off; return d; }
 if (!raw) return d;
 if (raw === 'S') { d.type = '휴'; return d; }
-if (raw === '~' || raw === '-') { d.type = '비'; return d; }
+if (raw === '~' || raw === '-') { d.type = '비'; try { var pn = (typeof xrNightBefore === 'function') ? xrNightBefore({}, dateKey) : ''; if (pn) d.dia = pn + '~'; } catch (e) {} return d; }   /* XR-NIGHT-001 */
 if (raw === 'X') { d.type = 'X'; return d; }
 if (!/^[0-9A-Z]{3,8}$/.test(raw)) { d.type = raw; return d; }
 var meta = typeof diaByNumber === 'function' ? diaByNumber(raw) : null;
