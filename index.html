@@ -29723,10 +29723,10 @@ cards.push('<div class="mm-cv c1' + (typeof wxPhaseCls === 'function' ? ' ' + wx
 (wx ? (typeof wxAnimSvg === 'function' ? wxAnimSvg(wt[0], wt[1], wx) : '<img class="art" src="' + appIcon('날씨_' + wt[0]) + '" alt="">') : '') +
 (wx ? '<div class="chips"><span>최고 ' + r(wx.max) + '°</span><span>최저 ' + r(wx.min) + '°</span><span>강수 ' + r(wx.pop) + '%</span></div>' : '') + '</div>');
 if (!duty) cards.push('<div class="mm-cv c2"><div class="k">TODAY DUTY</div><div class="ln">근무표를 불러오는 중...</div></div>');
-else if (duty.off) cards.push('<div class="mm-cv c2"><div class="k">TODAY DUTY</div><div class="big">' + e(duty.label) + '</div><div class="ln">오늘은 쉬는 날이에요</div><div class="sub">푹 쉬고 따뜻하게 보내세요</div></div>');
+else if (duty.off) cards.push('<div class="mm-cv c2"><div class="k">TODAY DUTY</div><div class="big">' + e(duty.label) + '</div><div class="ln">오늘은 쉬는 날이에요</div><div class="sub">푹 쉬고 따뜻하게 보내세요</div>' + (typeof xrWarnHtml === 'function' ? xrWarnHtml() : '') + '</div>');
 else cards.push('<div class="mm-cv c2"><div class="k">TODAY DUTY</div><div class="big">' + (duty.dia ? 'DIA ' + e(duty.dia) : e(duty.kind)) + '<small>' + e(duty.kind) + '</small></div>' +
 '<div class="hm"><div><small>출근</small><b>' + e(duty.start || '-') + '</b></div><div><small>퇴근</small><b>' + e(duty.end || '-') + (duty.nextDay ? '<i>다음 날</i>' : '') + '</b></div></div>' +
-'<div class="chips">' + (duty.trains.length ? duty.trains.map(function (x) { return '<span>' + e(x) + '열차</span>'; }).join('') : '<span>열차 정보 없음</span>') + '</div></div>');
+'<div class="chips">' + (duty.trains.length ? duty.trains.map(function (x) { return '<span>' + e(x) + '열차</span>'; }).join('') : '<span>열차 정보 없음</span>') + '</div>' + (typeof xrWarnHtml === 'function' ? xrWarnHtml() : '') + '</div>');
 if (mates && !mates.off) {
 var col = function (list) {
 if (!list.length) return '<div class="none">없음</div>';
@@ -30734,6 +30734,35 @@ return 'ph-' + wxPhase() + (/흐림|안개|비|눈|뇌우/.test(kind) ? ' wx-glo
 #day-detail.dd-crew-open .crew-row.dd-dup{display:flex!important}
 html.ui-dark #day-detail .dd-cover .cv-strip{background:#1b2027;color:#e3e8ef}
 </style>
+<style id="xr-warn-css">/* XR-WARN-001: XROIS와 다른데 아직 고르지 않은 날 — 출근 착각 방지 */
+.xr-warn{display:flex;align-items:flex-start;gap:6px;margin-top:8px;padding:8px 10px;border-radius:10px;background:#fff4e5;border:1.5px solid #f5a623;color:#8a4b00;font-size:12.5px;font-weight:800;line-height:1.35;text-align:left;cursor:pointer;word-break:keep-all}
+.xr-warn b{color:#c2410c}
+.xr-warn i{font-style:normal;flex:none}
+#day-detail .xr-warn{margin:0 0 10px}
+</style>
+<script id="xr-warn-js">/* XR-WARN-001: XROIS(승무근무표 현황)와 철도비서 근무가 다른데 아직 '적용/그대로'를 안 고른 날은 오늘 근무 카드 · 날짜 상세 맨 위에 눈에 띄게 알림 */
+function xrWarnText(dk) {
+try {
+var c = (typeof xrAskFind === 'function') ? xrAskFind(dk) : null; if (!c) return '';
+var p = [];
+if (c.kind === 'dia' || xrNorm(c.to) !== xrNorm(c.from || '')) p.push('다이아 <b>' + esc(c.to) + '</b>');
+if (c.start) p.push('출근 <b>' + esc(c.start) + '</b>');
+if (c.end) p.push('퇴근 ' + esc(c.end));
+var tr = [c.t1, c.t2].filter(Boolean); if (tr.length) p.push('열차 ' + esc(tr.join('·')));
+if (!p.length) return '';
+return 'XROIS는 ' + p.join(' · ') + ' — 철도비서와 달라요. 눌러서 확인';
+} catch (e) { return ''; }
+}
+function xrWarnHtml(dk) {
+try {
+var t = todayKST(), k0 = dk || getDateKey(t.y, t.m, t.d), txt = xrWarnText(k0), out = '';
+if (txt) out += '<div class="xr-warn" onclick="event.stopPropagation();xrShowChanges()"><i>⚠️</i><span>' + (dk ? '' : '오늘 ') + txt + '</span></div>';
+if (!dk) { var n = new Date(t.y, t.m, t.d + 1), k1 = getDateKey(n.getFullYear(), n.getMonth(), n.getDate()), t1 = xrWarnText(k1); if (t1) out += '<div class="xr-warn" onclick="event.stopPropagation();xrShowChanges()"><i>⚠️</i><span>내일 ' + t1 + '</span></div>'; }
+return out;
+} catch (e) { return ''; }
+}
+(function () { var o = window.renderDayDetail; if (typeof o !== 'function') return; window.renderDayDetail = renderDayDetail = function () { var r = o.apply(this, arguments); try { var dd = document.getElementById('day-detail'), k = (typeof dateKeyForSelectedDay === 'function') ? dateKeyForSelectedDay() : ''; if (dd && k && !dd.querySelector('.xr-warn')) { var h = xrWarnHtml(k); if (h) dd.insertAdjacentHTML('afterbegin', h); } } catch (e) {} return r; }; })();
+</script>
 <script id="dd-strip-js">(function () { var o = window.renderDayDetail; if (typeof o === 'function') window.renderDayDetail = renderDayDetail = function () { var dd = document.getElementById('day-detail'); if (dd) dd.classList.remove('dd-crew-open'); return o.apply(this, arguments); }; })();
 function ddCrewToggle(btn) {
 var dd = document.getElementById('day-detail'); if (!dd) return;
