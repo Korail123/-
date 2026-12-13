@@ -15424,6 +15424,7 @@ var yy = +ym.slice(0, 4), mm = +ym.slice(4, 6) - 1, last = new Date(yy, mm + 1, 
 for (var day = 1; day <= last; day++) {
 var cdk = getDateKey(yy, mm, day);
 if (cdk < todayKey && haveRos[cdk]) continue;
+if (cdk >= todayKey && !window.__xrWantFutureCrew) continue;   /* XR-FLOW-001: 오늘~ 현황은 로그인 때 '승무근무표 현황'(31일)으로 한 번만 받음 (같은 자료 두 번 받지 않기) */
 crewDates.push(cdk.replace(/-/g, ''));
 }
 });
@@ -25655,9 +25656,11 @@ xrPut('meta', mm);
 try { midStore(d, 'xrRoster'); } catch (e) {}
 try { var sp = xrGet('spec', {}); Object.keys(d.spec || {}).forEach(function (k) { sp[k] = d.spec[k]; }); var od = new Date(t.y, t.m - 13, 1), ok = getDateKey(od.getFullYear(), od.getMonth(), 1); Object.keys(sp).forEach(function (k) { if (k < ok) delete sp[k]; }); xrPut('spec', sp); } catch (e) {}
 try { window.xsMonthsOk = {}; (d.rosterMonths || []).forEach(function (x) { if (x && x.ok && x.count && /^\d{6}$/.test(String(x.ym))) window.xsMonthsOk[String(x.ym).slice(0, 4) + '-' + String(x.ym).slice(4)] = 1; }); } catch (e) {}
+window.__xrLastDays = d.days || [];   /* XR-FLOW-001: 현황(31일)이 도착하면 이 자료로 한 번 더 비교 */
 xrApply(d.days || [], manual, d.crew || {});
 setTimeout(xrLeaveBackfill, 4000);   /* XR-LEAVE-003 */
 try { renderCrewSetting(); } catch (e) {}
+try { if (typeof cbLoginRefresh === 'function') setTimeout(function () { try { cbLoginRefresh(!!manual); } catch (e) {} }, 1500); } catch (e) {}   /* XR-FLOW-001: 근무표 확인 다음 차례로 현황(오늘~31일) — 10분 안에 받았으면 건너뜀 (지금 최신화는 바로) */
 });
 }
 function xrMyDays(months, cb) {
@@ -25863,6 +25866,8 @@ for (var key in m) if (key.indexOf(id + '|') === 0 && m[key] && m[key].type === 
 return false;
 }
 function xrApply(days, manual, crewMap) {
+var recheck = !!window.__xrRecheck; window.__xrRecheck = false;   /* XR-FLOW-001 */
+var pSig0 = JSON.stringify(xrGet('pending', []).map(function (p) { return p.date + '|' + p.sig + '|' + p.to; }));
 var t = todayKST(), today = getDateKey(t.y, t.m, t.d);
 var byDate = {}, myName = (typeof crewMask === 'function') ? crewMask(getCurrentUser().name) : '';
 days.forEach(function (x) {
@@ -25953,10 +25958,11 @@ var mm = xrGet('meta', {}); mm.changed = pend.length; xrPut('meta', mm); xrRende
 try { renderDayDetail(); } catch (e) {}
 /* 이번 주 근무가 바뀐 날(* 표시 = 직접 바꾼 날)은 그 다이아로 XROIS에서 출근·퇴근·열차번호·승무원·예상 행로표를 채움
 (XROIS와 다이아가 달라서 물어보는 날은 고른 뒤에 채우므로 여기서는 뺌) */
-try { xrFillWeekChanged(mine, pend); } catch (e) {}
-if (!rsLeaderXrOnly()) { try { xsWeekDetailCheck(mine, pend); } catch (e) {} }   /* WELCOME-004: XROIS 방식은 비교 팝업 없음 */               /* 7일 안: 승무다이아 상세 비교 (다 끝나면 알아서 팝업) */
+if (!recheck) { try { xrFillWeekChanged(mine, pend); } catch (e) {} }
+if (!recheck && !rsLeaderXrOnly()) { try { xsWeekDetailCheck(mine, pend); } catch (e) {} }   /* WELCOME-004: XROIS 방식은 비교 팝업 없음 */               /* 7일 안: 승무다이아 상세 비교 (다 끝나면 알아서 팝업) */
 if (rsLeaderXrOnly()) { if (pend.length) { xrPut('pending', []); var mx = xrGet('meta', {}); mx.changed = 0; xrPut('meta', mx); xrRenderStatus(); } try { myMonth = null; loadMyMonth(); renderCalendar(); renderDayDetail(); } catch (e) {} if (manual) showToast('XROIS 근무를 근무표에 넣었어요.'); return; }   /* WELCOME-004 */
 if (!pend.length) { if (manual) showToast('XROIS와 철도비서 근무표가 같아요.'); return; }
+if (recheck && JSON.stringify(pend.map(function (p) { return p.date + '|' + p.sig + '|' + p.to; })) === pSig0) return;   /* XR-FLOW-001: 다시 비교했는데 그대로면 팝업 다시 안 띄움 */
 xrShowChanges();
 });
 }
@@ -37628,6 +37634,7 @@ return;
 var b = (d && d.board) || {}, st = cbStore(), now = Date.now(), got = Object.keys(b);
 got.forEach(function (k) { st[k] = { at: now, rows: b[k] || [] }; });
 cbSave(st, got);
+try { if (got.length && window.__xrLastDays && window.__xrLastDays.length && typeof xrApply === 'function') { window.__xrRecheck = true; xrApply(window.__xrLastDays, false, {}); } } catch (e) { window.__xrRecheck = false; }   /* XR-FLOW-001: 방금 받은 현황으로 다시 비교 (다이아 · 출퇴근 · 열차) */
 try { var mo = cbfStore(); got.forEach(function (k) { if (k.slice(0, 7) === mo.ym) mo.board[k] = b[k] || []; }); mo.at = now; xrPut('boardMonth2', mo); } catch (e) {}   /* 동료찾기도 같은 자료 */
 try { if (currentPageSection() === 'crewboard-section') cbRender(); } catch (e) {}
 });
@@ -37828,7 +37835,8 @@ if (!((plans[dia] || {}).rows || []).length) return;              /* 비교 기�
 if (typeof rsIsStandbyDia === 'function' && rsIsStandbyDia(dia)) return;
 if (typeof rsDayOffForXr === 'function' && rsDayOffForXr(dk)) return;
 var at = (ds[dk] && typeof ds[dk] === 'object' && +ds[dk].at) || 0;
-if (dk <= wk) { if (now - at > 12 * 3600000) near.push({ dia: dia, date: dk, at: at }); } else far.push({ dia: dia, date: dk, at: at });
+if (((plans[dia] || {}).days || {})[dk]) return;                      /* XR-FLOW-001: 그 날짜 행로가 이미 있으면 다시 안 받음 (바뀐 날은 변경 팝업 쪽에서 받음) */
+if (dk <= wk) { if (now - at > 12 * 3600000) near.push({ dia: dia, date: dk, at: at }); }   /* 앞으로 7일만 (나머지 날은 안 받음) */
 });
 far.sort(function (a, b) { return a.at - b.at || (a.date < b.date ? -1 : 1); });
 var items = near.concat(far).slice(0, XS_DET_MAX).map(function (x) { return { dia: x.dia, date: x.date }; });
@@ -37848,6 +37856,7 @@ if (!/^\d{4}-\d{2}-\d{2}$/.test(String(r.date || '')) || !part.some(function (it
 var dia = xrNorm(r.dia), rows = xsRows(r); if (!r.ok || !rows.length) { ds2[r.date] = { at: Date.now(), s: (ds2[r.date] || {}).s || '' }; return; }
 var sg = xsRowSig(rows), plan = ((pl[dia] || {}).rows) || [];
 ds2[r.date] = { at: Date.now(), s: sg };
+try { if (pl[dia]) { pl[dia].days = rpDaysMerge(pl[dia], r.date, rows); rpSaveAll(pl); } } catch (e) {}   /* XR-FLOW-001 · ROUTE-DAY-001: 그 날짜 행로 보관 */
 if (plan.length && xsRowSig(plan) === sg && keptR[r.date]) delete keptR[r.date];   /* 같아지면 표시 지움 (사용자 결정) */
 if (!plan.length || xsRowSig(plan) === sg || keptR[r.date] === sg || pd.some(function (p) { return p.date === r.date; })) return;
 var inf = xrGet('info', {})[r.date] || {}, ov = xrMyOverride(emp, r.date);
