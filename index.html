@@ -25694,6 +25694,7 @@ if (hs) { nI.t1 = hs.t1; nI.t2 = hs.t2; nI.hs = 1; nI.hsNow = 1; }
 else if (prevSame && prevI.hs) { nI.t1 = prevI.t1 || ''; nI.t2 = prevI.t2 || ''; nI.hs = 1; }   /* 이번에 못 받았으면 전에 받은 실제 값 유지 */
 xsDone[k] = 1;                                                    /* 다시 확인한 날 (휴무로 바뀐 날 포함) → 예전 알림 정리 */
 if (k >= today.slice(0, 8) + '01' && !rsLeaderXrOnly()) { try { var lvR = xrLeaveSync(emp, k, x, dia, lvReg); if (lvR) lvN[lvR]++; } catch (e) {} }   /* XR-LEAVE-001/002: 이번 달 1일부터 휴가 반영 (사용자 결정: 이번 달 지난 날 포함) */
+if (rsLeaderXrOnly()) { info[k] = nI; if (/^[0-9A-Z]{3,8}$/.test(dia)) seen[k] = dia; xsDone[k] = 1; return; }   /* WELCOME-004: XROIS 방식은 묻지 않고 바로 근무표에 (이번 달 1일부터 · ~ = 비번 · S = 휴무) */
 if (k < today) return;                                            /* 사용자 결정: 지난 날은 XROIS 정보를 저장하지 않음 */
 if (!/^[0-9A-Z]{3,8}$/.test(dia)) { if (!prevI || !/^[0-9A-Z]{3,8}$/.test(xrNorm(prevI.dia))) info[k] = nI; return; }   /* 휴무·비번 등: 다이아 정보는 지우지 않음 */
 seen[k] = dia;
@@ -25735,7 +25736,8 @@ try { renderDayDetail(); } catch (e) {}
 /* 이번 주 근무가 바뀐 날(* 표시 = 직접 바꾼 날)은 그 다이아로 XROIS에서 출근·퇴근·열차번호·승무원·예상 행로표를 채움
 (XROIS와 다이아가 달라서 물어보는 날은 고른 뒤에 채우므로 여기서는 뺌) */
 try { xrFillWeekChanged(mine, pend); } catch (e) {}
-try { xsWeekDetailCheck(mine, pend); } catch (e) {}               /* 7일 안: 승무다이아 상세 비교 (다 끝나면 알아서 팝업) */
+if (!rsLeaderXrOnly()) { try { xsWeekDetailCheck(mine, pend); } catch (e) {} }   /* WELCOME-004: XROIS 방식은 비교 팝업 없음 */               /* 7일 안: 승무다이아 상세 비교 (다 끝나면 알아서 팝업) */
+if (rsLeaderXrOnly()) { if (pend.length) { xrPut('pending', []); var mx = xrGet('meta', {}); mx.changed = 0; xrPut('meta', mx); xrRenderStatus(); } try { myMonth = null; loadMyMonth(); renderCalendar(); renderDayDetail(); } catch (e) {} if (manual) showToast('XROIS 근무를 근무표에 넣었어요.'); return; }   /* WELCOME-004 */
 if (!pend.length) { if (manual) showToast('XROIS와 철도비서 근무표가 같아요.'); return; }
 xrShowChanges();
 });
@@ -31565,7 +31567,7 @@ TEAMS.map(function (t) { return '<button type="button" class="w-li" role="radio"
 '<div class="w-sl"><h2>XROIS 연동</h2><div class="w-sub" id="wel-xrsub"></div><div class="w-list"><div class="w-pw"><input type="password" id="wel-pw" placeholder="XROIS 비밀번호" autocomplete="off"><button type="button" onclick="welSavePw()">저장</button></div><div class="w-pwn" id="wel-pwn"></div></div></div>' +
 '<div class="w-sl"><h2>알림설정</h2><div class="w-sub">필요한 알림만 켜 두세요. 나중에 환경설정에서 바꿀 수 있어요.</div><div class="w-list" id="wel-alarms"></div></div>' +
 '<div class="w-sl"><h2>앱 설치</h2><div class="w-sub">홈 화면에 추가하면 앱처럼 바로 열려요.</div><div class="w-list">' +
-li('📱', '아이폰 홈 화면에 추가', '사파리 공유 › 홈 화면에 추가', "welGuide('pwa_ios')") + li('🤖', '갤럭시 앱 설치', '철도비서 앱 · 홈 화면 위젯', "welGuide('pwa_and')") + '</div></div>' +
+li('📱', '아이폰 홈 화면에 추가', '사파리 공유 › 홈 화면에 추가', "welIos()") + li('🤖', '갤럭시 앱 설치', '누르면 철도비서 앱(APK)을 바로 받아요', "welApk()") + '</div></div>' +
 '<div class="w-sl"><h2>환경설정</h2><div class="w-sub">여기 있는 설정은 메뉴의 환경설정에서 언제든 다시 열 수 있어요.</div><div class="w-list">' +
 li('📢', '공지사항', '업데이트 · 새 기능 · 안내 소식', "welOpen('notice')") + li('💬', '건의사항', '불편한 점 · 바라는 기능 보내기', "welOpen('sug')") +
 li('📖', '사용가이드 보기', '근무 · 편의 · 기타 항목별 애니메이션', "welOpen('guide')") + li('🌤️', '배경화면 효과 설정', '낮 · 밤 배경 · 날씨 효과', "welOpen('anim')") +
@@ -31726,6 +31728,24 @@ openGuidePanel();
 var d = document.querySelector('#guide-panel .guide-sec[data-g="' + g + '"]');
 if (d) { d.open = true; setTimeout(function () { try { d.scrollIntoView({ block: 'start' }); gdPlay(g); } catch (e) {} }, 150); }
 }, panelOpen('guide-panel'));
+};
+/* WELCOME-004: 앱 설치 — 아이폰은 웹에서 홈 화면 추가를 대신 눌러 줄 방법이 없어 공유 버튼 위치를 바로 안내,
+   갤럭시는 누르면 APK를 바로 내려받고 설치 순서 안내 (설치 허용 · 설치 버튼은 안드로이드 보안상 사용자가 직접) */
+function welStandalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+window.welIos = function () {
+var ua = navigator.userAgent || '', ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (ios && welStandalone()) { showToast('이미 홈 화면 앱으로 쓰고 있어요.'); return; }
+if (ios && /CriOS|FxiOS|EdgiOS|KAKAOTALK|NAVER|Line\//.test(ua)) showToast('사파리에서 열어야 홈 화면에 추가할 수 있어요. 주소를 사파리에 붙여 넣어 주세요.');
+else if (ios) showToast('아래쪽 가운데 공유 버튼(□↑) › 홈 화면에 추가 › 추가를 눌러 주세요.');
+welGuide('pwa_ios');
+};
+window.welApk = function () {
+var ua = navigator.userAgent || '';
+if (window.RsWidget) { showToast('이미 철도비서 앱으로 쓰고 있어요.'); return; }
+if (!/Android/i.test(ua)) { showToast('갤럭시(안드로이드) 폰에서 눌러 주세요.'); welGuide('pwa_and'); return; }
+try { var a = document.createElement('a'); a.href = 'railsecretary.apk'; a.setAttribute('download', 'railsecretary.apk'); document.body.appendChild(a); a.click(); a.remove(); } catch (e) { location.href = 'railsecretary.apk'; }
+showToast('앱 파일을 받고 있어요. 다 받으면 알림을 눌러 › 설치 허용 › 설치를 눌러 주세요.');
+setTimeout(function () { welGuide('pwa_and'); }, 900);
 };
 window.welOpen = function (k) {
 if (k === 'notice') away(openNoticePanel, function () { return currentPageSection() === 'notice-panel'; });
