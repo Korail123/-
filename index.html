@@ -4428,6 +4428,8 @@ d.dia = String(ov.dia || '').trim().toUpperCase();
 d.type = frozenType != null ? frozenType : '야';
 }
 if (frozenType) d.type = frozenType;
+var xrT = /^XR:(\d{2}:\d{2})?-(\d{2}:\d{2})?$/.exec(String(ov.dutyStatus || ''));   /* XR-SYNC-001: XROIS 방식 근무(서버 저장) — 출근 · 퇴근 시각 */
+if (xrT) { if (xrT[1]) d.start = xrT[1]; if (xrT[2]) d.end = xrT[2]; d.xrAuto = true; }
 d.manual = false;
 d.overrideType = '';
 d.status = '';
@@ -4574,7 +4576,7 @@ if (!po) return '';
 var st = '';
 if (po.type === 'status' || po.type === 'status-credit' || po.type === 'combined') {
 st = String(po.status || po.dutyStatus || '');
-} else if (po.dutyStatus) {
+} else if (po.dutyStatus && !/^XR:/.test(String(po.dutyStatus))) {   /* XR-SYNC-001: XROIS 시각 표시는 근무상태가 아님 */
 st = String(po.dutyStatus || '');
 }
 st = st.trim();
@@ -19641,7 +19643,8 @@ if (p) p.classList.remove('active');
 /* 근무설정(오늘의 본 근무)이 아직 없는 사용자는 메인화면에서 근무설정 팝업을 띄움
 서버(회원 정보)와 이 폰 모두에 설정이 없을 때만 = 회원가입 후 처음 들어온 사람 */
 function myWorkSettingMissing() {
-if (rsLeaderXrOnly()) return false;   /* (예전 방식) 팀장조는 근무설정 없이 XROIS 근무로 */
+if (rsLeaderXrOnly()) return false;
+if (rsHasXrRows()) { try { var u0 = getCurrentUser() || {}; if (u0.employeeId) localStorage.setItem('rs_src_' + u0.employeeId, 'xr'); } catch (e) {} return false; }   /* XR-SYNC-001: 다른 기기에서 XROIS 방식으로 쓰는 사람 */   /* (예전 방식) 팀장조는 근무설정 없이 XROIS 근무로 */
 var u = getCurrentUser();
 var loc = ensureLocal(u.employeeId);
 if (loc.seq && loc.anchor) return false;
@@ -25658,6 +25661,43 @@ if (r && r[0] === dateKey && !/^auto/.test(String(r[1] || ''))) return r;
 } catch (e) {}
 return null;
 }
+/* XR-SYNC-001 (사용자 결정 2026-12-13): 'XROIS' 방식은 XROIS에서 받은 근무를 근무 기록(auto-dia · 고정:근무구분 · XR:출근-퇴근)으로 저장
+   → 자동 백업으로 서버에 올라가 다른 기기 · 근무그룹에서도 같게 보임. 직접 바꾼 날 · 근무교환 · 휴가는 건드리지 않음 */
+function xrSyncRow(out, emp, k, dia, nI) {
+var off = String(nI.off || '').trim(), ty = '', d = '';
+if (dia === '~' || dia === '-') ty = '비';
+else if (dia === 'S') ty = '휴';
+else if (dia === 'X') ty = 'X';
+else if (/^[0-9A-Z]{3,8}$/.test(dia)) {
+d = dia; var meta = null; try { meta = diaByNumber(dia); } catch (e) {}
+var mt = String(meta && meta.type || '');
+if (mt === '주' || mt === '야') ty = mt; else { var a = parseHM(nI.start), b = parseHM(nI.end); ty = (!isNaN(a) && !isNaN(b) && b < a) ? '야' : '주'; }
+}
+if (!ty || (off && !d)) return;                                  /* 휴가 · 알 수 없는 날은 휴가 연동(XR-LEAVE)에 맡김 */
+var cur = (ensureLocal(emp).overrides || []).filter(function (r) { return r && r[0] === k; })[0];
+if (cur && !/^auto/.test(String(cur[1] || ''))) return;            /* 직접 바꾼 날 · 교환 · 휴가는 그대로 */
+var st = '고정:' + ty, du = (d && (nI.start || nI.end)) ? 'XR:' + (nI.start || '') + '-' + (nI.end || '') : 'XR:-';
+if (cur && cur[1] === 'auto-dia' && String(cur[2] || '') === d && String(cur[3] || '') === st && String(cur[7] || '') === du) return;   /* 같으면 그대로 */
+out.push([k, 'auto-dia', d, st, stampNow(), '', '', du]);
+}
+function xrSyncFlush(emp, rows) {
+if (!rows || !rows.length) return;
+var loc = ensureLocal(emp), ks = {}; rows.forEach(function (r) { ks[r[0]] = 1; });
+loc.overrides = (loc.overrides || []).filter(function (r) { return !ks[r[0]]; }).concat(rows);
+saveLocalChange(emp, loc);
+if (!snapshotUsable()) return;
+mergeLocalIntoSnapshot(); snapAfterLocalChange();
+}
+/* 다른 기기: 서버에서 받은 내 근무 기록에 XROIS 방식 근무가 있으면 이 기기도 XROIS 방식으로 (근무설정 팝업 안 띄움) */
+function rsHasXrRows() {
+try {
+var u = getCurrentUser() || {}, id = String(u.employeeId || ''); if (!id) return false;
+if ((ensureLocal(id).overrides || []).some(function (r) { return r && r[1] === 'auto-dia' && /^XR:/.test(String(r[7] || '')); })) return true;
+var m = (typeof snapshot === 'object' && snapshot && snapshot.ovMap) || {};
+for (var key in m) if (key.indexOf(id + '|') === 0 && m[key] && m[key].type === 'auto-dia' && /^XR:/.test(String(m[key].dutyStatus || ''))) return true;
+} catch (e) {}
+return false;
+}
 function xrApply(days, manual, crewMap) {
 var t = todayKST(), today = getDateKey(t.y, t.m, t.d);
 var byDate = {}, myName = (typeof crewMask === 'function') ? crewMask(getCurrentUser().name) : '';
@@ -25681,6 +25721,7 @@ xrMyDays(months, function (mine) {
 var seen = xrGet('seen', {}), info = xrGet('info', {}), kept = xrGet('kept', {}), emp = getCurrentUser().employeeId, changes = [];
 var xsEnd = xsRangeEnd(), xsDone = {};
 var lvReg = xrLeaveReg(emp), lvN = { add: 0, del: 0 };   /* XR-LEAVE-001 */
+var xrRows = [];   /* XR-SYNC-001 */
 keys.forEach(function (k) {
 var x = uniq[k], dia = xrNorm(x.dia), prevI = info[k] || null, prevSame = !!(prevI && xrNorm(prevI.dia) === dia && !prevI.est);
 var hs = xsStatusRow(crewMap, k, dia);                            /* 2순위: 승무근무현황 열차번호1·2 (없으면 null = 확인 불가) */
@@ -25694,7 +25735,7 @@ if (hs) { nI.t1 = hs.t1; nI.t2 = hs.t2; nI.hs = 1; nI.hsNow = 1; }
 else if (prevSame && prevI.hs) { nI.t1 = prevI.t1 || ''; nI.t2 = prevI.t2 || ''; nI.hs = 1; }   /* 이번에 못 받았으면 전에 받은 실제 값 유지 */
 xsDone[k] = 1;                                                    /* 다시 확인한 날 (휴무로 바뀐 날 포함) → 예전 알림 정리 */
 if (k >= today.slice(0, 8) + '01' && !(RS_LEADER_XROIS_ONLY && rsIsLeaderTeam())) { try { var lvR = xrLeaveSync(emp, k, x, dia, lvReg); if (lvR) lvN[lvR]++; } catch (e) {} }   /* XR-LEAVE-001/002: 이번 달 1일부터 휴가 반영 (사용자 결정: 이번 달 지난 날 포함) */
-if (rsLeaderXrOnly()) { info[k] = nI; if (/^[0-9A-Z]{3,8}$/.test(dia)) seen[k] = dia; xsDone[k] = 1; return; }   /* WELCOME-004: XROIS 방식은 묻지 않고 바로 근무표에 (이번 달 1일부터 · ~ = 비번 · S = 휴무) */
+if (rsLeaderXrOnly()) { info[k] = nI; if (/^[0-9A-Z]{3,8}$/.test(dia)) seen[k] = dia; xsDone[k] = 1; try { xrSyncRow(xrRows, emp, k, dia, nI); } catch (e) {} return; }   /* WELCOME-004: XROIS 방식은 묻지 않고 바로 근무표에 (이번 달 1일부터 · ~ = 비번 · S = 휴무) */
 if (k < today) return;                                            /* 사용자 결정: 지난 날은 XROIS 정보를 저장하지 않음 */
 if (!/^[0-9A-Z]{3,8}$/.test(dia)) { if (!prevI || !/^[0-9A-Z]{3,8}$/.test(xrNorm(prevI.dia))) info[k] = nI; return; }   /* 휴무·비번 등: 다이아 정보는 지우지 않음 */
 seen[k] = dia;
@@ -25723,6 +25764,7 @@ kept = xrGet('kept', {}); Object.keys(kept).forEach(function (k) { if (k < today
 ['keptV', 'keptR', 'dsig'].forEach(function (nm) { var o = xrGet(nm, {}), ch = false; Object.keys(o).forEach(function (k) { if (k < today) { delete o[k]; ch = true; } }); if (ch) xrPut(nm, o); });
 /* XROIS-PAST-001: 지난 날짜의 다이아 정보 · 승무원 정보는 지우지 않고 보관 (저장공간이 모자라면 xrPut이 다시 받을 수 있는 캐시부터 정리) */
 xrPut('seen', seen); xrPut('info', info); xrPut('roster', roster);
+try { xrSyncFlush(emp, xrRows); } catch (e) {}   /* XR-SYNC-001 */
 if (lvN.add || lvN.del) { xrLeaveReg(emp, lvReg); try { loadMyMonth(); } catch (e) {} showToast('XROIS 휴가를 근무표에 ' + (lvN.add ? lvN.add + '일 넣었' : '') + (lvN.add && lvN.del ? '고 ' : '') + (lvN.del ? lvN.del + '일 지웠' : '') + '어요.'); } else if (Object.keys(lvReg).length) xrLeaveReg(emp, lvReg);   /* XR-LEAVE-001 */
 try { xrStampRouteTimes(); } catch (e) {}
 var m2 = xrGet('meta', {}); m2.rosterAt = stampNow(); xrPut('meta', m2);
