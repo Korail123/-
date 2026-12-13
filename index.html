@@ -1213,6 +1213,29 @@ if (sv) sv.innerHTML = '<defs><linearGradient id="spTrG" x1="0" x2="0" y1="0" y2
 '<g fill="#26344d">' + win + (hs ? '<path d="M352 14c20 2 42 8 62 16h-62z"/>' : '<path d="M404 12h22c4 3 7 7 8 12h-30z"/>') + '</g><g stroke="#9fb0c8"><path d="M104 9v31M204 9v31M304 9v31"/></g>' +
 '<g fill="#26344d"><circle cx="30" cy="41" r="3"/><circle cx="80" cy="41" r="3"/><circle cx="130" cy="41" r="3"/><circle cx="180" cy="41" r="3"/><circle cx="230" cy="41" r="3"/><circle cx="280" cy="41" r="3"/><circle cx="330" cy="41" r="3"/><circle cx="380" cy="41" r="3"/></g>';
 var tn = document.getElementById('sp-tr-n'); if (tn) tn.textContent = tr[0];
+(function () {   /* LDFX-004: 메인화면 '열차 통과'와 같은 실사 열차 그림(원본 해상도)으로 — 그림을 못 찾으면 위 그림 그대로 */
+  var tries = 0, H = 36;
+  function go() {
+    var imgs = [].slice.call(document.querySelectorAll('.welcome-train img.wt-img')).filter(function (im) { return im.getAttribute('data-name') !== '증기기관차' && im.src; });
+    if (!imgs.length) { if (++tries < 20 && !done) setTimeout(go, 30); else if (sv) { sv.style.animation = 'none'; void sv.getBoundingClientRect(); sv.style.animation = ''; sv.style.visibility = ''; } return; }
+    var pick = imgs[Math.floor(Math.random() * imgs.length)], nw = pick.naturalWidth || 0, nh = pick.naturalHeight || 0;
+    var box = el.querySelector('.sp-tr'); if (!box) return;
+    var im = new Image(); im.decoding = 'async'; im.alt = ''; im.className = 'sp-tr-img';
+    im.onload = function () {
+      if (done) return;
+      var w = Math.round(H * (im.naturalWidth || nw) / (im.naturalHeight || nh || 1)), vw = window.innerWidth || 400, left = pick.getAttribute('data-front') === 'left';
+      im.style.cssText = 'position:absolute;left:0;top:calc(50% + 22px - ' + H + 'px);height:' + H + 'px;width:' + w + 'px;max-width:none;image-rendering:auto;filter:drop-shadow(0 2px 2px rgba(15,61,117,.28));will-change:transform;transform:translate3d(' + (-w) + 'px,0,0)';
+      box.appendChild(im); if (sv) sv.style.display = 'none';
+      if (tn) tn.textContent = pick.getAttribute('data-name') || tr[0];
+      var dur = 1500, x0 = left ? vw : -w, x1 = left ? -w : vw;   /* 앞이 왼쪽인 열차(새마을호)는 오른쪽에서 왼쪽으로 — 글자가 뒤집히지 않게 */
+      im.style.transform = 'translate3d(' + x0 + 'px,0,0)';
+      try { im.animate([{ transform: 'translate3d(' + x0 + 'px,0,0)' }, { transform: 'translate3d(' + x1 + 'px,0,0)' }], { duration: dur, easing: 'cubic-bezier(.3,.05,.3,1)', fill: 'forwards' }); } catch (e) { im.style.transform = 'translate3d(' + x1 + 'px,0,0)'; }
+      MIN_MS = Math.max(MIN_MS, (Date.now() - t0) + dur + 250);
+    };
+    im.src = pick.src;
+  }
+  if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) { if (sv) sv.style.visibility = 'hidden'; go(); }
+})();
 } } catch (e5) {}
 try { if (spFx === 'board') {   /* LDFX-002: 전광판 글자가 넘어가다 멈춤 */
 var CH = '가나다라마바사아자차카타파하0123456789', cells = [], bd = document.getElementById('sp-bd');
@@ -3452,7 +3475,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
       <button type="button" role="radio" data-v="random" onclick="ldfxSet('random')"><i>🎲</i><span><b>랜덤</b><small>켤 때마다 아래 다섯 가지 중 하나</small></span></button>
       <button type="button" role="radio" data-v="signal" onclick="ldfxSet('signal')"><i>🚦</i><span><b>신호등</b><small>빨간불 ‘출발 정지’ → 초록불 ‘출발 진행!’</small></span></button>
       <button type="button" role="radio" data-v="ticket" onclick="ldfxSet('ticket')"><i>🎫</i><span><b>승차권</b><small>오늘의 승차권에 구멍을 뚫어요</small></span></button>
-      <button type="button" role="radio" data-v="train" onclick="ldfxSet('train')"><i>🚄</i><span><b>열차 통과</b><small>KTX · 이음 · SRT · ITX · 무궁화 중 하나가 휙</small></span></button>
+      <button type="button" role="radio" data-v="train" onclick="ldfxSet('train')"><i>🚄</i><span><b>열차 통과</b><small>KTX-이음 · 산천 · 청룡 · 적룡 · SRT · ITX · 새마을 중 하나가 휙</small></span></button>
       <button type="button" role="radio" data-v="board" onclick="ldfxSet('board')"><i>🪧</i><span><b>출발 안내판</b><small>전광판 글자가 촤르륵 ‘출발 준비 완료’</small></span></button>
       <button type="button" role="radio" data-v="flag" onclick="ldfxSet('flag')"><i>🚩</i><span><b>출발 수신호</b><small>신호 초록불 · 승무원 깃발 ‘진행’</small></span></button>
     </div>
