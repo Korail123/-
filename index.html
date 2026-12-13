@@ -25826,7 +25826,7 @@ var a = parseHM(i.start), b = parseHM(i.end); return (!isNaN(a) && !isNaN(b) && 
 }
 /* SWAP-XR-001 (사용자 요청 2026-12-13): 철도비서에서 교환한 날이 XROIS에서 다르게 바뀌어 있으면 교환 상대에게 알림 팝업
    · 기존 근무교환 알림(swapNotice)으로 보냄 · 줄마다 x:'xr' 표시 · 같은 날 같은 값은 한 번만 · 교환 상대 이름 표시는 그대로 */
-function xrLab(v) { v = xrNorm(v); return v === '~' || v === '-' ? '비' : v === 'S' ? '휴' : v === 'X' ? 'X' : ''; }
+function xrLab(v) { v = xrNorm(v); return v === '~' || v === '-' || /^[0-9A-Z]{3,8}~$/.test(v) ? '비' : v === 'S' ? '휴' : v === 'X' ? 'X' : ''; }   /* XR-TILDE-001: XROIS 야간 다음 날 '12403~'(야간 다이아 + ~)도 비번 */
 var XR_SWAP_NOTIFY_ON = false;   /* SWAP-XR-OFF-001 (사용자 지시 2026-12-13): 'XROIS 교환 변경' 알림 중지 — 보내지도 띄우지도 않음 (일반 근무교환 알림은 그대로) */
 function xrSwapNotify(emp, uniq, today) {
 if (!XR_SWAP_NOTIFY_ON) return;
@@ -34131,7 +34131,7 @@ var ds = n.rows.map(function (w) { return w.d; }).sort(); n.start = ds[0]; n.end
 }
 return true;
 }
-function swxLab(l) { l = String(l || '').replace(/^\*/, '').trim(); if (/^휴/.test(l) || l === 'S') return '휴'; if (/^비/.test(l) || l === '~') return '비'; if (/^야/.test(l)) return '야'; if (/^주/.test(l)) return '주'; return l; }
+function swxLab(l) { l = String(l || '').replace(/^\*/, '').trim(); if (/^휴/.test(l) || l === 'S') return '휴'; if (/^비/.test(l) || l === '~' || /~$/.test(l)) return '비'; if (/^야/.test(l)) return '야'; if (/^주/.test(l)) return '주'; return l; }
 function swxDia(d) { d = String(d || '').trim().toUpperCase(); return /^[0-9A-Z]{3,8}$/.test(d) && /[0-9]/.test(d) ? d : ''; }   /* 다이아 번호만 (휴무 · 비번 같은 글자는 다이아 아님) */
 function swxSame(a, b) {
 a = a || {}; b = b || {};
