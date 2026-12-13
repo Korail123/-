@@ -25970,7 +25970,24 @@ var ovSw = (k >= today) ? xrMyOverride(emp, k) : null;
 if (ovSw && String(ovSw[5] || '').trim()) {   /* SWAP-XR-003: 교환한 날은 XROIS로 덮거나 바꾸자고 묻지 않고, 내 근무표와 내 XROIS를 비교해 보여 줌 */
 try { var swR = xsOwnSwapRow(k, ovSw, x, dia, nI); ownSw.push(swR);
 var kdS = xrGet('keptDiff', {}); if (!swxSame(swR.before, swR.after)) kdS[k] = { to: swR.after.dia || swR.after.l, from: swR.before.dia || swR.before.l, start: swR.after.dia ? nI.start || '' : '', end: swR.after.dia ? nI.end || '' : '', t1: nI.t1 || '', t2: nI.t2 || '', kind: 'kept' }; else delete kdS[k]; xrPut('keptDiff', kdS); } catch (e) {}
-if (!rsLeaderXrOnly()) { info[k] = nI; if (/^[0-9A-Z]{3,8}$/.test(dia)) seen[k] = dia; xsUnrefuse(k); return; }
+var swAsk = false;
+try {   /* SWAP-XR-004 (사용자 결정 2026-12-13): 교환한 날도 내 XROIS와 다르면 팝업으로 물어봄 — 기본은 꺼짐(그대로), 켜고 적용해야 바뀜 · 교환 상대 기록은 유지 */
+if (!rsLeaderXrOnly() && k <= xsEnd && swR && !swxSame(swR.before, swR.after)) {
+swAsk = true;
+var myS = mine[k] || {}, myDS = xrNorm(myS.dia || ''), isDS = /^[0-9A-Z]{3,8}$/.test(dia) && /[0-9]/.test(dia);
+var bfS = xsBefore(myS, prevI, myDS), dfS = isDS ? xsDiffActual(bfS, nI) : [];
+var sameS = isDS ? (myDS === dia || rsDiaSame(myDS, dia)) : /^(비|휴|S)/.test(String(myS.label || myS.type || '').replace(/^\*/, ''));
+if (sameS) swAsk = false;
+else if (!xsRefused(k, nI, dfS)) {
+var cS = { date: k, from: myS.dia || myS.label || swR.before.l || '', fromPartner: String(ovSw[6] || ''), fromCredit: String(ovSw[3] || ''), manual: true, swap: true, sig: xsSig(nI), newInfo: nI,
+fromStart: bfS.start, fromEnd: bfS.end, fromT1: bfS.t1, fromT2: bfS.t2, fromTrains: [bfS.t1, bfS.t2].filter(Boolean) };
+var xlS = isDS ? '' : (xrLab(dia) || (/^휴/.test(dia) ? '휴' : /^비/.test(dia) ? '비' : ''));
+if (isDS) { cS.kind = 'dia'; cS.to = dia; cS.start = nI.sNow ? nI.start : ''; cS.end = nI.eNow ? nI.end : ''; cS.keepS = false; cS.keepE = false; cS.trains = nI.trains; cS.t1 = nI.t1 || ''; cS.t2 = nI.t2 || ''; cS.hs = !!nI.hsNow; cS.dif = ['dia'].concat(dfS.filter(function (f) { return f !== 'new'; })); changes.push(cS); }
+else if (xlS === '휴' || xlS === '비') { cS.kind = 'off'; cS.to = xlS === '휴' ? '휴무' : '비번'; cS.toLab = xlS; cS.xrDia = dia; cS.start = ''; cS.end = ''; cS.trains = []; changes.push(cS); }
+}
+}
+} catch (eS) {}
+if (!rsLeaderXrOnly()) { info[k] = nI; if (/^[0-9A-Z]{3,8}$/.test(dia)) seen[k] = dia; if (!swAsk) xsUnrefuse(k); return; }
 }
 if (rsLeaderXrOnly()) { info[k] = nI; if (/^[0-9A-Z]{3,8}$/.test(dia)) seen[k] = dia; xsDone[k] = 1; try { xrSyncRow(xrRows, emp, k, dia, nI); } catch (e) {}
 try {   /* XR-WARN-002: XROIS 방식에서도 직접 바꾼 날 · 교환한 날은 덮지 않음 → XROIS와 다르면 경고만 (출근 착각 방지) */
@@ -25987,7 +26004,19 @@ xrPut('keptDiff', kd); }
 } catch (e) {}
 return; }   /* WELCOME-004: XROIS 방식은 묻지 않고 바로 근무표에 (이번 달 1일부터 · ~ = 비번 · S = 휴무) */
 if (k < today) return;                                            /* 사용자 결정: 지난 날은 XROIS 정보를 저장하지 않음 */
-if (!/^[0-9A-Z]{3,8}$/.test(dia)) { if (!prevI || !/^[0-9A-Z]{3,8}$/.test(xrNorm(prevI.dia))) info[k] = nI; return; }   /* 휴무·비번 등: 다이아 정보는 지우지 않음 */
+if (!/^[0-9A-Z]{3,8}$/.test(dia) || /~/.test(dia)) { if (!prevI || !/^[0-9A-Z]{3,8}$/.test(xrNorm(prevI.dia))) info[k] = nI;   /* 휴무·비번 등: 다이아 정보는 지우지 않음 */
+try {   /* XR-OFF-001: XROIS는 휴무·비번인데 철도비서는 근무인 날 → 알림 (출근 착각 방지, 사용자 결정 2026-12-13) */
+var xlO = xrLab(dia) || (/^휴/.test(dia) ? '휴' : /^비/.test(dia) ? '비' : '');
+if (k <= xsEnd && (xlO === '휴' || xlO === '비')) {
+var myO = mine[k] || {}, myDO = xrNorm(myO.dia || ''), myLO = String(myO.label || myO.type || '').replace(/^고정:/, '').replace(/^\*/, '');
+var myWork = /^[0-9A-Z]{3,8}$/.test(myDO) && /[0-9]/.test(myDO) && !/~/.test(myDO) && !/^(비|휴|S|X)/.test(myLO);
+var ovO = xrMyOverride(emp, k), toO = xlO === '휴' ? '휴무' : '비번', kdO = xrGet('keptDiff', {});
+if (myWork && ovO && !/^auto/.test(String(ovO[1] || ''))) { kdO[k] = { to: toO, from: myDO, kind: 'kept' }; xrPut('keptDiff', kdO); }   /* 직접 바꾼 날은 덮지 않고 경고만 */
+else if (myWork && !xsRefused(k, nI, [])) changes.push({ date: k, kind: 'off', from: myO.dia || myLO, fromPartner: '', fromCredit: '', manual: false, to: toO, toLab: xlO, xrDia: dia, start: '', end: '', trains: [], sig: 'off|' + dia, newInfo: nI, fromStart: myO.start || '', fromEnd: myO.end || '', fromTrains: [] });
+else if (!myWork && kdO[k] && kdO[k].kind === 'kept' && /^(휴무|비번)$/.test(kdO[k].to)) { delete kdO[k]; xrPut('keptDiff', kdO); }
+}
+} catch (eO) {}
+return; }
 seen[k] = dia;
 if (k > xsEnd) return;                                           /* 다음 달 이후는 건드리지 않음 */
 var my = mine[k] || {}, myDia = xrNorm(my.dia || ''), ov = xrMyOverride(emp, k), sg = xsSig(nI);
@@ -26080,6 +26109,12 @@ if (kd) { fs = kd.start || ''; fe = kd.end || ''; ft = [kd.train1, kd.train2, kd
 }
 var fromTxt = (c.from || '-') + (c.fromPartner ? ' · ' + c.fromPartner + '님과 교환' : '') + (c.fromCredit ? ' · ' + c.fromCredit : '');
 var o = xrAskOpen[c.date];
+if (c.kind === 'off') {   /* XR-OFF-001 */
+return '<div class="xr-item" data-i="' + i + '"><div class="xr-d">' + xrDateLabel(c.date) + '</div>' +
+'<div class="xr-cmp"><div><small>철도비서</small><s>' + esc(c.from || '-') + '</s>' + cell(fs, fe, ft) + '</div><div class="xr-arrow">→</div>' +
+'<div class="xr-new"><small>XROIS</small><b>' + esc(c.to) + '</b><span class="xr-ln">' + esc(c.xrDia && /~/.test(c.xrDia) ? c.xrDia + ' (야간 다음 날)' : '근무 없음') + '</span></div></div>' +
+'<div class="xr-q">이 날 근무를 XROIS처럼 ' + esc(c.to) + '으로 바꾸시겠어요?</div><div class="xr-btns"><button type="button" class="xr-keep" onclick="xrAskKeep(\'' + c.date + '\')">그대로 두기</button><button type="button" class="xr-go" onclick="xrOffApply(\'' + c.date + '\')">' + esc(c.to) + '으로 바꾸기</button></div></div>';
+}
 var html = '<div class="xr-item" data-i="' + i + '"><div class="xr-d">' + xrDateLabel(c.date) + (c.manual ? ' <small class="xr-man">직접 수정한 근무</small>' : '') + '</div>' +
 '<div class="xr-cmp"><div><small>철도비서</small><s>' + esc(fromTxt) + '</s>' + cell(fs, fe, ft) + '</div><div class="xr-arrow">→</div>' +
 '<div class="xr-new"><small>XROIS</small><b>' + esc(c.to) + '</b>' + cell(c.start, c.end, c.trains) + '</div></div>';
@@ -26120,6 +26155,7 @@ function xrAskCancel(dk) { delete xrAskOpen[dk]; xrShowChanges(); }
 function xrAskApply(dk) {
 var c = xrAskFind(dk), o = xrAskOpen[dk];
 if (!c || !o) return;
+if (c.kind === 'off') { xrOffApply(dk); return; }   /* XR-OFF-001 */
 if (c.kind === 'detail') { xsApplyDetail(c); xrAskDone(dk); return; }   /* 다이아는 그대로, 시각 · 열차 · 상세만 */
 var emp = getCurrentUser().employeeId, next = snapShiftKey(dk, 1), known = diaByNumber(c.to);
 var duty = o.duty === '야간' ? '야' : '주', credit = o.credit === '본 근무' ? '' : o.credit;
@@ -26133,6 +26169,16 @@ try { renderDayDetail(); } catch (e) {}
 try { if (c.newInfo) { var inf2 = xrGet('info', {}); inf2[dk] = c.newInfo; xrPut('info', inf2); } } catch (e) {}
 try { if (c.res && xsRows(c.res).length && xrApplyDiaRes(dk, c.to, c.res, true, { keepRows: 1 })) { xsKeepRowSig(dk, c.res); xsMergeInfo(dk, c.newInfo); if (xsRowsSkipped) { xsPartialAdd(dk, 'rows'); xsAckRows(dk, c.res); } } else { xrQueueDiaInfo(dk, c.to, 'apply'); xsPartialAdd(dk, 'later'); } } catch (e) {}   /* 미리 받은 승무다이아가 있으면 그대로 (XROIS 재접속 없음) */
 showToast(xrDateLabel(dk) + ' ' + c.to + ' (' + o.duty + (credit ? ' · ' + credit : '') + ')으로 바꿨어요. 다이아 정보를 가져오는 중…');
+xrAskDone(dk);
+}
+function xrOffApply(dk) {   /* XR-OFF-001: XROIS 휴무·비번으로 바꾸기 */
+var c = xrAskFind(dk); if (!c || c.kind !== 'off') return;
+var emp = getCurrentUser().employeeId, lab = c.toLab === '비' ? '비' : '휴', pOv = xrMyOverride(emp, dk);
+snapUpsertOverride(emp, dk, 'status', '', lab, pOv ? String(pOv[5] || '') : '', pOv ? String(pOv[6] || '') : '', lab);   /* 교환한 날이면 교환 상대 기록은 유지 */
+try { if (c.newInfo) { var inf = xrGet('info', {}); inf[dk] = c.newInfo; xrPut('info', inf); } } catch (e) {}
+try { loadMyMonth(); } catch (e) {}
+try { renderDayDetail(); } catch (e) {}
+showToast(xrDateLabel(dk) + ' 근무를 ' + c.to + '으로 바꿨어요.');
 xrAskDone(dk);
 }
 function xrFillWeekChanged(mine, pend) {
@@ -30827,7 +30873,8 @@ var c = (typeof xrAskFind === 'function') ? xrAskFind(dk) : null;
 if (!c) { try { c = (xrGet('keptDiff', {}) || {})[dk] || null; } catch (e) { c = null; } }   /* XR-WARN-002 */
 if (!c) return '';
 var p = [];
-if (c.kind === 'kept') p.push((/[0-9]/.test(String(c.to)) ? '다이아 ' : '') + '<b>' + esc(c.to) + '</b>');
+if (c.kind === 'off') p.push('<b>' + esc(c.to) + '</b>');
+else if (c.kind === 'kept') p.push((/[0-9]/.test(String(c.to)) ? '다이아 ' : '') + '<b>' + esc(c.to) + '</b>');
 else if (c.kind === 'dia' || xrNorm(c.to) !== xrNorm(c.from || '')) p.push('다이아 <b>' + esc(c.to) + '</b>');
 if (c.start) p.push('출근 <b>' + esc(c.start) + '</b>');
 if (c.end) p.push('퇴근 ' + esc(c.end));
@@ -38042,7 +38089,7 @@ function xsPreview(dates) {
 if (xsPrevBusy || typeof getCrewPw !== 'function' || !getCrewPw()) return;
 var m0 = xrGet('meta', {}); if (m0.fail && m0.pwSig === xrSig(getCrewPw())) return;
 var pd = xrGet('pending', []), items = [];
-dates.forEach(function (dk) { var c = pd.filter(function (p) { return p.date === dk; })[0]; if (c && !c.res && !c.resErr && items.length < 6) items.push({ dia: xrNorm(c.to), date: dk }); });
+dates.forEach(function (dk) { var c = pd.filter(function (p) { return p.date === dk; })[0]; if (c && c.kind !== 'off' && !c.res && !c.resErr && items.length < 6) items.push({ dia: xrNorm(c.to), date: dk }); });
 if (!items.length) return;
 if (xsWeekBusy || (typeof xrDiaQueueBusy !== 'undefined' && xrDiaQueueBusy)) { setTimeout(function () { xsPreview(dates); }, 3000); return; }   /* XROIS 동시 접속 줄이기 */
 xsPrevBusy = true; xsLoading = {}; items.forEach(function (it) { xsLoading[it.date] = 1; });
@@ -38088,6 +38135,7 @@ if (parts.length) oT(parts.join(' · '));
 function xsLoginFail(err) { if (!err || err.code !== 'LOGIN_FAILED') return; var mm = xrGet('meta', {}); mm.fail = true; mm.pwSig = xrSig(getCrewPw()); mm.ok = false; mm.msg = err.message; xrPut('meta', mm); try { xrRenderStatus(); } catch (e) {} }
 function xsToggleRows(dk) { xsOpenRows[dk] = !xsOpenRows[dk]; if (xsOpenRows[dk]) xsPreview([dk]); xrShowChanges(); }
 function xsCard(side, c) {
+if (side === 'after' && c.kind === 'off') return '<div class="xs-card xs-after"><div class="xs-lb">변경 후 · XROIS</div><div class="xs-dia chg"><span class="xs-dot" role="img" aria-label="바뀜"></span>' + esc(c.to) + '</div><p class="xs-na">' + (c.xrDia && /~/.test(c.xrDia) ? esc(c.xrDia) + ' · 야간 다음 날' : '이 날은 근무가 없어요') + '</p></div>';   /* XR-OFF-001 */
 var a = side === 'after', v = a ? { dia: c.to, start: c.start, end: c.end, t1: c.t1, t2: c.t2 } : { dia: c.from, start: c.fromStart, end: c.fromEnd, t1: c.fromT1 != null ? c.fromT1 : (c.fromTrains || [])[0], t2: c.fromT2 != null ? c.fromT2 : (c.fromTrains || [])[1] };
 var b = { dia: c.from, start: c.fromStart, end: c.fromEnd, t1: c.fromT1 != null ? c.fromT1 : (c.fromTrains || [])[0], t2: c.fromT2 != null ? c.fromT2 : (c.fromTrains || [])[1] };
 function ch(k) { return a && String(v[k] || '') && xrNorm(v[k]) !== xrNorm(b[k] || '') ? ' chg' : ''; }
@@ -38121,13 +38169,13 @@ if (note) note.innerHTML = 'XROIS 근무가 바뀐 날 ' + pend.length + '일' +
 $('xr-list').innerHTML = pend.map(function (c) {
 var st = xr2State(c), dk = c.date, det = c.kind === 'detail', rowsOnly = det && c.dif && c.dif.length === 1 && c.dif[0] === 'rows';
 var tags = (c.manual ? '<span class="xr2-man">직접 수정</span>' : '') + (c.fromPartner ? '<span class="xs-sw">교환 · ' + esc(c.fromPartner) + '</span>' : '') + (c.fromCredit ? '<span class="xs-sw">' + esc(c.fromCredit) + '</span>' : '') +
-'<span class="xs-kind">' + (!det ? '다이아 바뀜' : (rowsOnly ? '운행 구간만 바뀜' : ((c.dif || []).indexOf('new') >= 0 && c.dif.length === 1 ? '새 정보' : '시각·열차 바뀜'))) + '</span>' + ((c.dif || []).indexOf('new') >= 0 && c.dif.length > 1 ? '<span class="xs-kind">새 정보</span>' : '');
+'<span class="xs-kind">' + (c.kind === 'off' ? c.to + '으로 바뀜' : !det ? '다이아 바뀜' : (rowsOnly ? '운행 구간만 바뀜' : ((c.dif || []).indexOf('new') >= 0 && c.dif.length === 1 ? '새 정보' : '시각·열차 바뀜'))) + '</span>' + ((c.dif || []).indexOf('new') >= 0 && c.dif.length > 1 ? '<span class="xs-kind">새 정보</span>' : '');
 var h = '<div class="xr2-ev' + (st.on ? '' : ' off') + '"><div class="xr2-hd"><div>' +
 '<div class="xr2-d">' + xr2DateLabel(dk) + tags + '</div></div>' +
 (rowsOnly ? '' : '<button type="button" class="xr2-sw' + (st.on ? '' : ' off') + '" role="switch" aria-checked="' + st.on + '" aria-label="' + xr2DateLabel(dk) + ' 바꾸기" onclick="xr2Toggle(\'' + dk + '\')"></button>') + '</div>' +
 (rowsOnly ? '<p class="xs-note xs-info">운행 구간은 날짜별 행로표가 승인되기 전까지 바꾸지 않아요. 적용을 누르면 확인한 것으로 기억해요.</p>' : '') +
-'<div class="xs-cmp">' + xsCard('before', c) + '<div class="xs-arr" aria-hidden="true">→</div>' + xsCard('after', c) + '</div>' + xsRowsHtml(c);
-if (st.on && !det) {
+'<div class="xs-cmp">' + xsCard('before', c) + '<div class="xs-arr" aria-hidden="true">→</div>' + xsCard('after', c) + '</div>' + (c.kind === 'off' ? '' : xsRowsHtml(c));
+if (st.on && !det && c.kind !== 'off') {
 h += '<div class="xr2-opt"><div class="xr2-seg">' +
 ['주간', '야간'].map(function (v) { return '<button type="button" class="' + (st.duty === v ? 'on' : '') + '" onclick="xr2Set(\'' + dk + '\',\'duty\',\'' + v + '\')">' + v + '</button>'; }).join('') + '</div><div class="xr2-seg">' +
 ['휴무충당', '대기충당', '운휴충당'].map(function (v) { return '<button type="button" class="' + (st.credit === v ? 'on' : '') + '" onclick="xr2Set(\'' + dk + '\',\'credit\',\'' + v + '\')">' + v + '</button>'; }).join('') +
@@ -40059,7 +40107,7 @@ var stage = document.getElementById('dnm-stage'); if (!stage) { state = 'fail'; 
 var t = 0;   /* MAP-BRIGHT-001: 늦게 그려져도 예전 그림 지도(오픈스트리트맵 · Esri)로 바꾸지 않고 밝은 지도를 계속 기다림 (사용자 요청: 항상 밝은 지도) */
 var css = document.createElement('link'); css.rel = 'stylesheet'; css.crossOrigin = 'anonymous'; css.href = V + '.css'; document.head.appendChild(css);
 var js = document.createElement('script'); js.crossOrigin = 'anonymous'; js.src = V + '.js'; js.async = true;   /* MAP-CACHE-001: 폰 저장이 되도록 CORS로 받음 */
-js.onerror = function () { state = 'err'; glErrAt = Date.now(); try { js.remove(); } catch (e) {} if (++glTry <= 3) setTimeout(function () { if (state === 'err') { state = ''; start(); } }, 3000); };   /* MAP-BRIGHT-001: 못 받으면 3초 뒤 다시 (3번) · 그 뒤에는 노선도를 다시 볼 때 다시 시도 */
+js.onerror = function () { state = 'err'; glErrAt = Date.now(); try { js.remove(); } catch (e) {} if (glTry >= 3) { try { rsFnDiag('map', '노선도 지도 프로그램을 불러오지 못함 (3번 다시 시도 실패)', null, true); } catch (eD) {} } if (++glTry <= 3) setTimeout(function () { if (state === 'err') { state = ''; start(); } }, 3000); };   /* MAP-BRIGHT-001: 못 받으면 3초 뒤 다시 (3번) · 그 뒤에는 노선도를 다시 볼 때 다시 시도 */
 js.onload = function () {
 if (state === 'fail') return;   /* MAP-FLIP-001: 늦게 도착하면 무시(지도가 두 번 바뀌지 않게) */
 try {
@@ -40203,6 +40251,11 @@ html:not(.rs-admin) .rs-admin-only{display:none!important}   /* DIAG-ADMIN-001 *
 #el-pop .el-row .h{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 #el-pop .el-row .k{font-size:11px;font-weight:800;padding:1px 7px;border-radius:99px;color:#fff;background:#E5484D}
 #el-pop .el-row .k.d{background:#2f6fd6}
+#el-pop .el-row .k.f{background:#e8770e}
+#el-pop .el-row .k.v{background:#7c3aed}
+#el-pop .el-row .k.e{background:#64748b}
+#el-pop .el-tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px!important}
+#el-pop .el-tabs button{min-width:0;padding:0 2px;font-size:12px!important;letter-spacing:-.5px;white-space:nowrap;overflow:hidden}
 #el-pop .el-row .w{color:#667085;font-size:12px}
 #el-pop .el-row .m{font-weight:700;word-break:break-all;margin-top:2px}
 #el-pop .el-row .s{color:#667085;font-size:12px;word-break:break-all}
@@ -40233,8 +40286,9 @@ if (Q.length) timer = setTimeout(flush, 4000);
 }
 window.rsErrSend = function (it) {
 if (!it || sent >= MAX) return;
-if (it.kind === 'js') { var k = it.msg + '|' + it.src; if (seen[k]) return; seen[k] = 1; }
-sent++; it.ver = ver(); it.ua = ua(); Q.push(it);
+var KCAP = { fn: 8, etc: 5 }; seen['#' + it.kind] = (seen['#' + it.kind] || 0); if (KCAP[it.kind] && seen['#' + it.kind] >= KCAP[it.kind]) return;   /* 기능 · 기타가 앱 오류 자리를 다 쓰지 않게 (Fable 권고) */
+if (it.kind === 'js' || it.kind === 'fn' || it.kind === 'etc') { var k = it.kind + '|' + it.msg + '|' + it.src; if (seen[k]) return; seen[k] = 1; }
+seen['#' + it.kind]++; sent++; it.ver = ver(); it.ua = ua(); Q.push(it);
 if (!timer) timer = setTimeout(flush, 4000);
 };
 function onErr(ev) {
@@ -40265,7 +40319,7 @@ function pop() {
 var el = $e('el-pop'); if (el) return el;
 el = document.createElement('div'); el.id = 'el-pop'; el.className = 'dia-modal'; el.setAttribute('onclick', 'if(event.target===this)errLogClose()');
 el.innerHTML = '<div class="dia-dialog el-card"><div class="dia-dialog-title">오류 · 진단 기록</div>'
-+ '<div class="el-tabs" id="el-tabs"><button type="button" data-k="" class="on">전체</button><button type="button" data-k="js">앱 오류</button><button type="button" data-k="diag">진단 복사</button></div>'
++ '<div class="el-tabs" id="el-tabs"><button type="button" data-k="" class="on">전체</button><button type="button" data-k="js">앱 오류</button><button type="button" data-k="fn">기능 오류</button><button type="button" data-k="srv">알림 미수신</button><button type="button" data-k="etc">기타</button><button type="button" data-k="diag">진단 복사</button></div>'
 + '<div class="el-sum"><div><small>최근 7일</small><b id="el-n">-</b></div><div><small>사람</small><b id="el-p">-</b></div><div><small>오늘</small><b id="el-t">-</b></div></div>'
 + '<div id="el-list" class="el-list"></div>'
 + '<div class="dia-dialog-actions"><button type="button" class="dia-text-btn" onclick="errLogLoad()">새로고침</button><button type="button" class="dia-text-btn" onclick="errLogClose()">닫기</button></div></div>';
@@ -40286,7 +40340,7 @@ rows.forEach(function (x) { people[x.emp] = 1; if (new Date(new Date(x.at).getTi
 $e('el-n').textContent = rows.length + '건'; $e('el-p').textContent = Object.keys(people).length + '명'; $e('el-t').textContent = tn + '건';
 $e('el-list').innerHTML = rows.length ? rows.map(function (x, i) {
 var nm = nameOf(x.emp) || '이름 모름';
-return '<div class="el-row" id="el-r' + i + '"><div class="h"><span class="k' + (x.kind === 'diag' ? ' d' : '') + '">' + (x.kind === 'diag' ? '진단' : '오류') + '</span><b>' + E(nm) + '</b><span class="w">' + at(x.at) + ' · ' + E(x.ver || '') + '</span></div>'
+return '<div class="el-row" id="el-r' + i + '"><div class="h"><span class="k' + (x.kind === 'diag' ? ' d' : x.kind === 'fn' ? ' f' : x.kind === 'srv' ? ' v' : x.kind === 'etc' ? ' e' : '') + '">' + ({ diag: '진단', fn: '기능', srv: '알림', etc: '기타' }[x.kind] || '오류') + '</span><b>' + E(nm) + '</b><span class="w">' + at(x.at) + ' · ' + E(x.ver || '') + '</span></div>'
 + '<div class="m">' + E(x.msg || '') + '</div>' + (x.src ? '<div class="s">' + E(x.src) + '</div>' : '')
 + '<button type="button" class="c" onclick="errLogMore(' + i + ')">자세히 · 복사</button><pre>' + E(JSON.stringify({ at: at(x.at), kind: x.kind, msg: x.msg, src: x.src, ver: x.ver, ua: x.ua, info: x.info }, null, 1)) + '</pre></div>';
 }).join('') : '<div class="el-msg">최근 7일 동안 들어온 기록이 없어요.</div>';
@@ -40302,6 +40356,108 @@ var t = JSON.stringify({ at: at(x.at), kind: x.kind, msg: x.msg, src: x.src, ver
 try { navigator.clipboard.writeText(t).then(function () { showToast('복사했어요. 채팅에 붙여 넣어 주세요.'); }, function () {}); } catch (e) {}
 };
 try { var ob = closeTopOverlayForBack; closeTopOverlayForBack = function () { var el = $e('el-pop'); if (el && el.classList.contains('active')) { errLogClose(); return true; } return ob.apply(this, arguments); }; } catch (e) {}
+})();
+</script>
+<script id="fn-diag-js">/* ERRLOG-002: 기능 오류 자동 진단 — 앱 코드 오류(js) 말고도 '눌렀는데 안 되는' 일을 기록 (사용자 요청 2026-12-13)
+   서버 통신 실패 · 시간 초과 · XROIS 실패 · 푸시(알림) 등록 실패 · 알림 표시/확인 실패 · 노선도 지도 실패
+   보내는 곳은 기존 app_errlog (kind 'fn') · 같은 내용은 켤 때마다 1번 · 사번 모양 숫자 · 토큰은 지움 · 인터넷이 끊긴 때는 기록 안 함 */
+(function () {
+function scrub(t) { return String(t || '').replace(/eyJ[\w-]+\.[\w-]+\.[\w-]*/g, '#').replace(/\b\d{7,8}\b/g, '#').slice(0, 300); }
+function scr() { try { return (typeof currentPageSection === 'function' && currentPageSection()) || ''; } catch (e) { return ''; } }
+window.rsFnDiag = function (src, msg, info, needNet) {
+try {
+if (needNet && navigator.onLine === false) return;   /* 폰 인터넷이 꺼진 때는 철도비서 오류가 아님 */
+if (typeof rsErrSend !== 'function') return;
+var o = info && typeof info === 'object' ? info : {}; o.screen = scr(); o.online = navigator.onLine !== false;
+rsErrSend({ kind: 'fn', msg: scrub(msg), src: String(src || '').slice(0, 200), info: o });
+} catch (e) {}
+};
+/* 1) 서버 함수 호출 실패 (시간 초과 · 서버 오류 · 연결 실패) — 로그인 만료(AUTH) · 입력 확인 같은 정상 거절은 빼기 */
+try {
+var oRaw = rpcCallRaw;
+rpcCallRaw = function (params, timeoutMs, cb) {
+var act = String((params && params.action) || ''), t0 = Date.now();
+return oRaw(params, timeoutMs, function (r) {
+try {
+if (!/^err(log|list)$/i.test(act) && (!r || (!r.success && r.errorCode !== 'AUTH'))) {
+var m = String((r && r.message) || '');
+if ((!r || /응답 시간이 초과|서버 오류가 발생|서버에 연결하지 못/.test(m)) && !/PGRST202|Could not find the function/i.test(m)) rsFnDiag('api:' + act, m || '응답 없음', { ms: Date.now() - t0 }, true);
+}
+} catch (e) {}
+cb(r);
+});
+};
+} catch (e) {}
+/* 2) XROIS(CREW) 조회 실패 — 비밀번호 미등록(NOPW) · 로그인 만료(AUTH) · 비밀번호 틀림(LOGIN_FAILED, 본인 상태) · 잘못된 요청은 빼기 (Fable 검토) */
+try {
+var oXr = xrCall;
+xrCall = function (body, cb, retried) {
+var act = String((body && body.action) || ''), t0 = Date.now();
+return oXr(body, function (err, d) {
+try { if (err && !/^(NOPW|AUTH|LOGIN_FAILED|BAD_REQUEST)$/.test(String(err.code || ''))) rsFnDiag('xrois:' + act, (err.code ? '[' + err.code + '] ' : '') + (err.message || 'XROIS 실패'), { ms: Date.now() - t0 }, err.code === 'NET'); } catch (e) {}
+cb(err, d);
+}, retried);
+};
+} catch (e) {}
+/* 3) 푸시(알림) 등록이 안 되는 경우 — 알림을 켜 두었는데 폰이 서버에 등록되지 않으면 알림이 오지 않음 */
+try {
+var oPd = pushClientDiag, once = function (k) { try { var key = 'rs_fn_once_' + k; if (localStorage.getItem(key)) return false; localStorage.setItem(key, '1'); } catch (e) {} return true; }, BAD = { 'server-subscribe-failed': '알림 등록을 서버가 받지 않음', 'subscribe-error': '알림(푸시) 등록 실패', 'login-missing': '알림 등록 중 로그인 정보 없음' };
+pushClientDiag = function (stage, detail) {
+oPd(stage, detail);
+try {
+if (BAD[stage]) rsFnDiag('push:' + stage, BAD[stage] + (detail ? ' · ' + detail : ''), null, true);
+else if (stage === 'permission-denied' && once('perm')) rsFnDiag('push:permission-denied', '폰 알림 권한이 꺼져 있어 알림이 오지 않음 (기기당 1번만 기록)', null, false);   /* 본인 선택이라 기기당 1번만 (Fable 검토) */
+else if (stage === 'subscription-missing' && typeof Notification !== 'undefined' && Notification.permission === 'granted' && once('nosub')) rsFnDiag('push:subscription-missing', '알림 권한은 있는데 폰 푸시 구독이 없음', null, false);
+} catch (e) {}
+};
+} catch (e) {}
+/* 4) 앱이 꺼져 있을 때 온 알림: 서비스워커가 남긴 마지막 기록이 '표시 실패' · '서버 확인 실패'면 */
+function checkSwDiag() {
+try {
+if (!('caches' in window) || typeof getCurrentUser !== 'function' || !(getCurrentUser() || {}).token) return;
+caches.open('rs-prefs').then(function (c) { return c.match(new URL('pushdiag.json', location.href).href); }).then(function (r) { return r ? r.json() : null; }).then(function (dg) {
+if (!dg || !/^(display_failed|ack_failed)$/.test(String(dg.stage || '')) || dg.kind === 'admin') return;   /* 관리자 오류 알림 자체는 빼기 (되먹임 방지) */
+var k = 'rs_fn_swdiag_at', last = 0; try { last = Number(localStorage.getItem(k) || 0); } catch (e) {}
+if (!(dg.at > last)) return;
+try { localStorage.setItem(k, String(dg.at)); } catch (e) {}
+rsFnDiag('sw:' + dg.stage, (dg.stage === 'display_failed' ? '알림이 왔는데 폰에 표시하지 못함' : '알림은 표시했지만 서버에 확인을 못 보냄 (같은 알림이 다시 올 수 있음)') + (dg.error ? ' · ' + dg.error : ''), { kind: dg.kind || '', title: String(dg.title || '').slice(0, 60), status: dg.status || 0, when: dg.at }, false);
+}).catch(function () {});
+} catch (e) {}
+}
+setTimeout(checkSwDiag, 9000);
+/* 5) 기타 오류 · 버그 (kind 'etc', 사용자 요청 2026-12-13) — 앱 오류(js) · 기능 오류(fn)로 못 잡던 것 */
+function etc(src, msg, info) { try { if (typeof rsErrSend === 'function') rsErrSend({ kind: 'etc', msg: scrub(msg), src: String(src || '').slice(0, 200), info: Object.assign({ screen: scr(), online: navigator.onLine !== false }, info || {}) }); } catch (e) {} }
+window.rsEtcDiag = etc;
+/* 5-1) 그림 · 스크립트 · 글꼴 파일을 못 불러옴 (주소가 틀렸거나 서버에 없음) — 인터넷이 꺼진 때는 빼기 */
+window.addEventListener('error', function (ev) {
+try {
+var t = ev && ev.target; if (!t || t === window || !t.tagName) return;
+if (t.getAttribute && (t.getAttribute('onerror') || t.hasAttribute('data-fallback'))) return;   /* 실패하면 다른 그림으로 바꾸는 곳은 정상 흐름 */
+if (navigator.onLine === false) return;
+var u = String(t.currentSrc || t.src || t.href || ''); if (!u || /^data:|^blob:/.test(u)) return;
+var host = ''; try { host = new URL(u, location.href).host; } catch (e) {}
+etc('load:' + t.tagName.toLowerCase(), '파일을 불러오지 못함 · ' + (host === location.host ? '' : host + ' ') + (host === location.host ? u.split('?')[0].split('#')[0].split('/').slice(-1)[0].slice(0, 80) : '(외부 파일)'), { host: host });
+} catch (e) {}
+}, true);
+/* 5-2) 보안 정책(CSP)에 막힌 요청 — 새 외부 주소를 쓰는 기능이 조용히 안 될 때 */
+document.addEventListener('securitypolicyviolation', function (ev) {
+try { var h = ''; try { h = new URL(ev.blockedURI).host; } catch (e) { h = String(ev.blockedURI || '').slice(0, 40); } etc('csp:' + String(ev.effectiveDirective || ev.violatedDirective || ''), '보안 정책에 막힘 · ' + h, { directive: ev.effectiveDirective || '' }); } catch (e) {}
+});
+/* 5-3) 폰 저장공간이 꽉 차서 저장 실패 (근무표 · 설정이 안 남는 원인) */
+try {
+var oSet = Storage.prototype.setItem;
+Storage.prototype.setItem = function (k, v) {
+try { return oSet.apply(this, arguments); }
+catch (e) { if (/quota/i.test(String(e && (e.name || e.message)))) etc('storage:quota', '폰 저장공간이 꽉 차서 저장하지 못함 · ' + String(k || '').replace(/\d{5,}/g, '#').slice(0, 40), { len: String(v || '').length }); throw e; }
+};
+} catch (e) {}
+/* 5-4) 다른 사이트 스크립트 오류('Script error') — 내용은 알 수 없지만 몇 번 났는지는 남김 */
+window.addEventListener('error', function (ev) { try { if (ev && !(ev.target && ev.target.tagName) && /^Script error\.?$/i.test(String(ev.message || ''))) etc('script-error', '외부 스크립트 오류 (내용 비공개 · 켤 때마다 1번만 기록)'); } catch (e) {} });
+/* 5-5) 앱이 오래 멈춤 (화면이 6초 넘게 반응 없음) */
+try { var lastT = Date.now(); ['alert', 'confirm', 'prompt'].forEach(function (nm) { var of = window[nm]; if (typeof of !== 'function') return; window[nm] = function () { try { return of.apply(window, arguments); } finally { lastT = Date.now(); } }; });   /* 확인창을 읽는 동안은 멈춤이 아님 (Fable 재검증) */
+document.addEventListener('visibilitychange', function () { lastT = Date.now(); }); window.addEventListener('pageshow', function () { lastT = Date.now(); }); window.addEventListener('focus', function () { lastT = Date.now(); });
+setInterval(function () { var n = Date.now(), gap = n - lastT; lastT = n; if (gap > 6000 && gap < 120000 && document.visibilityState === 'visible') etc('freeze', '화면이 6초 넘게 멈춤', { ms: gap }); }, 1000); } catch (e) {}   /* 화면 꺼짐 · 앱 전환 뒤 돌아온 시간은 빼기 */
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(checkSwDiag, 2500); });
 })();
 </script>
 <style id="gf-tabs-css">/* GF-TABS-001: 근무그룹 표 위 폴더 탭 (사용자 선택 4번) */
