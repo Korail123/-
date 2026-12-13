@@ -30660,12 +30660,13 @@ var html = '<div class="st27-card"><div class="st27-top"><div class="st27-donut"
 '<div class="st27-lg">' + parts.map(function (p) { return '<div><i style="background:' + p[2] + '"></i>' + p[0] + '<b>' + p[1] + '</b></div>'; }).join('') + '</div></div>' +
 '<div class="st27-sub"><span>근무일 <b>' + ((st.day || 0) + (st.night || 0)) + '일</b></span><span>근무교환 <b>' + (st.swaps || 0) + '회</b></span><span>휴가 <b>' + (st.leave || 0) + '일</b></span></div></div>';
 function hm(mn) { return Math.floor(mn / 60) + ':' + ('0' + (mn % 60)).slice(-2); }
+var st27TK = (function () { var q = todayKST(); return getDateKey(q.y, q.m, q.d); })();   /* STATS-FUT-001: 오늘 뒤(미래) 날은 근무시간을 보여 주지도 · 세지도 않음 */
 window.st27Week = null; var c52 = (function () {   /* STATS-52-001: 이번 달에서 가장 많이 일한 날을 기준으로, 그 날을 포함하는 7일 구간 중 합계가 가장 큰 구간 */
 var best = null;
-for (var d0 = 1; d0 <= last; d0++) { var x0 = days[d0]; if (x0 && x0.min && (!best || x0.min > best.min)) best = { d: d0, min: x0.min }; }
+for (var d0 = 1; d0 <= last; d0++) { var x0 = days[d0]; if (getDateKey(y, m, d0) > st27TK) continue; if (x0 && x0.min && (!best || x0.min > best.min)) best = { d: d0, min: x0.min }; }
 if (!best) return '<div class="st27-card st27-52"><b>주 52시간 점검</b><span>근무시간 자료가 아직 없어요.</span></div>';
 var memo = {};
-function minOf(dt) { var k = getDateKey(dt.getFullYear(), dt.getMonth(), dt.getDate()); if (!(k in memo)) { var q = (dt.getFullYear() === y && dt.getMonth() === m) ? days[dt.getDate()] : st27Day(k, mb); memo[k] = q && q.min ? { min: q.min, plan: !!q.plan } : { min: 0, plan: false }; } return memo[k]; }
+function minOf(dt) { var k = getDateKey(dt.getFullYear(), dt.getMonth(), dt.getDate()); if (k > st27TK) return { min: 0, plan: false }; if (!(k in memo)) { var q = (dt.getFullYear() === y && dt.getMonth() === m) ? days[dt.getDate()] : st27Day(k, mb); memo[k] = q && q.min ? { min: q.min, plan: !!q.plan } : { min: 0, plan: false }; } return memo[k]; }
 var top = null;
 for (var s = -6; s <= 0; s++) { var sum = 0, pl = false, st0 = new Date(y, m, best.d + s);
 for (var i = 0; i < 7; i++) { var q = minOf(new Date(y, m, best.d + s + i)); sum += q.min; if (q.plan) pl = true; }
@@ -30673,7 +30674,7 @@ if (!top || sum > top.sum) top = { sum: sum, s: st0, e: new Date(y, m, best.d + 
 window.st27Week = { from: getDateKey(top.s.getFullYear(), top.s.getMonth(), top.s.getDate()), to: getDateKey(top.e.getFullYear(), top.e.getMonth(), top.e.getDate()), peak: getDateKey(y, m, best.d), sum: top.sum };   /* STATS-52-002: 기준일 · 합계도 달력 띠에 씀 */
 var over = top.sum > 52 * 60, md = function (dt) { return (dt.getMonth() + 1) + '/' + dt.getDate(); };
 return '<div class="st27-card st27-52' + (over ? ' over' : '') + '"><div class="st27-52h"><b>주 52시간 점검</b><em>' + (over ? '52h 초과' : '52h 이내') + '</em></div>' +
-'<div class="st27-52v"><strong>' + Math.floor(top.sum / 60) + '<i>h</i>' + (top.sum % 60 ? ' ' + (top.sum % 60) + '<i>분</i>' : '') + '</strong><span>' + md(top.s) + ' ~ ' + md(top.e) + ' (7일)' + (top.plan ? ' · 예정 포함' : '') + '</span></div>' +
+'<div class="st27-52v"><strong>' + Math.floor(top.sum / 60) + '<i>h</i>' + (top.sum % 60 ? ' ' + (top.sum % 60) + '<i>분</i>' : '') + '</strong><span>' + md(top.s) + ' ~ ' + md(top.e) + ' (7일)' + '</span></div>' +
 '<div class="st27-52n">가장 많이 일한 날 <b>' + (m + 1) + '/' + best.d + ' (' + hm(best.min) + ')</b>을 포함한 7일 중 합계가 가장 큰 구간이에요. 달력에 띠로 표시했어요.</div></div>';
 })();
 var t = todayKST(), cg = '', cells = [];
@@ -30692,7 +30693,7 @@ var cls = 'st27-c' + (cc.o ? ' oth' : '') + (dow === 0 ? ' su' : dow === 6 ? ' s
 var k52 = getDateKey(cc.y, cc.m, d2), W52 = window.st27Week, in52 = cls.indexOf(' wk52') >= 0, tag52 = '';   /* STATS-52-002 (사용자 선택 후보 2): 7일을 한 줄 띠로 · 첫날 위 합계 배지 · 기준일 테두리 */
 if (in52) { if (k52 === W52.from || dow === 0) cls += ' w52s'; if (k52 === W52.to || dow === 6) cls += ' w52e'; if (k52 === W52.peak) cls += ' w52p'; if (!W52.tagged) { W52.tagged = true; tag52 = '<b class="w52-tag">' + (Math.round(W52.sum / 6) / 10) + 'h · 7일</b>'; } }
 cg += '<div class="' + cls + '">' + tag52 + '<em>' + (cc.o && d2 === 1 ? (cc.m + 1) + '/' : '') + d2 + '</em>' + (x && x.lab ? '<span style="background:' + (ST27_COL[x.g] || '#9aa6b8') + '">' + esc(x.lab) + '</span>' : '') +
-(x && x.min ? '<small class="' + (x.plan ? 'plan' : x.restKnown ? '' : 'est') + '">' + hm(x.min) + '</small>' : '') + '</div>';
+(x && x.min && getDateKey(cc.y, cc.m, d2) <= st27TK ? '<small class="' + (x.plan ? 'plan' : x.restKnown ? '' : 'est') + '">' + hm(x.min) + '</small>' : '') + '</div>';
 }
 /* STATS-52-001: 일~토 주 합계 칸은 없앰 (아래 '가장 많이 일한 날 기준 7일' 점검으로 대신) */
 }
