@@ -33891,10 +33891,18 @@ if (!force && Date.now() - swnChecked < 10 * 60 * 1000) return;
 swnChecked = Date.now();
 api({ action: 'swapNotice', op: 'pending', employeeId: u.employeeId, token: u.token }, function (r) {
 if (!r || !r.success || !r.items || !r.items.length) return;
-swnQueue = r.items.slice(); swnNext();
+swnQueue = r.items.filter(function (n) { if (swnOk(n)) return true; try { if (n && n.id != null) api({ action: 'swapNotice', op: 'seen', employeeId: u.employeeId, token: u.token, id: n.id }, function () {}); } catch (e) {} return false; }); swnNext();   /* SWN-GUARD-001: 모양이 이상한 알림은 띄우지 않고 확인 처리 */
 });
 }
 function swnTxt(k) { var p = String(k).split('-'), dt = new Date(+p[0], +p[1] - 1, +p[2]); return (+p[1]) + '/' + (+p[2]) + '(' + '일월화수목금토'.charAt(dt.getDay()) + ')'; }
+/* SWN-GUARD-001 (Fable SWN-02 · 03): 날짜 · 기간 · 줄 모양을 확인 — 날짜가 아니면 비교 화면이 끝없이 돌던 문제 차단 */
+function swnDateOk(k) { return typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && !isNaN(new Date(k + 'T00:00:00Z').getTime()); }
+function swnOk(n) {
+if (!n || typeof n !== 'object' || !swnDateOk(n.start) || !swnDateOk(n.end) || n.end < n.start) return false;
+if ((new Date(n.end) - new Date(n.start)) / 86400000 > 62) return false;
+n.rows = Array.isArray(n.rows) ? n.rows.filter(function (w) { return w && typeof w === 'object' && swnDateOk(w.d); }).slice(0, 40) : [];
+return true;
+}
 function swnNext() {
 swnCur = swnQueue.shift() || null;
 if (!swnCur) { $('swn-panel').classList.remove('active'); return; }
@@ -33924,7 +33932,7 @@ map[k] = { d: k, before: o, after: o, ctx: 1 };
 var first = swnShift(n.start, -2), last = swnShift(n.end, 2);
 var p0 = first.split('-'), d0 = new Date(Date.UTC(+p0[0], +p0[1] - 1, +p0[2])), wkStart = swnShift(first, -d0.getUTCDay());
 var NM = ['일', '월', '화', '수', '목', '금', '토'], h = '';
-for (var ws = wkStart; ws <= last; ws = swnShift(ws, 7)) {
+for (var ws = wkStart, wsN = 0; ws <= last && wsN < 12; ws = swnShift(ws, 7), wsN++) {   /* SWN-GUARD-001: 최대 12주 */
 var days = []; for (var j = 0; j < 7; j++) days.push(swnShift(ws, j));
 h += '<div class="swn-wk"><span></span>' + days.map(function (k, j) {
 var inR = k >= n.start && k <= n.end;
