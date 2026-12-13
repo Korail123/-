@@ -9950,7 +9950,7 @@ return snapDayWithAuto(key, mb, snapshot.raw.dia || [], snapshot.ovMap || {});
 }
 function swapDayAssignment(employeeId, key) {
 var info = swapMemberInfo(employeeId, key);
-if (!info || !info.label) return { type: 'status', status: '비번', dutyStatus: '' };
+if (!info || !info.label) return { type: 'status', status: '비번', dutyStatus: '', unknown: true };   /* SWAP-SAFE-001: 근무를 못 읽은 날 표시 (교환 전에 막음) */
 /* 비번 날은 전날 야간 다이아를 이어서 보여줄 뿐이므로 다이아가 아니라 '비번'으로 교환·기록
 (예전엔 이어받은 야간 다이아가 저장돼서, 되돌리면 비번 자리에 야간 다이아가 들어갔음) */
 var lb = String(info.label || '').replace(/^\*/, ''), ty = String(info.type || '');
@@ -10302,10 +10302,15 @@ var leaveNote = leaveDays.length ? '\n\n※ 휴가인 날은 교환하지 않고
 return md(x.date) + ' ' + [x.me ? '나 ' + vl(x.me) : '', x.other ? partnerName + ' ' + vl(x.other) : ''].filter(Boolean).join(' · ');
 }).join('\n') : '';
 var gapNote = '';   /* 13h · 15h 기준 경고 없앰 (시간체크로 실제 시간만 확인) */
-if (!confirm(partnerName + '님과 ' + startKey + '부터 ' + endKey + '까지의 근무를 서로 교환할까요?' + leaveNote + gapNote)) return;
 var segSwaps = segs.map(function (ks) {
 return ks.map(function (k) { return { date: k, mine: swapDayAssignment(myId, k), theirs: swapDayAssignment(otId, k) }; });
 });
+/* SWAP-SAFE-001: 근무를 읽지 못한 날이 있으면 '비번'으로 넣지 않고 교환을 멈춤 · 확인창에 서로 받는 근무를 보여 줌 */
+var swUnknown = []; segSwaps.forEach(function (sw) { sw.forEach(function (w) { if (w.mine && w.mine.unknown) swUnknown.push(md(w.date) + ' 나'); if (w.theirs && w.theirs.unknown) swUnknown.push(md(w.date) + ' ' + partnerName); }); });
+if (swUnknown.length) { $('swap-status').textContent = '근무를 확인할 수 없는 날이 있어 교환하지 않았어요: ' + swUnknown.join(', ') + ' — 근무표를 새로고침한 뒤 다시 해 주세요.'; return; }
+function swLab(a) { a = a || {}; if (a.type === 'dia' && a.dia) { var mt = ''; try { var mm = (swapOther && otId && swapOther.dia) ? null : diaByNumber(a.dia); mt = mm && mm.type ? ({ '주': '주간', '야': '야간' })[mm.type] || '' : ''; } catch (e) {} return (mt ? mt + ' ' : '') + a.dia; } return String(a.status || '-'); }
+var swPrev = [].concat.apply([], segSwaps).map(function (w) { return md(w.date) + '  나: ' + swLab(w.theirs) + '  /  ' + partnerName + ': ' + swLab(w.mine); }).join('\n');
+if (!confirm(partnerName + '님과 ' + startKey + '부터 ' + endKey + '까지의 근무를 서로 교환할까요?\n\n교환 후 근무\n' + swPrev + leaveNote + gapNote)) return;
 var swapKeys = [].concat.apply([], segs);
 var swnRows = []; try { swnRows = swnRowsFor(otId, myId, swapKeys); } catch (e) {}   /* 상대에게 보낼 전/후 (교환 전에 계산) */
 var allTheirs = [];
