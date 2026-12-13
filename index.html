@@ -7915,7 +7915,10 @@ if (ddCover.rows.length) rsPlan = Object.assign({}, rsPlan || {}, { rows: ddCove
 /* OFFDAY-001: 휴무 · 휴가 날은 휴무 · 휴가만 보여 줌 (근무변경 · 근무교환으로 남은 원래 다이아 정보는 숨김) — 충당(실제 근무) · 야간 다음 비번은 제외 */
 var ddOffTxt = String(info.label || '') + ' ' + String(info.type || '') + ' ' + String(info.status || '') + ' ' + String(info.dutyStatus || '');
 var ddOffOnly = false;
-if (!info.nightCarryover && info.overrideType !== 'combined' && info.overrideType !== 'dia' && info.overrideType !== 'dia-credit' && !info.creditStatus && !/충당/.test(ddOffTxt) && /휴무|휴가|연차|공가|병가|경조|(^|\s)휴(\s|$)/.test(ddOffTxt)) {
+var ddCalOff = '';   /* OFFDAY-002: 달력 · 표가 휴 · X · 휴가로 보는 날(XROIS 근무상태 S · 휴일 등)은 상세에서도 남은 다이아를 숨김 (SCH-TBL-OFF-001과 같은 기준) */
+try { if (!info.nightCarryover && !info.creditStatus && info.overrideType !== 'dia-credit' && !/충당/.test(ddOffTxt) && !ddCover && typeof rsCalDuty === 'function') { var ddCd = rsCalDuty(info, dateKeyForSelectedDay(), typeof rsMySeqCtx === 'function' ? rsMySeqCtx() : null); if (ddCd && !/^(주|야|비)$/.test(ddCd)) ddCalOff = ddCd; } } catch (e) { ddCalOff = ''; }
+if (ddCalOff) info = Object.assign({}, info, { label: ddCalOff === 'X' ? 'X' : (/^휴$/.test(ddCalOff) ? '휴' : ddCalOff), status: info.status || ddCalOff });
+if (ddCalOff || !info.nightCarryover && info.overrideType !== 'combined' && info.overrideType !== 'dia' && info.overrideType !== 'dia-credit' && !info.creditStatus && !/충당/.test(ddOffTxt) && /휴무|휴가|연차|공가|병가|경조|(^|\s)휴(\s|$)/.test(ddOffTxt)) {
 ddOffOnly = true; isStatus = true; diaNo = ''; diaMeta = null; startTime = ''; endTime = ''; rsStartEstimated = false; rsEndEstimated = false; train1 = ''; train2 = ''; train3 = ''; rsPlan = null; ddCover = null;
 }
 var workType = info.type || (diaMeta && diaMeta.type) || ((typeof rpGet === 'function' && diaNo && rpGet(diaNo)) ? rpGet(diaNo).type || '' : '');
