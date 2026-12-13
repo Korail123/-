@@ -360,6 +360,19 @@ html:not(.rs-early-dark):not(.ui-dark):not(.wbg-night) #app-splash .sp-hole{back
 @keyframes spPunch{0%,30%,100%{transform:none}42%,54%{transform:translateY(118px)}}
 @keyframes spHole{0%,46%{opacity:0;transform:scale(.3)}52%,92%{opacity:1;transform:scale(1)}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){#app-splash .sp-hole,#app-splash .sp-punch{animation:none!important}#app-splash .sp-hole{opacity:1;transform:none}}
+/* LDFX-001: 로딩화면 효과 = 승차권 · 신호등 · 랜덤 (환경설정 → 로딩화면 효과, 이 폰에만 저장) */
+#app-splash .sp-sg{display:none;flex-direction:column;align-items:center;position:absolute;left:50%;top:50%;width:200px;margin:-94px 0 0 -100px}
+#app-splash[data-fx="signal"] .sp-sg{display:flex}#app-splash[data-fx="signal"] .sp-wrap{display:none}
+#app-splash .sp-sg-head{width:58px;padding:9px 0;border-radius:29px;background:#263445;display:flex;flex-direction:column;align-items:center;gap:8px;box-shadow:0 6px 16px rgba(20,35,60,.22)}
+#app-splash .sp-sg-head i{width:34px;height:34px;border-radius:50%;background:#3d4856;transition:background .18s,box-shadow .18s}
+#app-splash .sp-sg-pole{width:8px;height:44px;background:#8d99a8;border-radius:0 0 3px 3px}
+#app-splash .sp-sg-base{width:40px;height:8px;border-radius:4px;background:#b8c1cc}
+#app-splash[data-sig="r"] .sp-sg-head i.r{background:#ff4b4b;box-shadow:0 0 18px #ff4b4b;animation:spSgPulse 1s ease-in-out infinite}
+#app-splash[data-sig="g"] .sp-sg-head i.g{background:#22d36b;box-shadow:0 0 18px #22d36b}
+#app-splash .sp-sg-text{margin-top:20px;font-size:20px;font-weight:900;letter-spacing:-.3px;color:#d93636;transition:color .18s}
+#app-splash[data-sig="g"] .sp-sg-text{color:#17a85a}
+@keyframes spSgPulse{50%{box-shadow:0 0 6px #ff4b4b;opacity:.75}}
+@media (prefers-reduced-motion:reduce){#app-splash .sp-sg-head i{animation:none!important}}
 </style>
 <style id="pp-timeofday-style">.pp-track .pp-sky{position:absolute;inset:0;pointer-events:none;z-index:0}
 .pp-track.tod-dawn,#pass-pop-panel .pp-track.tod-dawn,#nx-ring-panel .pp-track.tod-dawn{background:linear-gradient(180deg,#6f7fb8 0%,#c9a0c2 48%,#f8cfa8 100%)!important}
@@ -1143,10 +1156,14 @@ html.wbg-on.season-summer:not(.wbg-night):not(.ui-dark):not(.no-ui-dark){--lg-f:
   <div class="sp-wrap">
     <div class="sp-tk"><div class="sp-main"><div class="sp-band"><span id="sp-line">BOARDING PASS</span><span>승차권</span></div><div class="sp-body"><div class="sp-route"><div><small>FROM 출발</small><b id="sp-from">걱정</b></div><svg aria-hidden="true" width="44" height="18" viewBox="0 0 44 18"><path d="M2 9h30" stroke="#9fb0c8" stroke-width="2" stroke-dasharray="3 3"></path><path d="M30 3h7a6 6 0 0 1 6 6v0a6 6 0 0 1-6 6h-7z" fill="#2f6fd6"></path></svg><div class="to"><small>TO 도착</small><b id="sp-to">안심</b></div></div><p class="sp-text" id="sp-text">오늘 기분 좋은 하루가 되는 티켓</p><div class="sp-info"><div><small>승객</small><span id="sp-name">기관사님</span></div><div><small>열차</small><span id="sp-no">No.0000</span></div><div><small>등급</small><span>특실</span></div></div></div></div><div class="sp-stub"><div class="sp-band2">TICKET</div><div class="sp-dbox"><small id="sp-mon">DEC</small><b id="sp-dd">06</b><small id="sp-wd">SUN</small></div><i class="sp-hole"></i><i class="sp-bar"></i></div></div><i class="sp-punch" aria-hidden="true"></i>
   </div>
+  <div class="sp-sg" aria-hidden="true"><div class="sp-sg-head"><i class="r"></i><i class="y"></i><i class="g"></i></div><div class="sp-sg-pole"></div><div class="sp-sg-base"></div><div class="sp-sg-text" id="sp-sg-text">출발 정지</div></div>
 </div>
 <script>(function () {
 var el = document.getElementById('app-splash');
 if (!el) return;
+var spFx = 'ticket';
+try { spFx = localStorage.getItem('rs_splash_fx') || 'ticket'; if (spFx === 'random') spFx = Math.random() < 0.5 ? 'ticket' : 'signal'; if (spFx !== 'signal') spFx = 'ticket'; } catch (e0) {}
+el.setAttribute('data-fx', spFx);   /* LDFX-001 */
 var t0 = Date.now(), MIN_MS = 250, MAX_MS = 9000, done = false;
 try { /* SPLASH-TICKET-001: 한국 날짜로 하루 한 장 (같은 날은 같은 출발지·도착지·문구) */
 var spK = new Date(Date.now() + 9 * 36e5), spT = [["걱정","안심","오늘 기분 좋은 하루가 되는 티켓"],["긴장","무사귀가","무사히 안전운행이 되는 티켓"],["피곤","개운","푹 자고 개운하게 일어나는 티켓"],["한숨","미소","웃을 일이 하나 더 생기는 티켓"],["출근","칼퇴","퇴근길이 가벼워지는 티켓"],["추위","온기","따뜻한 커피 한 잔 같은 티켓"],["혼자","동료","좋은 동료와 함께하는 티켓"],["정지","진행","모든 신호가 초록불인 티켓"],["배고픔","든든","맛있는 한 끼를 먹는 티켓"],["출발","정시도착","무사고 · 무지연 티켓"],["일터","우리집","가족에게 웃으며 돌아가는 티켓"],["평범","행운","작은 행운이 찾아오는 티켓"],["조급함","느긋함","마음이 편안해지는 티켓"],["수고","보람","수고했다는 말을 듣는 티켓"],["흐림","맑음","날씨도 기분도 맑은 티켓"],["밤길","아침햇살","야간도 거뜬히 이겨내는 티켓"],["오르막","순풍","힘든 구간도 순조롭게 지나는 티켓"],["기다림","휴무","기다리던 휴무가 다가오는 티켓"],["하루","건강","건강하게 하루를 마치는 티켓"],["궁금","반가움","반가운 소식이 도착하는 티켓"],["바쁨","쉼표","여유가 한 칸 더 생기는 티켓"],["노력","칭찬","오늘의 나를 칭찬하는 티켓"],["점검","안전","모든 구간 안전 확인 티켓"],["그리움","만남","반가운 얼굴을 만나는 티켓"],["고민","홀가분","걱정은 내려놓고 가는 티켓"],["무거움","가뿐함","어깨가 가벼워지는 티켓"],["오늘","좋은일","좋은 일만 정차하는 티켓"],["여기","행복","행복역으로 직행하는 티켓"],["최선","최고","오늘도 최고의 운행 티켓"],["지침","충전","에너지가 가득 차는 티켓"]];
@@ -1166,6 +1183,7 @@ function go() {
 if (done) return;
 done = true;
 el.classList.add('sp-done');
+if (spFx === 'signal') { el.setAttribute('data-sig', 'g'); var sgT = document.getElementById('sp-sg-text'); if (sgT) sgT.textContent = '출발 진행!'; }
 setTimeout(function () { el.classList.add('sp-hide'); }, 450);   /* 구멍 뚫린 승차권을 잠깐 보여준 뒤 사라짐 */
 setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 800);
 }
@@ -2551,6 +2569,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
       <button type="button" class="set-tile" onclick="openIconPanel()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="아이콘설정" alt="" aria-hidden="true"><span>아이콘 설정</span></button>
       <button type="button" class="set-tile" onclick="openFavMenu()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="즐겨찾기메뉴" alt="" aria-hidden="true" decoding="async"><span class="set-label">즐겨찾기 메뉴</span></button>
       <button type="button" class="set-tile" onclick="openAnimSettings()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="애니메이션효과" alt="" aria-hidden="true" decoding="async"><span class="set-label">배경화면 효과</span><span class="tile-sw" data-qs="wbg" role="switch" aria-checked="true" aria-label="겨울 테마 켜기/끄기" tabindex="0"><i></i></span></button>
+      <button type="button" class="set-tile" onclick="openLdfxPanel()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="불러오기" alt="" aria-hidden="true" decoding="async"><span class="set-label">로딩화면 효과</span><small id="ldfx-sub" class="set-sub">승차권</small></button>
       
     </div>
   </section>
@@ -3372,6 +3391,43 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
     <div class="dia-dialog-actions"><button type="button" class="dia-text-btn" id="an-preview" onclick="animPreview()" style="display:none!important">미리보기</button><button type="button" class="dia-text-btn" onclick="closeAnimSettings()">닫기</button></div>
   </div>
 </div>
+<div id="ldfx-panel" class="dia-modal" style="z-index:405" onclick="if(event.target===this)closeLdfxPanel()">
+  <div class="dia-dialog ns-dialog ldfx-dialog">
+    <div class="dia-dialog-title ico-title"><img class="title-ico" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="불러오기" alt="" aria-hidden="true">로딩화면 효과</div>
+    <div class="ldfx-list" role="radiogroup" aria-label="로딩화면 효과">
+      <button type="button" role="radio" data-v="random" onclick="ldfxSet('random')"><i>🎲</i><span><b>랜덤</b><small>켤 때마다 승차권 · 신호등 중 하나</small></span></button>
+      <button type="button" role="radio" data-v="signal" onclick="ldfxSet('signal')"><i>🚦</i><span><b>신호등</b><small>빨간불 ‘출발 정지’ → 초록불 ‘출발 진행!’</small></span></button>
+      <button type="button" role="radio" data-v="ticket" onclick="ldfxSet('ticket')"><i>🎫</i><span><b>승차권</b><small>오늘의 승차권에 구멍을 뚫어요</small></span></button>
+    </div>
+    <div class="an-note">다음에 앱을 켤 때부터 적용돼요. 이 설정은 이 폰에만 저장돼요.</div>
+    <div class="dia-dialog-actions"><button type="button" class="dia-text-btn" onclick="closeLdfxPanel()">닫기</button></div>
+  </div>
+</div>
+<style id="ldfx-ui">/* LDFX-001 */
+#ldfx-panel .ldfx-list{display:flex;flex-direction:column;gap:8px;margin:4px 0 10px}
+#ldfx-panel .ldfx-list button{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1.5px solid rgba(120,135,160,.28);border-radius:14px;background:rgba(255,255,255,.55);text-align:left;color:inherit;font:inherit;cursor:pointer}
+#ldfx-panel .ldfx-list i{font-style:normal;font-size:24px;line-height:1;flex:none}
+#ldfx-panel .ldfx-list b{display:block;font-size:15px;font-weight:800}
+#ldfx-panel .ldfx-list small{display:block;font-size:12px;opacity:.72;margin-top:2px;line-height:1.35;word-break:keep-all}
+#ldfx-panel .ldfx-list button[aria-checked="true"]{border-color:#2f6fd6;background:rgba(47,111,214,.12);box-shadow:0 0 0 1px #2f6fd6 inset}
+html.ui-dark #ldfx-panel .ldfx-list button{background:rgba(255,255,255,.06)}
+html body #settings-section .setting-grid .set-tile #ldfx-sub{margin-right:22px!important}
+</style>
+<script id="ldfx-js">/* LDFX-001: 로딩화면 효과 고르기 (rs_splash_fx = random | signal | ticket, 기본 승차권) */
+(function () {
+var NM = { random: '랜덤', signal: '신호등', ticket: '승차권' };
+function cur() { var v = ''; try { v = localStorage.getItem('rs_splash_fx') || ''; } catch (e) {} return NM[v] ? v : 'ticket'; }
+function paint() {
+  var v = cur();
+  document.querySelectorAll('#ldfx-panel .ldfx-list button').forEach(function (b) { b.setAttribute('aria-checked', b.getAttribute('data-v') === v ? 'true' : 'false'); });
+  var sub = document.getElementById('ldfx-sub'); if (sub) sub.textContent = NM[v];
+}
+window.ldfxSet = function (v) { if (!NM[v]) return; try { localStorage.setItem('rs_splash_fx', v); } catch (e) {} paint(); };
+window.openLdfxPanel = function () { paint(); var p = document.getElementById('ldfx-panel'); if (p) p.classList.add('active'); try { favLiftOverlays(); } catch (e) {} };
+window.closeLdfxPanel = function () { var p = document.getElementById('ldfx-panel'); if (p) p.classList.remove('active'); };
+if (document.readyState !== 'loading') paint(); else document.addEventListener('DOMContentLoaded', paint);
+})();
+</script>
 <div id="png-panel" class="dia-modal" style="z-index:430" onclick="if(event.target===this)closePngPanel()">
   <div class="dia-dialog ns-dialog png-dialog">
     <div class="dia-dialog-title">근무표 PNG</div>
