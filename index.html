@@ -38541,12 +38541,16 @@ function drawMetro(s, d, err) {
 if (err) { draw(board(head(s) + '<div class="pyb-msg">' + esc(err) + '</div>') + btns()); return; }
 var el = d ? (Date.now() - (d._got || Date.now())) / 1000 : 0;
 var list = ((d && d.trains) || []).filter(function (t) { return t.etaSec != null && t.etaSec - el > -30 && !/당역\s*출발/.test(String(t.now || '')); })
-.map(function (t) { return { t: t, eta: Math.max(0, t.etaSec - el) }; }).sort(function (a, b) { return a.eta - b.eta; }).slice(0, 3);
+.map(function (t) { return { t: t, eta: Math.max(0, t.etaSec - el) }; }).sort(function (a, b) { return a.eta - b.eta; }).slice(0, 20);   /* PY-SCROLL-002: 3개 → 전부(최대 20) · 5개 넘으면 스크롤 */
 if (!list.length) { draw(board(head(s) + '<div class="pyb-msg">지금 ' + esc(s.from) + '에서 ' + esc(s.to) + '까지 가는 전철이 안 보여요.<br>막차가 끝났거나 아직 안 잡혔을 수 있어요.</div>') + btns()); return; }
 var rows = list.map(function (x, i) { return pyRow({ ln: dstLine(x.t), term: x.t.terminus || '', ex: !!x.t.express, at: Date.now() + x.eta * 1000, arr: x.t.destArrive || '' }, i, s.to); }).join('');   /* PY-UI-002 */
 var diff = Math.round((Date.now() + list[0].eta * 1000 - s.depAt) / 60000);
-draw(board(head(s) + pyTh() + rows + '<div class="pyb-ft">' + (typeof dstLine === 'function' ? esc(dstLine(list[0].t)) + ' · ' : '') + '첫 열차가 다이아보다 ' + (diff === 0 ? '같은 시각' : Math.abs(diff) + '분 ' + (diff < 0 ? '일찍' : '늦게')) + '</div>') + btns());
+draw(board(head(s) + pyTh() + pyList(rows, list.length) + '<div class="pyb-ft">' + (typeof dstLine === 'function' ? esc(dstLine(list[0].t)) + ' · ' : '') + '첫 열차가 다이아보다 ' + (diff === 0 ? '같은 시각' : Math.abs(diff) + '분 ' + (diff < 0 ? '일찍' : '늦게')) + '</div>') + btns());
+pyClamp();
 }
+/* PY-SCROLL-002: 한 화면에 최대 5줄, 더 있으면 목록 안에서 스크롤 (drawFast · drawMetro 공용) */
+function pyList(rows, n) { return '<div class="pyf-list">' + rows + '</div>' + (n > 5 ? '<div class="pyf-more">아래로 밀면 ' + (n - 5) + '개 더</div>' : ''); }
+function pyClamp() { var L = document.querySelector('#py-body .pyf-list'); if (!L) return; L.style.maxHeight = ''; if (L.children.length <= 5) return; var h = L.children[5].offsetTop - L.children[0].offsetTop; L.style.maxHeight = (h > 0 ? h : 200) + 'px'; }
 function drawTrain(s) {   /* PY-UI-002 */
 draw(board(head(s) + pyTh() + pyRow({ grade: '', no: String(s.train || '').replace(/^0+/, ''), at: s.depAt, arr: s.arr || '', dia: true }, 0, s.to) + '<div class="pyb-ft">다이아 시각이에요 · 실시간 위치는 열차운행정보</div>')
 + btns('<button type="button" class="pri" onclick="pySheetTrain()">열차운행정보</button>'));
@@ -38575,8 +38579,8 @@ var now = Date.now();
 var list = items.filter(function (x) { return x.at >= now - 30000; }).sort(function (a, b) { return a.at - b.at; }).slice(0, 20);   /* PY-SCROLL-001: 5개가 보이고 아래로 밀면 더 */
 if (!list.length) { if (!isMetro(s)) { drawTrain(s); return; } draw(board(head(s) + '<div class="pyb-msg">지금 ' + esc(s.to) + '까지 가는 열차가 안 보여요.<br>막차가 끝났거나 아직 안 잡혔을 수 있어요.</div>') + btns()); return; }
 var rows = list.map(function (x, i) { return pyRow(x, i, s.to); }).join('');   /* PY-UI-002 */
-draw(board(head(s) + pyTh() + '<div class="pyf-list">' + rows + '</div>' + (list.length > 5 ? '<div class="pyf-more">아래로 밀면 ' + (list.length - 5) + '개 더</div>' : '') + '') + btns(isMetro(s) ? '' : '<button type="button" class="pri" onclick="pySheetTrain()">열차운행정보</button>'));
-var L = document.querySelector('#py-body .pyf-list'); if (L && L.children.length > 5) { var c5 = L.children[5]; L.style.maxHeight = (c5.offsetTop - L.children[0].offsetTop) + 'px'; }
+draw(board(head(s) + pyTh() + pyList(rows, list.length)) + btns(isMetro(s) ? '' : '<button type="button" class="pri" onclick="pySheetTrain()">열차운행정보</button>'));
+pyClamp();
 }
 function load(s) {
 if (busy || typeof dstRequest !== 'function') { if (!isMetro(s)) drawTrain(s); return; }
