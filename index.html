@@ -25610,7 +25610,7 @@ return '';
 function xrLeaveBackfill() {   /* XR-LEAVE-003 (사용자 요청: 올해 지난 달 휴가도): 1월 ~ 지난달 당월승무근무표를 2달씩 한 번만 가져와 휴가만 근무표 · 휴가관리에 반영
    · 직접 넣은 기록은 그대로 (xrLeaveSync 규칙 같음) · 다 하면 다시 안 함 · XROIS가 그 달을 안 주면 건너뜀 */
 try {
-if (window.rsBgMode || xrBusy || rsLeaderXrOnly()) return;
+if (window.rsBgMode || xrBusy || (RS_LEADER_XROIS_ONLY && rsIsLeaderTeam())) return;   /* WELCOME-005: XROIS 방식을 고른 사람도 휴가는 가져옴 */
 var u = getCurrentUser(); if (!u || !u.token || !getCrewPw()) return;
 var t = todayKST(), Y = t.y, emp = u.employeeId, fk = 'rs_xr_leave_bf_' + emp, st;
 try { st = JSON.parse(LS.getItem(fk) || '{}') || {}; } catch (e) { st = {}; }
@@ -25693,7 +25693,7 @@ if (prevDia && prevI.est && (!nI.sNow || !nI.eNow)) nI.est = true;   /* N-01: �
 if (hs) { nI.t1 = hs.t1; nI.t2 = hs.t2; nI.hs = 1; nI.hsNow = 1; }
 else if (prevSame && prevI.hs) { nI.t1 = prevI.t1 || ''; nI.t2 = prevI.t2 || ''; nI.hs = 1; }   /* 이번에 못 받았으면 전에 받은 실제 값 유지 */
 xsDone[k] = 1;                                                    /* 다시 확인한 날 (휴무로 바뀐 날 포함) → 예전 알림 정리 */
-if (k >= today.slice(0, 8) + '01' && !rsLeaderXrOnly()) { try { var lvR = xrLeaveSync(emp, k, x, dia, lvReg); if (lvR) lvN[lvR]++; } catch (e) {} }   /* XR-LEAVE-001/002: 이번 달 1일부터 휴가 반영 (사용자 결정: 이번 달 지난 날 포함) */
+if (k >= today.slice(0, 8) + '01' && !(RS_LEADER_XROIS_ONLY && rsIsLeaderTeam())) { try { var lvR = xrLeaveSync(emp, k, x, dia, lvReg); if (lvR) lvN[lvR]++; } catch (e) {} }   /* XR-LEAVE-001/002: 이번 달 1일부터 휴가 반영 (사용자 결정: 이번 달 지난 날 포함) */
 if (rsLeaderXrOnly()) { info[k] = nI; if (/^[0-9A-Z]{3,8}$/.test(dia)) seen[k] = dia; xsDone[k] = 1; return; }   /* WELCOME-004: XROIS 방식은 묻지 않고 바로 근무표에 (이번 달 1일부터 · ~ = 비번 · S = 휴무) */
 if (k < today) return;                                            /* 사용자 결정: 지난 날은 XROIS 정보를 저장하지 않음 */
 if (!/^[0-9A-Z]{3,8}$/.test(dia)) { if (!prevI || !/^[0-9A-Z]{3,8}$/.test(xrNorm(prevI.dia))) info[k] = nI; return; }   /* 휴무·비번 등: 다이아 정보는 지우지 않음 */
