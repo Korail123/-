@@ -24089,6 +24089,15 @@ var rpRows = [], rpDia = '';
 function rpStoreKey() { var u = (typeof getCurrentUser === 'function' && getCurrentUser()) || {}; return 'rs_myroutes_' + (u.employeeId || 'guest'); }
 function rpAll() { try { return JSON.parse(localStorage.getItem(rpStoreKey()) || '{}') || {}; } catch (e) { return {}; } }
 function rpSaveAll(o) { try { localStorage.setItem(rpStoreKey(), JSON.stringify(o)); } catch (e) {} try { rsShareQueue(); } catch (e) {} }
+/* ROUTE-DAY-001: 같은 다이아도 날짜마다 XROIS 행로(열차번호)가 다를 수 있음 → 날짜별 행로를 따로 보관 (그 날짜는 그 날짜 것으로 그림)
+   예) 12403 평일 3262 · 다른 날 3252 — 예전엔 다이아당 한 벌만 있어 마지막으로 받은 날 것으로 모든 날을 그렸음. 40일 지난 날짜 · 다이아당 25개 넘는 것은 지움 */
+function rpDaysMerge(prev, dk, rows) {
+var d = {}, old = new Date(Date.now() + 9 * 3600000 - 40 * 86400000).toISOString().slice(0, 10);
+try { Object.keys((prev && prev.days) || {}).forEach(function (k) { if (k >= old) d[k] = prev.days[k]; }); } catch (e) {}
+if (dk && rows && rows.length) d[dk] = rows;
+var ks = Object.keys(d).sort(); while (ks.length > 25) delete d[ks.shift()];
+return d;
+}
 function rpGet(dia) { var a = rpAll(); return a[String(dia || '').toUpperCase()] || null; }
 function rpEsc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function rpTime(t) { var m = String(t || '').match(/(\d{1,2})\s*:?\s*(\d{2})/); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; }
@@ -24308,12 +24317,24 @@ if (dateKey && linked[dateKey] && String(linked[dateKey]).toUpperCase() !== dia)
 } catch (e) {}
 var remoteDates = rsSharedRouteCache[owner] && rsSharedRouteCache[owner].dates;
 if (dateKey && remoteDates && remoteDates[dateKey] && String(remoteDates[dateKey]).toUpperCase() !== dia) return null;
-var t = rpTempTimes(saved.rows || []);
+var useRows = saved.rows || [];
+if (dateKey && saved.days && Array.isArray(saved.days[dateKey]) && saved.days[dateKey].length) useRows = saved.days[dateKey];   /* ROUTE-DAY-001: 그 날짜 XROIS 행로가 있으면 그것 */
+else if (dateKey && useRows.length && String(owner) === String(((typeof getCurrentUser === 'function' && getCurrentUser()) || {}).employeeId || '')) {
+try {   /* ROUTE-DAY-001: 그 날짜 XROIS 열차번호(승무근무현황)가 보관한 행로에 없으면 다른 날 행로 → 그림에 쓰지 않음 (관리자 행로표 사진이 있으면 사진으로) */
+var xi0 = (typeof xrGet === 'function') ? xrGet('info', {})[dateKey] : null;
+if (xi0 && !xi0.est && typeof xrNorm === 'function' && xrNorm(xi0.dia) === xrNorm(dia)) {
+var have = {}; useRows.forEach(function (r) { var tn = String(r.train || '').toUpperCase().replace(/^[A-Z]+/, ''); if (tn) have[tn] = 1; });
+var want = [xi0.t1, xi0.t2].concat(xi0.trains || []).map(function (x) { return String(x || '').toUpperCase().replace(/^[A-Z]+/, ''); }).filter(function (x) { return x; });
+if (want.length && want.some(function (x) { return !have[x]; })) useRows = [];
+}
+} catch (e) {}
+}
+var t = rpTempTimes(useRows);
 var xr = (typeof xrTimeFor === 'function') ? xrTimeFor(dateKey, dia, owner, saved) : null;
 var xrUser = (typeof xrTimeUser === 'function') ? xrTimeUser(owner, saved) : false;
 var drv = [];
-(saved.rows || []).forEach(function (r) { var tn = String(r.train || '').toUpperCase(); if (/운전/.test(r.kind || '') && tn && tn !== 'K' && drv.indexOf(tn) < 0) drv.push(tn); });
-return { dia: dia, rows: saved.rows || [], xr: xr, xrUser: !!xrUser && (String(owner) === String(((typeof getCurrentUser === 'function' && getCurrentUser()) || {}).employeeId || '') ? !((typeof xrGet === 'function' ? xrGet('meta', {}) : {}) || {}).fail : (saved.src === 'xrois' || !!(saved.xrDates && Object.keys(saved.xrDates).length))),   /* R2: 본인 = 연동 + 로그인 실패 아님(근무표 상세와 같음), 다른 사람 = 그 사람이 공유한 XROIS 자료 */ trains: drv, type: saved.type || '',   /* ROUTE-DETAIL-003 xrUser (FB3-04) */
+useRows.forEach(function (r) { var tn = String(r.train || '').toUpperCase(); if (/운전/.test(r.kind || '') && tn && tn !== 'K' && drv.indexOf(tn) < 0) drv.push(tn); });
+return { dia: dia, rows: useRows, xr: xr, xrUser: !!xrUser && (String(owner) === String(((typeof getCurrentUser === 'function' && getCurrentUser()) || {}).employeeId || '') ? !((typeof xrGet === 'function' ? xrGet('meta', {}) : {}) || {}).fail : (saved.src === 'xrois' || !!(saved.xrDates && Object.keys(saved.xrDates).length))),   /* R2: 본인 = 연동 + 로그인 실패 아님(근무표 상세와 같음), 다른 사람 = 그 사람이 공유한 XROIS 자료 */ trains: drv, type: saved.type || '',   /* ROUTE-DETAIL-003 xrUser (FB3-04) */
 start: (xr && xr.start) || '', end: (xr && xr.end) || '', basis: '' };
 }
 /* 임시 행로표 예상시간: 출고가 있으면 출고운전 시작 70분 전, 없으면 첫 편승·승계·운전 시작 40분 전.
@@ -25939,7 +25960,7 @@ return { kind: String(x.kind || '').replace(/\s+/g, ''), train: String(x.train |
 }).filter(function (x) { return x.kind && (x.dep || x.arr); });
 if (!r.ok || !rows.length) return;
 var type = rpGuessType(rows);
-a[r.dia] = { rows: rows, at: Date.now(), type: type, src: 'xrois' };
+a[r.dia] = { rows: rows, at: Date.now(), type: type, src: 'xrois', days: rpDaysMerge(a[r.dia], r.date, rows) };   /* ROUTE-DAY-001 */
 rpSetDate(r.date, r.dia); n++;
 if (type === '야' && !diaByNumber(r.dia)) { try { rsAutoNextOff(emp, snapShiftKey(r.date, 1)); } catch (e) {} }
 });
@@ -26138,9 +26159,9 @@ var info = xrGet('info', {}); info[dk] = { dia: dia, start: start, end: end, tra
 if (Array.isArray(r.crew)) { var ros = xrGet('roster', {}); ros[dk] = r.crew.map(function (x) { return { dia: xrNorm(x.dia), trains: x.trains || [], crew: x.crew || [] }; });   /* 승무원 찾기용 */ xrPut('roster', ros); var mt = xrGet('meta', {}); mt.rosterAt = stampNow(); xrPut('meta', mt); }
 var type = rows.length ? rpGuessType(rows) : ((rpMin(end) != null && rpMin(start) != null && rpMin(end) < rpMin(start)) ? '야' : '주'), a = rpAll();
 var xrPart = { start: start, end: end, t1: t1, t2: t2, date: dk, est: est };
-if (opts && opts.keepRows && a[dia] && (a[dia].rows || []).length) { xsRowsSkipped = !!rows.length && xsRowSig(a[dia].rows) !== xsRowSig(rows); rpSetDate(dk, dia); }   /* R3: 기존 행로표는 그대로 (같은 다이아의 다른 날 영향 · 메타 변경도 없음) */
-else if (rows.length) { a[dia] = { rows: rows, at: Date.now(), type: type, src: 'xrois', xr: (opts && opts.fill) ? ((a[dia] || {}).xr || null) : xrPart }; rpSaveAll(a); rpSetDate(dk, dia); }   /* 채우기(fill): 날짜별 시각·열차는 행로표에 싣지 않음 (거절한 값 우회 방지) */
-else if (!(opts && opts.fill) && (start || end || t1)) { var keep = a[dia] && a[dia].rows ? a[dia].rows : []; a[dia] = { rows: keep, at: Date.now(), type: type, src: 'xrois', xr: xrPart }; rpSaveAll(a); rpSetDate(dk, dia); }
+if (opts && opts.keepRows && a[dia] && (a[dia].rows || []).length) { xsRowsSkipped = !!rows.length && xsRowSig(a[dia].rows) !== xsRowSig(rows); if (rows.length) { a[dia].days = rpDaysMerge(a[dia], dk, rows); rpSaveAll(a); } rpSetDate(dk, dia); }   /* ROUTE-DAY-001: 기본 행로는 그대로 두되 그 날짜 행로는 따로 보관 */   /* R3: 기존 행로표는 그대로 (같은 다이아의 다른 날 영향 · 메타 변경도 없음) */
+else if (rows.length) { a[dia] = { rows: rows, at: Date.now(), type: type, src: 'xrois', xr: (opts && opts.fill) ? ((a[dia] || {}).xr || null) : xrPart, days: rpDaysMerge(a[dia], dk, rows) }; rpSaveAll(a); rpSetDate(dk, dia); }   /* 채우기(fill): 날짜별 시각·열차는 행로표에 싣지 않음 (거절한 값 우회 방지) */
+else if (!(opts && opts.fill) && (start || end || t1)) { var keep = a[dia] && a[dia].rows ? a[dia].rows : []; a[dia] = { rows: keep, at: Date.now(), type: type, src: 'xrois', xr: xrPart, days: rpDaysMerge(a[dia], '', null) }; rpSaveAll(a); rpSetDate(dk, dia); }
 if ((!opts || opts.autoNext) && type === '야' && !diaByNumber(dia)) { try { rsAutoNextOff(getCurrentUser().employeeId, snapShiftKey(dk, 1)); } catch (e) {} }   /* 동기화 경로는 다음 날 비번을 따로 처리 (동의 없이 근무 바꾸지 않음) */
 if (!quiet) { try { loadMyMonth(); } catch (e) {} try { renderDayDetail(); } catch (e) {} }
 var head = xrDateLabel(dk) + ' ' + dia + ' · 출근 ' + (start || '-') + ' · 퇴근 ' + (end || '-') + ((t1 || t2) ? ' · 열차 ' + [t1, t2].filter(Boolean).join(', ') : '');
