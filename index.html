@@ -31588,6 +31588,15 @@ var oOnbOpen = window.onbOpen;
 if (typeof oOnbOpen === 'function') window.onbOpen = onbOpen = function () { if (pending() || active()) return; return oOnbOpen.apply(this, arguments); };
 var oBusy = window.onbBusy;
 if (typeof oBusy === 'function') window.onbBusy = onbBusy = function () { if (pending() || active()) return true; return oBusy.apply(this, arguments); };
+/* WELCOME-008 (사용자 요청): 새로 가입한 사람은 환영 안내만 — 운휴 · 브리핑 · 알림 권한 · 앱 업데이트 · XROIS 변경 · 공지 팝업은 이번에는 띄우지 않음 (다음 로그인부터 평소대로) */
+function welWrapPopups() {   /* 뒤쪽 스크립트가 같은 함수를 다시 감싸므로 페이지를 다 읽은 뒤 맨 바깥에서 감쌈 */
+['nxLoginCheck', 'briefingLoginCheck', 'permAutoPrompt', 'rsAppCheckUpdate', 'xrShowChanges'].forEach(function (nm) {
+var o = window[nm]; if (typeof o !== 'function' || o.__wel) return;
+var w = function () { if (pending() || active()) return; return o.apply(this, arguments); }; w.__wel = 1;
+window[nm] = w;
+});
+}
+if (document.readyState === 'complete') welWrapPopups(); else window.addEventListener('load', welWrapPopups);
 function li(ic, t, s, fn) { return '<button type="button" class="w-li" onclick="' + fn + '"><span class="w-ic">' + ic + '</span><span class="w-tx"><b>' + t + '</b><small>' + s + '</small></span><span class="w-ar">›</span></button>'; }
 function build() {
 var nm = E((getCurrentUser() || {}).name || '');
@@ -31818,7 +31827,7 @@ try {
 if (myWorkSettingMissing()) { if (oOnbOpen) oOnbOpen(); }
 else localStorage.setItem(onbKey(), '1');
 } catch (e) {}
-try { onbFlushNotice(); } catch (e) {}
+try { onbNoticeQ = null; } catch (e) {}   /* WELCOME-008: 가입한 날은 공지 팝업도 띄우지 않음 (다음 로그인 때) */
 showToast((team ? team + ' 근무표로 ' : '') + '철도비서를 시작해요!');
 }
 function open() {
