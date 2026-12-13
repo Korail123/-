@@ -25822,7 +25822,9 @@ var a = parseHM(i.start), b = parseHM(i.end); return (!isNaN(a) && !isNaN(b) && 
 /* SWAP-XR-001 (사용자 요청 2026-12-13): 철도비서에서 교환한 날이 XROIS에서 다르게 바뀌어 있으면 교환 상대에게 알림 팝업
    · 기존 근무교환 알림(swapNotice)으로 보냄 · 줄마다 x:'xr' 표시 · 같은 날 같은 값은 한 번만 · 교환 상대 이름 표시는 그대로 */
 function xrLab(v) { v = xrNorm(v); return v === '~' || v === '-' ? '비' : v === 'S' ? '휴' : v === 'X' ? 'X' : ''; }
+var XR_SWAP_NOTIFY_ON = false;   /* SWAP-XR-OFF-001 (사용자 지시 2026-12-13): 'XROIS 교환 변경' 알림 중지 — 보내지도 띄우지도 않음 (일반 근무교환 알림은 그대로) */
 function xrSwapNotify(emp, uniq, today) {
+if (!XR_SWAP_NOTIFY_ON) return;
 var sentK = 'rs_xr_swapnote_' + emp, sent = {}; try { sent = JSON.parse(localStorage.getItem(sentK) || '{}') || {}; } catch (e) {}
 var byP = {};
 Object.keys(uniq || {}).forEach(function (k) {
@@ -25830,9 +25832,10 @@ if (k < today) return;
 var ov = xrMyOverride(emp, k); if (!ov || !String(ov[5] || '').trim()) return;   /* 교환한 날만 */
 var x = uniq[k], xd = xrNorm(x.dia), off = String(x.off || '').trim();
 var myDia = xrNorm(ov[2] || ''), myLab = '';
+if (!/^[0-9A-Z]{3,8}$/.test(myDia) || !/[0-9]/.test(myDia)) myDia = '';   /* SWAP-XR-002: '휴무' · '비번'처럼 다이아 자리에 글자가 있으면 다이아가 아님 → 근무 글자(휴 · 비)로 비교 */
 try { myLab = swapDutyLabel(rsDayInfo(k)); } catch (e) {}
-var xLab = /^[0-9A-Z]{3,8}$/.test(xd) ? '' : (off || xrLab(xd));
-var same = myDia ? (myDia === xd || (typeof rsDiaSame === 'function' && rsDiaSame(myDia, xd))) : (!!xLab && (xLab === myLab || (xLab === '휴' && /^휴/.test(myLab)) || (xLab === '비' && /^비/.test(myLab))));
+var xLab = (/^[0-9A-Z]{3,8}$/.test(xd) && /[0-9]/.test(xd)) ? '' : (off || xrLab(xd));
+var same = myDia ? (myDia === xd || (typeof rsDiaSame === 'function' && rsDiaSame(myDia, xd))) : (!!xLab && (xLab === myLab || (typeof swxLab === 'function' && swxLab(xLab) === swxLab(myLab))));
 if (same || (!xd && !off)) return;
 var sig = k + '|' + xd + '|' + off; if (sent[sig]) return;
 var aLab = xLab; if (!aLab) { var mt = ''; try { var mm = diaByNumber(xd); mt = String(mm && mm.type || ''); } catch (e) {} aLab = mt || (function () { var a = parseHM(x.start), b = parseHM(x.end); return (!isNaN(a) && !isNaN(b) && b < a) ? '야' : '주'; })(); }
@@ -34081,7 +34084,21 @@ function swnOk(n) {
 if (!n || typeof n !== 'object' || !swnDateOk(n.start) || !swnDateOk(n.end) || n.end < n.start) return false;
 if ((new Date(n.end) - new Date(n.start)) / 86400000 > 62) return false;
 n.rows = Array.isArray(n.rows) ? n.rows.filter(function (w) { return w && typeof w === 'object' && swnDateOk(w.d); }).slice(0, 40) : [];
+if (!XR_SWAP_NOTIFY_ON && n.rows.some(function (w) { return w.x === 'xr'; })) return false;   /* SWAP-XR-OFF-001: 이미 서버에 쌓인 것도 띄우지 않음 (읽음 처리) */
+if (n.rows.some(function (w) { return w.x === 'xr'; })) {   /* SWAP-XR-002: 교환 근무와 XROIS가 사실 같은 날(휴=휴 등)은 빼고, 남는 날이 없으면 알리지 않음 */
+n.rows = n.rows.filter(function (w) { return w.x !== 'xr' || !swxSame(w.before, w.after); });
+if (!n.rows.length) return false;
+var ds = n.rows.map(function (w) { return w.d; }).sort(); n.start = ds[0]; n.end = ds[ds.length - 1];
+}
 return true;
+}
+function swxLab(l) { l = String(l || '').replace(/^\*/, '').trim(); if (/^휴/.test(l) || l === 'S') return '휴'; if (/^비/.test(l) || l === '~') return '비'; if (/^야/.test(l)) return '야'; if (/^주/.test(l)) return '주'; return l; }
+function swxDia(d) { d = String(d || '').trim().toUpperCase(); return /^[0-9A-Z]{3,8}$/.test(d) && /[0-9]/.test(d) ? d : ''; }   /* 다이아 번호만 (휴무 · 비번 같은 글자는 다이아 아님) */
+function swxSame(a, b) {
+a = a || {}; b = b || {};
+var da = swxDia(a.dia), db = swxDia(b.dia);
+if (da || db) return !!(da && db && (da === db || (typeof rsDiaSame === 'function' && rsDiaSame(da, db))));
+return swxLab(a.l) === swxLab(b.l);
 }
 function swnNext() {
 swnCur = swnQueue.shift() || null;
@@ -34089,7 +34106,7 @@ if (!swnCur) { $('swn-panel').classList.remove('active'); return; }
 var n = swnCur, days = Math.round((new Date(n.end) - new Date(n.start)) / 86400000) + 1;
 var nXr = (n.rows || []).some(function (w) { return w && w.x === 'xr'; });   /* SWAP-XR-001 */
 $('swn-body').innerHTML = (nXr ? '<div class="swn-ico">⚠️</div><div class="swn-t">근무교환 변경 알림</div>' +
-'<div class="swn-h"><b>' + esc(n.actorName || n.actorId) + '</b>님과 교환한 근무가<br>XROIS에서 바뀌었어요</div>' :
+'<div class="swn-h"><b>' + esc(n.actorName || n.actorId) + '</b>님의 XROIS 근무가<br>교환한 근무와 달라요</div>' :
 '<div class="swn-ico">🔁</div><div class="swn-t">근무교환 알림</div>' +
 '<div class="swn-h"><b>' + esc(n.actorName || n.actorId) + '</b>님께서<br>근무를 교환했어요</div>') +
 '<div class="swn-range">' + swnTxt(n.start) + (n.end !== n.start ? ' ~ ' + swnTxt(n.end) : '') + ' · ' + days + '일</div>' +
@@ -34130,6 +34147,7 @@ h += '</div>';
 }
 $('swn-body').innerHTML = '<div class="swn-t">' + (nXr2 ? '교환한 근무 · XROIS 비교' : '근무교환 전/후 비교') + '</div>' +
 '<div class="swn-h" style="font-size:16px"><b>' + esc(n.actorName || n.actorId) + '</b>님과 교환 · ' + swnTxt(n.start) + (n.end !== n.start ? '~' + swnTxt(n.end) : '') + '</div>' +
+(nXr2 ? '<div class="swn-p" style="margin:2px 0 6px;color:#c2410c;font-weight:800">아래는 <b>' + esc(n.actorName || n.actorId) + '</b>님의 근무예요 (내 근무 아님)<br>교환 = 철도비서 · XR = ' + esc(n.actorName || n.actorId) + '님 XROIS</div>' : '') +   /* SWAP-XR-002: 받는 사람이 자기 근무로 착각하지 않게 */
 '<div class="swn-wks">' + h + '</div>' +
 '<div class="swn-lg"><span><i class="k k-주 chg" style="min-width:14px;height:14px"></i>바뀐 날</span><span><i class="lg-ctx"></i>직전 · 직후 근무</span></div>' +
 (swnQueue.length ? '<div class="swn-more">알림이 ' + swnQueue.length + '개 더 있어요.</div>' : '') +
