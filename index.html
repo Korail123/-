@@ -39836,15 +39836,15 @@ return best || [x, y];
    - 못 불러오거나(인터넷 · WebGL 없음) 8초 안에 안 그려지면 예전 그림 지도(오픈스트리트맵 → Esri)로 */
 (function () {
 var V = 'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl', ST = 'https://tiles.openfreemap.org/styles/bright';
-var state = '', map = null, div = null;
+var state = '', map = null, div = null, glTry = 0, glErrAt = 0;
 function fail() { state = 'fail'; window.DNM_GL_ON = false; window.DNM_GL_WAIT = false; if (div) div.style.display = 'none'; try { dnmTiles(); } catch (e) {} }
 function start() {
 if (state) return; state = 'load'; window.DNM_GL_WAIT = true;
 var stage = document.getElementById('dnm-stage'); if (!stage) { state = 'fail'; return; }
-var t = setTimeout(function () { if (state !== 'ready') fail(); }, 15000);
+var t = 0;   /* MAP-BRIGHT-001: 늦게 그려져도 예전 그림 지도(오픈스트리트맵 · Esri)로 바꾸지 않고 밝은 지도를 계속 기다림 (사용자 요청: 항상 밝은 지도) */
 var css = document.createElement('link'); css.rel = 'stylesheet'; css.crossOrigin = 'anonymous'; css.href = V + '.css'; document.head.appendChild(css);
 var js = document.createElement('script'); js.crossOrigin = 'anonymous'; js.src = V + '.js'; js.async = true;   /* MAP-CACHE-001: 폰 저장이 되도록 CORS로 받음 */
-js.onerror = function () { clearTimeout(t); fail(); };
+js.onerror = function () { state = 'err'; glErrAt = Date.now(); try { js.remove(); } catch (e) {} if (++glTry <= 3) setTimeout(function () { if (state === 'err') { state = ''; start(); } }, 3000); };   /* MAP-BRIGHT-001: 못 받으면 3초 뒤 다시 (3번) · 그 뒤에는 노선도를 다시 볼 때 다시 시도 */
 js.onload = function () {
 if (state === 'fail') return;   /* MAP-FLIP-001: 늦게 도착하면 무시(지도가 두 번 바뀌지 않게) */
 try {
@@ -39889,7 +39889,7 @@ var key = c.center[0].toFixed(7) + ',' + c.center[1].toFixed(7) + ',' + c.zoom.t
 div.style.display = c.zoom < 6 ? 'none' : '';
 try { if (DNM.W !== lw || DNM.H !== lh) { lw = DNM.W; lh = DNM.H; map.resize(); } map.jumpTo(c); if (map.redraw) map.redraw(); div.style.transform = ''; rk = DNM.k; rtx = DNM.tx; rty = DNM.ty; } catch (e) {}
 }
-window.dnmGlSync = function () { if (!state) start(); else sync(); };
+window.dnmGlSync = function () { if (state === 'err' && glTry > 3 && Date.now() - glErrAt > 10000) { glTry = 0; state = ''; } if (!state) start(); else sync(); };
 try { ['https://tiles.openfreemap.org', 'https://cdn.jsdelivr.net'].forEach(function (h) { var pc = document.createElement('link'); pc.rel = 'preconnect'; pc.href = h; pc.crossOrigin = ''; document.head.appendChild(pc); }); } catch (e) {}   /* MAP-PINCH-001: 지도 서버와 미리 연결 */
 setTimeout(function () { try { if (state) return; var sl = document.createElement('link'); sl.rel = 'prefetch'; sl.href = ST; sl.crossOrigin = ''; document.head.appendChild(sl); var l = document.createElement('link'); l.rel = 'prefetch'; l.as = 'script'; l.href = V + '.js'; document.head.appendChild(l); var c = document.createElement('link'); c.rel = 'prefetch'; c.as = 'style'; c.href = V + '.css'; document.head.appendChild(c); } catch (e) {} }, 8000);   /* MAP-FLIP-001: 앱이 한가할 때 지도 프로그램을 미리 받아 둠 → 노선도를 처음 열 때 빨리 뜸 */
 })();
@@ -41769,7 +41769,7 @@ html body #tv-panel .tv-table td.g-status{white-space:normal!important;word-brea
 </div></div>
 <script id="tv-js">/* TEAM-VIEW-001: 기존 다른 조 근무표 받기(gfLoadTeam · getTeamSnapshot)와 같은 계산(gfDay · rsGroupCalendarDuty)을 그대로 씀 — 새 저장 키 · 서버 변경 없음 */
 (function () {
-var tvTeam = '', tvStart = null, WK = ['일', '월', '화', '수', '목', '금', '토'];
+var tvTeam = '', tvStart = null, tvRows = [], WK = ['일', '월', '화', '수', '목', '금', '토'];
 function E(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function teams() { var mine = ''; try { mine = myTeam(); } catch (e) {} var l = RS_TEAMS.slice(); if (mine && l.indexOf(mine) > 0) { l.splice(l.indexOf(mine), 1); l.unshift(mine); } return l; }
 function days() { var o = []; for (var i = 0; i < 7; i++) { var d = new Date(tvStart.getFullYear(), tvStart.getMonth(), tvStart.getDate() + i); o.push({ y: d.getFullYear(), m: d.getMonth(), d: d.getDate(), dow: d.getDay(), key: getDateKey(d.getFullYear(), d.getMonth(), d.getDate()) }); } return o; }
@@ -41793,7 +41793,8 @@ if (!ms.length) { wrap.innerHTML = '<div class="tv-msg">이 조에 등록된 사
 var me = (getCurrentUser() || {}).employeeId, tk = todayKeyKST();
 ms.sort(function (x, y) { if (String(x.employeeId) === String(me)) return -1; if (String(y.employeeId) === String(me)) return 1; return String(x.name || '').localeCompare(String(y.name || ''), 'ko'); });
 var h = '<table class="tv-table"><colgroup><col class="c-nm">' + ds.map(function () { return '<col>'; }).join('') + '</colgroup><thead><tr><th class="nm">이름</th>' + ds.map(function (d) { return '<th class="' + (d.dow === 0 ? 'sun' : d.dow === 6 ? 'sat' : '') + (d.key === tk ? ' td' : '') + '">' + WK[d.dow] + '<b>' + d.d + '</b></th>'; }).join('') + '</tr></thead><tbody>';
-ms.forEach(function (m) {
+tvRows = ms;
+ms.forEach(function (m, mi) {
 h += '<tr' + (String(m.employeeId) === String(me) ? ' class="me"' : '') + '><td class="nm">' + E(m.name || '') + '</td>';
 ds.forEach(function (d) {
 var info = null, txt = '-', cls = '';
@@ -41801,7 +41802,7 @@ try { info = gfDay(m, d.key); } catch (e) {}
 if (info && (info.label || info.type || info.status)) {
 try { txt = rsGroupCalendarDuty(info, d.key, m) || '-'; cls = rsDutyCls(rsGroupCode(info, d.key, m), 'g').trim(); } catch (e) { txt = String(info.label || '-'); }
 }
-h += '<td class="' + cls + (d.key === tk ? ' td' : '') + '">' + E(txt) + '</td>';
+h += '<td class="' + cls + (d.key === tk ? ' td' : '') + '" onclick="tvCell(' + mi + ',\'' + d.key + '\')">' + E(txt) + '</td>';   /* TV-CELL-001 */
 });
 h += '</tr>';
 });
@@ -41809,6 +41810,19 @@ wrap.innerHTML = h + '</tbody></table>'; cnt.textContent = teamLabel(want) + ' �
 });
 }
 window.openTeamView = function () { try { tvTeam = myTeam() || RS_TEAMS[0]; } catch (e) { tvTeam = RS_TEAMS[0]; } tvStart = (typeof groupWeekStart !== 'undefined' && groupWeekStart) ? new Date(groupWeekStart.getTime()) : thisWeekStart(); var p = document.getElementById('tv-panel'); if (p) p.classList.add('active'); render(); };
+window.tvCell = function (mi, key) {   /* TV-CELL-001: 칸을 누르면 근무그룹 칸과 같은 다이아 상세 · 행로표 팝업 (그 조 다이아표로) */
+var m = tvRows[mi]; if (!m) return;
+var mine = ''; try { mine = myTeam(); } catch (e) {}
+var T = (m.team && m.team !== mine && typeof gfTeams !== 'undefined') ? gfTeams[m.team] : null;
+var prev = snapShiftKey(key, -1), days = {};
+[prev, key].forEach(function (k) { try { days[k] = gfDay(m, k); } catch (e) {} });
+var keepRows = groupRows, keepData = groupData, keepSel = groupSelKey, keepDia = diaList, keepSw = swapOther, keepOv = rsRulesTeamOverride, oRender = renderGroupTable;
+groupRows = [{ employeeId: m.employeeId, name: m.name, days: days }];
+window.renderGroupTable = renderGroupTable = function () {};
+if (T) { diaList = T.dia || []; swapOther = T; rsRulesTeamOverride = T.team; }
+try { openGroupInfo(0, key); } catch (e) { try { showToast('다이아 정보를 열 수 없어요.'); } catch (x) {} }
+finally { window.renderGroupTable = renderGroupTable = oRender; groupRows = keepRows; groupData = keepData; groupSelKey = keepSel; diaList = keepDia; swapOther = keepSw; rsRulesTeamOverride = keepOv; }
+};
 window.tvClose = function () { var p = document.getElementById('tv-panel'); if (p) p.classList.remove('active'); };
 window.tvPick = function (t) { tvTeam = t; render(); };
 window.tvShift = function (n) { tvStart = new Date(tvStart.getFullYear(), tvStart.getMonth(), tvStart.getDate() + n); render(); };
@@ -41816,6 +41830,7 @@ try { if (typeof attachSwipe === 'function') attachSwipe(document.getElementById
 try { var ob = closeTopOverlayForBack; closeTopOverlayForBack = function () { var p = document.getElementById('tv-panel'); if (p && p.classList.contains('active')) { tvClose(); return true; } return ob.apply(this, arguments); }; } catch (e) {}
 })();
 </script>
+<style id="tv-cell-css">/* TV-CELL-001 */ html body #tv-panel .tv-table tbody td:not(.nm){cursor:pointer} html body #tv-panel .tv-table tbody td:not(.nm):active{filter:brightness(.92)} body:has(#tv-panel.active) #group-info-panel{z-index:11700!important} body:has(#tv-panel.active) .route-viewer{z-index:11800!important}</style>
 <style id="cmp-vt-mini">/* CMP-VT-002: 근무표 비교 표/달력 고르기 — 조회한 뒤에만, 메인화면 MY · 근무 · 편의 탭처럼 작게 (사용자 요청) */
 html body #group-compare-panel .cmp-vt{display:flex!important;gap:3px;width:150px;margin:0 auto 8px!important;padding:3px!important;border-radius:11px!important;background:#eef2f7!important}
 html body #group-compare-panel .cmp-vt button{flex:1;height:28px!important;border-radius:8px!important;font-size:13px!important;color:#667085!important;opacity:1!important;background:transparent!important}
