@@ -384,6 +384,9 @@ html:not(.rs-early-dark):not(.ui-dark):not(.wbg-night) #app-splash .sp-hole{back
 #app-splash .sp-tr-s{position:absolute;left:0;right:0;top:calc(50% - 34px);text-align:center;font-size:13px;font-weight:700;color:#5b6b82;opacity:0;animation:spTrT .5s 1.5s both}
 #app-splash .sp-tr-n{position:absolute;left:0;right:0;top:calc(50% + 40px);text-align:center;font-size:11px;font-weight:800;color:#8a99ae;letter-spacing:.5px;opacity:0;animation:spTrT .4s .5s both}
 @keyframes spTrRun{to{left:110%}}
+#app-splash .sp-sign{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 6px;border-radius:7px;background:#0c0f15;box-shadow:inset 0 0 0 2px #2a3140,0 4px 12px rgba(10,20,40,.22);font-size:13px;font-weight:800;letter-spacing:.2px;color:#ffb020;text-shadow:0 0 6px rgba(255,176,32,.55);white-space:nowrap}
+#app-splash .sp-sign b{padding:2px 7px;border-radius:4px;background:var(--sgc,#2f6fd6);color:#fff;text-shadow:none;font-size:11.5px}
+#app-splash .sp-sign i{font-style:normal;color:#ffd04a}
 @keyframes spTrWind{30%{opacity:1}100%{opacity:0;transform:translateX(220px)}}
 @keyframes spTrT{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 #app-splash .sp-bd-b{position:absolute;left:50%;top:50%;width:300px;margin:-80px 0 0 -150px;background:#0c0f15;border-radius:12px;padding:14px 10px;box-shadow:inset 0 0 0 2px #2a3140,0 10px 26px rgba(10,20,40,.25)}
@@ -1213,6 +1216,19 @@ if (sv) sv.innerHTML = '<defs><linearGradient id="spTrG" x1="0" x2="0" y1="0" y2
 '<g fill="#26344d">' + win + (hs ? '<path d="M352 14c20 2 42 8 62 16h-62z"/>' : '<path d="M404 12h22c4 3 7 7 8 12h-30z"/>') + '</g><g stroke="#9fb0c8"><path d="M104 9v31M204 9v31M304 9v31"/></g>' +
 '<g fill="#26344d"><circle cx="30" cy="41" r="3"/><circle cx="80" cy="41" r="3"/><circle cx="130" cy="41" r="3"/><circle cx="180" cy="41" r="3"/><circle cx="230" cy="41" r="3"/><circle cx="280" cy="41" r="3"/><circle cx="330" cy="41" r="3"/><circle cx="380" cy="41" r="3"/></g>';
 var tn = document.getElementById('sp-tr-n'); if (tn) tn.textContent = tr[0];
+/* LDFX-005: 열차 종류에 맞는 행선표지 (실제 운행 구간 중 하나 · 가는 방향에 맞춰 출발 → 도착) */
+var SP_ROUTES = { 'KTX-이음': [['청량리', '안동'], ['청량리', '부전'], ['서울', '강릉']], 'KTX-산천': [['서울', '부산'], ['용산', '목포'], ['서울', '진주'], ['용산', '여수EXPO']], 'SRT': [['수서', '부산'], ['수서', '목포']],
+  'KTX-청룡': [['서울', '부산'], ['용산', '광주송정']], 'KTX-적룡': [['서울', '부산'], ['용산', '광주송정']], 'ITX-새마을': [['서울', '부산'], ['용산', '익산']], 'ITX-마음': [['서울', '대전'], ['용산', '목포']], '새마을호': [['서울', '부산'], ['용산', '익산']],
+  'KTX': [['서울', '부산']], 'ITX-청춘': [['용산', '춘천']], '무궁화': [['서울', '부산'], ['청량리', '안동']] };
+var SP_COL = { 'SRT': '#5b2a86', 'ITX-새마을': '#c8102e', 'ITX-마음': '#1d7f6e', '새마을호': '#c8102e', 'ITX-청춘': '#2ba14b', '무궁화': '#d2691e', 'KTX-이음': '#2f6fd6', 'KTX-청룡': '#13306b', 'KTX-적룡': '#9b1c1c' };
+function spSign(name, rtl) {
+var rs = SP_ROUTES[name] || [['서울', '부산']], r = rs[Math.floor(Math.random() * rs.length)], a = rtl ? r[1] : r[0], b = rtl ? r[0] : r[1];
+if (!tn) return;
+tn.innerHTML = '<span class="sp-sign" style="--sgc:' + (SP_COL[name] || '#1f4e9c') + '"><b></b><span></span></span>';
+tn.querySelector('b').textContent = name; tn.querySelector('span span').textContent = a + ' → ' + b;
+tn.style.letterSpacing = '0';
+}
+spSign(tr[0], false);
 (function () {   /* LDFX-004: 메인화면 '열차 통과'와 같은 실사 열차 그림(원본 해상도)으로 — 그림을 못 찾으면 위 그림 그대로 */
   var tries = 0, H = 36;
   function go() {
@@ -1226,8 +1242,9 @@ var tn = document.getElementById('sp-tr-n'); if (tn) tn.textContent = tr[0];
       var w = Math.round(H * (im.naturalWidth || nw) / (im.naturalHeight || nh || 1)), vw = window.innerWidth || 400, left = pick.getAttribute('data-front') === 'left';
       im.style.cssText = 'position:absolute;left:0;top:calc(50% + 22px - ' + H + 'px);height:' + H + 'px;width:' + w + 'px;max-width:none;image-rendering:auto;filter:drop-shadow(0 2px 2px rgba(15,61,117,.28));will-change:transform;transform:translate3d(' + (-w) + 'px,0,0)';
       box.appendChild(im); if (sv) sv.style.display = 'none';
-      if (tn) tn.textContent = pick.getAttribute('data-name') || tr[0];
-      var dur = 1500, x0 = left ? vw : -w, x1 = left ? -w : vw;   /* 앞이 왼쪽인 열차(새마을호)는 오른쪽에서 왼쪽으로 — 글자가 뒤집히지 않게 */
+      var rtl = left ? true : Math.random() < 0.5;   /* LDFX-005: 왼쪽 ↔ 오른쪽 랜덤 (앞머리가 한쪽뿐인 새마을호는 오른쪽 → 왼쪽만 — 그림을 뒤집으면 글자가 뒤집힘) */
+      spSign(pick.getAttribute('data-name') || tr[0], rtl);
+      var dur = 1500, x0 = rtl ? vw : -w, x1 = rtl ? -w : vw;
       im.style.transform = 'translate3d(' + x0 + 'px,0,0)';
       try { im.animate([{ transform: 'translate3d(' + x0 + 'px,0,0)' }, { transform: 'translate3d(' + x1 + 'px,0,0)' }], { duration: dur, easing: 'cubic-bezier(.3,.05,.3,1)', fill: 'forwards' }); } catch (e) { im.style.transform = 'translate3d(' + x1 + 'px,0,0)'; }
       MIN_MS = Math.max(MIN_MS, (Date.now() - t0) + dur + 250);
