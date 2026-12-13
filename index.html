@@ -25694,6 +25694,34 @@ var mt = String(meta && meta.type || ''); if (mt) return mt === '야' ? pd : '';
 var a = parseHM(i.start), b = parseHM(i.end); return (!isNaN(a) && !isNaN(b) && b < a) ? pd : '';
 } catch (e) { return ''; }
 }
+/* SWAP-XR-001 (사용자 요청 2026-12-13): 철도비서에서 교환한 날이 XROIS에서 다르게 바뀌어 있으면 교환 상대에게 알림 팝업
+   · 기존 근무교환 알림(swapNotice)으로 보냄 · 줄마다 x:'xr' 표시 · 같은 날 같은 값은 한 번만 · 교환 상대 이름 표시는 그대로 */
+function xrLab(v) { v = xrNorm(v); return v === '~' || v === '-' ? '비' : v === 'S' ? '휴' : v === 'X' ? 'X' : ''; }
+function xrSwapNotify(emp, uniq, today) {
+var sentK = 'rs_xr_swapnote_' + emp, sent = {}; try { sent = JSON.parse(localStorage.getItem(sentK) || '{}') || {}; } catch (e) {}
+var byP = {};
+Object.keys(uniq || {}).forEach(function (k) {
+if (k < today) return;
+var ov = xrMyOverride(emp, k); if (!ov || !String(ov[5] || '').trim()) return;   /* 교환한 날만 */
+var x = uniq[k], xd = xrNorm(x.dia), off = String(x.off || '').trim();
+var myDia = xrNorm(ov[2] || ''), myLab = '';
+try { myLab = swapDutyLabel(rsDayInfo(k)); } catch (e) {}
+var xLab = /^[0-9A-Z]{3,8}$/.test(xd) ? '' : (off || xrLab(xd));
+var same = myDia ? (myDia === xd || (typeof rsDiaSame === 'function' && rsDiaSame(myDia, xd))) : (!!xLab && (xLab === myLab || (xLab === '휴' && /^휴/.test(myLab)) || (xLab === '비' && /^비/.test(myLab))));
+if (same || (!xd && !off)) return;
+var sig = k + '|' + xd + '|' + off; if (sent[sig]) return;
+var aLab = xLab; if (!aLab) { var mt = ''; try { var mm = diaByNumber(xd); mt = String(mm && mm.type || ''); } catch (e) {} aLab = mt || (function () { var a = parseHM(x.start), b = parseHM(x.end); return (!isNaN(a) && !isNaN(b) && b < a) ? '야' : '주'; })(); }
+var pid = String(ov[5]).trim();
+(byP[pid] = byP[pid] || []).push({ d: k, before: { l: myLab || '-', dia: myDia }, after: { l: aLab, dia: /^[0-9A-Z]{3,8}$/.test(xd) ? xd : '' }, x: 'xr', sig: sig });
+});
+var u = getCurrentUser() || {};
+Object.keys(byP).forEach(function (pid) {
+var rows = byP[pid].sort(function (a, b) { return a.d < b.d ? -1 : 1; }).slice(0, 31);
+api({ action: 'swapNotice', op: 'add', employeeId: u.employeeId, token: u.token, targetEmployeeId: pid, start: rows[0].d, end: rows[rows.length - 1].d, rows: rows.map(function (r) { return { d: r.d, before: r.before, after: r.after, x: 'xr' }; }) }, function (r) {
+if (r && r.success) { rows.forEach(function (w) { sent[w.sig] = 1; }); try { localStorage.setItem(sentK, JSON.stringify(sent)); } catch (e) {} }
+});
+});
+}
 function xrSyncFlush(emp, rows) {
 if (!rows || !rows.length) return;
 var loc = ensureLocal(emp), ks = {}; rows.forEach(function (r) { ks[r[0]] = 1; });
@@ -25779,6 +25807,7 @@ kept = xrGet('kept', {}); Object.keys(kept).forEach(function (k) { if (k < today
 /* XROIS-PAST-001: 지난 날짜의 다이아 정보 · 승무원 정보는 지우지 않고 보관 (저장공간이 모자라면 xrPut이 다시 받을 수 있는 캐시부터 정리) */
 xrPut('seen', seen); xrPut('info', info); xrPut('roster', roster);
 try { xrSyncFlush(emp, xrRows); } catch (e) {}   /* XR-SYNC-001 */
+try { xrSwapNotify(emp, uniq, today); } catch (e) {}   /* SWAP-XR-001 */
 if (lvN.add || lvN.del) { xrLeaveReg(emp, lvReg); try { loadMyMonth(); } catch (e) {} showToast('XROIS 휴가를 근무표에 ' + (lvN.add ? lvN.add + '일 넣었' : '') + (lvN.add && lvN.del ? '고 ' : '') + (lvN.del ? lvN.del + '일 지웠' : '') + '어요.'); } else if (Object.keys(lvReg).length) xrLeaveReg(emp, lvReg);   /* XR-LEAVE-001 */
 try { xrStampRouteTimes(); } catch (e) {}
 var m2 = xrGet('meta', {}); m2.rosterAt = stampNow(); xrPut('meta', m2);
@@ -33923,17 +33952,20 @@ function swnNext() {
 swnCur = swnQueue.shift() || null;
 if (!swnCur) { $('swn-panel').classList.remove('active'); return; }
 var n = swnCur, days = Math.round((new Date(n.end) - new Date(n.start)) / 86400000) + 1;
-$('swn-body').innerHTML = '<div class="swn-ico">🔁</div><div class="swn-t">근무교환 알림</div>' +
-'<div class="swn-h"><b>' + esc(n.actorName || n.actorId) + '</b>님께서<br>근무를 교환했어요</div>' +
+var nXr = (n.rows || []).some(function (w) { return w && w.x === 'xr'; });   /* SWAP-XR-001 */
+$('swn-body').innerHTML = (nXr ? '<div class="swn-ico">⚠️</div><div class="swn-t">근무교환 변경 알림</div>' +
+'<div class="swn-h"><b>' + esc(n.actorName || n.actorId) + '</b>님과 교환한 근무가<br>XROIS에서 바뀌었어요</div>' :
+'<div class="swn-ico">🔁</div><div class="swn-t">근무교환 알림</div>' +
+'<div class="swn-h"><b>' + esc(n.actorName || n.actorId) + '</b>님께서<br>근무를 교환했어요</div>') +
 '<div class="swn-range">' + swnTxt(n.start) + (n.end !== n.start ? ' ~ ' + swnTxt(n.end) : '') + ' · ' + days + '일</div>' +
-'<div class="swn-p" style="margin-top:8px">교환 전/후를 비교해서 확인하시겠습니까?</div>' +
+'<div class="swn-p" style="margin-top:8px">' + (nXr ? '교환한 근무와 XROIS 근무를 비교해서 확인하시겠습니까?' : '교환 전/후를 비교해서 확인하시겠습니까?') + '</div>' +
 '<div class="swn-btns"><button type="button" onclick="swnLater()">나중에</button><button type="button" class="pri" onclick="swnCompare()">확인하기</button></div>';
 $('swn-panel').classList.add('active');
 }
 function swnChip(x) { x = x || {}; var l = String(x.l || '-'); return '<span class="swn-c"><i class="k-' + esc(l) + '">' + esc(l) + '</i>' + (x.dia ? '<small>' + esc(x.dia) + '</small>' : '') + '</span>'; }
 function swnCompare() {
 var n = swnCur; if (!n) return;
-var rows = (n.rows || []).slice(), map = {};
+var rows = (n.rows || []).slice(), map = {}, nXr2 = rows.some(function (w) { return w && w.x === 'xr'; });
 rows.forEach(function (w) { map[w.d] = w; });
 var me = (getCurrentUser() || {}).employeeId;
 [-2, -1].map(function (x) { return swnShift(n.start, x); }).concat([1, 2].map(function (x) { return swnShift(n.end, x); })).forEach(function (k) {
@@ -33952,7 +33984,7 @@ var inR = k >= n.start && k <= n.end;
 return '<span class="hd' + (j === 0 ? ' sun' : j === 6 ? ' sat' : '') + (inR ? ' in' : '') + '">' + (+k.slice(8)) + '<br>' + NM[j] + '</span>';
 }).join('');
 ['before', 'after'].forEach(function (side, si) {
-h += '<span class="rl' + (si ? ' a' : '') + '">' + (si ? '후' : '전') + '</span>' + days.map(function (k) {
+h += '<span class="rl' + (si ? ' a' : '') + '">' + (nXr2 ? (si ? 'XR' : '교환') : (si ? '후' : '전')) + '</span>' + days.map(function (k) {
 var w = map[k];
 if (!w || k < first || k > last) return '<span class="nd">·</span>';
 var x = w[side] || {}, l = String(x.l || '-'), chg = !w.ctx && si && ((w.before || {}).l !== (w.after || {}).l || (w.before || {}).dia !== (w.after || {}).dia);
@@ -33961,7 +33993,7 @@ return '<span class="cl' + (w.ctx ? ' ctx' : '') + '"><i class="k k-' + esc(l) +
 });
 h += '</div>';
 }
-$('swn-body').innerHTML = '<div class="swn-t">근무교환 전/후 비교</div>' +
+$('swn-body').innerHTML = '<div class="swn-t">' + (nXr2 ? '교환한 근무 · XROIS 비교' : '근무교환 전/후 비교') + '</div>' +
 '<div class="swn-h" style="font-size:16px"><b>' + esc(n.actorName || n.actorId) + '</b>님과 교환 · ' + swnTxt(n.start) + (n.end !== n.start ? '~' + swnTxt(n.end) : '') + '</div>' +
 '<div class="swn-wks">' + h + '</div>' +
 '<div class="swn-lg"><span><i class="k k-주 chg" style="min-width:14px;height:14px"></i>바뀐 날</span><span><i class="lg-ctx"></i>직전 · 직후 근무</span></div>' +
