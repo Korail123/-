@@ -13591,17 +13591,8 @@ if (dd) data[k] = dd;
 });
 return data;
 }
-function matesChips() {
-var box = $('mt-mate-box'), meId = String((getCurrentUser() || {}).employeeId || '');
-var mems = matesMembers();
-if (!mems.length) { box.innerHTML = '<div class="mt-empty">근무표를 먼저 불러와 주세요.</div>'; return; }
-if (!MT.mate) { var other = mems.filter(function (z) { return String(z.employeeId) !== meId; })[0]; MT.mate = String((other || mems[0]).employeeId); }
-box.innerHTML = mems.map(function (z) {
-var id = String(z.employeeId);
-return '<button type="button" class="mt-chip' + (id === MT.mate ? ' on' : '') + '" onclick="matesPickMate(' + jsArg(id) + ')">' + esc(String(z.name || id)) + (id === meId ? ' (나)' : '') + '</button>';
-}).join('');
-}
-function matesPickMate(id) { MT.mate = String(id); MT.sel = ''; matesChips(); matesRender(); }
+/* DEDUP-001: 같은 이름 matesChips 중복 정의 정리(사용 안 되던 쪽 삭제) */
+/* DEDUP-001: 같은 이름 matesPickMate 중복 정의 정리(사용 안 되던 쪽 삭제) */
 function matesToneCls(code) { var t = toneOf(code); return t === 'day' ? 'd' : (t === 'night' || code === '비' || code === 'X') ? 'n' : 'o'; }
 function matesRender() {
 $('mt-month').textContent = MT.y + '년 ' + (MT.m + 1) + '월';
@@ -19448,10 +19439,7 @@ nxShowRing([nxTestItem()], true);
 function nxPushTestNow() {
 sendBackgroundPushTest('nx');
 }
-function todayKeyKST() {
-var t = todayKST();
-return getDateKey(t.y, t.m, t.d);
-}
+/* DEDUP-001: 같은 이름 todayKeyKST 중복 정의 정리(사용 안 되던 쪽 삭제) */
 function nxShowRing(items, isTest) {
 nxShowing = isTest ? [] : items.slice();
 $('nx-ring-panel').removeAttribute('data-login');
@@ -30552,48 +30540,7 @@ setTimeout(function () { try { mmApply(); if (window.mmFitLabels) mmFitLabels();
 .wxa .moon{animation:wxPulse 4s ease-in-out infinite;transform-origin:50px 50px}
 @media (prefers-reduced-motion: reduce){.wxa *{animation:none!important}.wxa .drop,.wxa .flake{opacity:1}}
 </style>
-<script id="wx-anim-js">function wxAnimSvg(kind, desc, w) {
-var ph = typeof wxPhase === 'function' ? wxPhase() : 'day', night = ph === 'dusk' || ph === 'night';
-var N = night ? '#eaf2ff' : '#0d3262', F = night ? 'rgba(255,255,255,.14)' : '#dcebfb', A = night ? '#7cc8ff' : '#1e9cf0';
-function sun(cx, cy, sc) {
-var rays = ''; for (var i = 0; i < 8; i++) { var a = i * Math.PI / 4; rays += '<line x1="' + (50 + Math.cos(a) * 24).toFixed(1) + '" y1="' + (50 + Math.sin(a) * 24).toFixed(1) + '" x2="' + (50 + Math.cos(a) * 33).toFixed(1) + '" y2="' + (50 + Math.sin(a) * 33).toFixed(1) + '"/>'; }
-return '<g transform="translate(' + (cx - 50 * sc).toFixed(1) + ' ' + (cy - 50 * sc).toFixed(1) + ') scale(' + sc + ')"><g class="sun-rays" stroke="' + A + '" stroke-width="5" stroke-linecap="round">' + rays + '</g>' +
-'<circle class="sun-core" cx="50" cy="50" r="15" fill="none" stroke="' + A + '" stroke-width="5"/></g>';
-}
-function moon(cx, cy, sc) {
-return '<g transform="translate(' + (cx - 50 * sc).toFixed(1) + ' ' + (cy - 50 * sc).toFixed(1) + ') scale(' + sc + ')"><g class="moon"><path d="M58 22a28 28 0 1 0 22 42a23 23 0 1 1-22-42z" fill="' + F + '" stroke="' + A + '" stroke-width="5" stroke-linejoin="round"/></g>' +
-'<path class="star" d="M22 24l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="' + A + '"/><path class="star" d="M84 30l1.5 3.5 3.5 1.5-3.5 1.5L84 40l-1.5-3.5L79 35l3.5-1.5z" fill="' + A + '" style="animation-delay:1s"/></g>';
-}
-function cloud(cls, x, y, sc) {
-return '<g class="' + cls + '"><g transform="translate(' + x + ' ' + y + ') scale(' + sc + ')"><path d="M24 64h48a15 15 0 0 0 1-30a21 21 0 0 0-40-5a15 15 0 0 0-9 35z" fill="' + F + '" stroke="' + N + '" stroke-width="4.5" stroke-linejoin="round"/></g></g>';
-}
-function rain(n, heavy) {
-var o = '', xs = [36, 50, 64, 43, 57, 71, 29];
-for (var i = 0; i < n; i++) o += '<line class="drop" x1="' + xs[i] + '" y1="70" x2="' + (xs[i] - 3) + '" y2="' + (heavy ? 79 : 77) + '" stroke="' + A + '" stroke-width="4.5" stroke-linecap="round" style="animation-delay:' + (i * 0.18).toFixed(2) + 's;animation-duration:' + (heavy ? 0.75 : 1.05) + 's"/>';
-return o;
-}
-function drizzle() {
-var o = '', xs = [38, 52, 66];
-for (var i = 0; i < 3; i++) o += '<path class="drop" d="M' + xs[i] + ' 70c-2.6 3.4-3.6 5.4-3.6 7a3.6 3.6 0 0 0 7.2 0c0-1.6-1-3.6-3.6-7z" fill="' + A + '" style="animation-delay:' + (i * 0.35).toFixed(2) + 's;animation-duration:1.4s"/>';
-return o;
-}
-function flakes() {
-var o = '', xs = [38, 56, 47, 66];
-for (var i = 0; i < 4; i++) o += '<g class="flake" style="animation-delay:' + (i * 0.7).toFixed(2) + 's"><g stroke="' + A + '" stroke-width="3.2" stroke-linecap="round" transform="translate(' + xs[i] + ' 74)"><line x1="0" y1="-5" x2="0" y2="5"/><line x1="-4.3" y1="-2.5" x2="4.3" y2="2.5"/><line x1="-4.3" y1="2.5" x2="4.3" y2="-2.5"/></g></g>';
-return o;
-}
-var g = '';
-if (kind === '맑음') g = night ? moon(50, 50, 1) : sun(50, 50, 1);
-else if (kind === '구름조금') g = (night ? moon(36, 34, .62) : sun(36, 34, .62)) + cloud('cl-a', 8, 10, .95);
-else if (kind === '흐림') g = cloud('cl-a', 2, 2, 1);
-else if (kind === '안개') g = cloud('cl-a', 2, -8, 1) + '<g stroke="' + A + '" stroke-width="4.5" stroke-linecap="round"><line class="fog" x1="24" y1="72" x2="76" y2="72"/><line class="fog" x1="30" y1="82" x2="80" y2="82" style="animation-delay:1.2s"/></g>';
-else if (kind === '이슬비') g = cloud('cl-a', 2, -8, 1) + drizzle();
-else if (kind === '비') { var heavy = /강한/.test(desc || ''); g = cloud('cl-a', 2, -8, 1) + rain(heavy ? 6 : 4, heavy); }
-else if (kind === '눈') g = cloud('cl-a', 2, -8, 1) + flakes();
-else if (kind === '뇌우') g = cloud('cl-a', 2, -8, 1) + '<path class="bolt" d="M54 62L44 78h8l-4 13 12-17h-8l5-12z" fill="' + A + '" stroke="' + A + '" stroke-width="2" stroke-linejoin="round"/>';
-else g = cloud('cl-a', 2, 2, 1);
-return '<svg class="wxa" viewBox="0 0 100 100" aria-hidden="true">' + g + '</svg>';
-}
+<script id="wx-anim-js">/* DEDUP-001: 같은 이름 wxAnimSvg 중복 정의 정리(사용 안 되던 쪽 삭제) */
 </script>
 <style id="wx-phase-ui">html body #main-section .mm-cn-track > .mm-cv.c1{transition:background .8s ease,color .8s ease}
 html body #main-section .mm-cn-track > .mm-cv.c1.ph-dawn{background:radial-gradient(circle at 86% 18%,rgba(255,244,214,.95) 0,rgba(255,244,214,0) 34%),linear-gradient(180deg,#f4c3cf 0%,#e6cfe9 45%,#cddcf6 100%)!important;color:#2b2f55}
@@ -30925,7 +30872,7 @@ html.ui-dark body #pattern-section #pattern-list > .dia-item:not(.selected){back
 <script id="leader-team-js">/* ============ 팀장조: 순서표 없이 XROIS 개인승무근무표의 날짜별 근무로 근무표를 채움 ============
 XROIS 다이아 칸: 숫자·영문 다이아 → 주/야 (다이아 표에 있으면 그 구분, 없으면 퇴근이 출근보다 빠르면 야간)
 'S' 휴무 · '~' 비번 · 'X' X · 그 밖의 글자(연차 등)는 그대로 */
-function rsIsLeaderTeam() { try { return (typeof curTeam === 'function' ? curTeam() : myTeam()) === '팀장조'; } catch (e) { return false; } }
+/* DEDUP-001: 같은 이름 rsIsLeaderTeam 중복 정의 정리(사용 안 되던 쪽 삭제) */
 /* 팀장조 방식 플래그(RS_LEADER_XROIS_ONLY) · rsLeaderXrOnly()는 메인 스크립트(근무구분 글자 함수 옆)에 있음 */
 function rsLeaderDay(dateKey) {
 var x = null; try { x = xrGet('info', {})[dateKey]; } catch (e) {}
@@ -31379,7 +31326,7 @@ rsSendWorkStart(d);
 var oDay = snapDayWithAuto;
 window.snapDayWithAuto = snapDayWithAuto = function (dateKey, mb, dia, ovMap) {
 var ws = rsWorkStartOf(mb);
-if (ws && String(dateKey) < ws) return snapEmptyDay();
+if (ws && String(dateKey) < ws) { var wov = ovMap && mb ? ovMap[mb.employeeId + '|' + dateKey] : null; if (!(wov && typeof vacKeyOfOv === 'function' && vacKeyOfOv(wov))) return snapEmptyDay(); }   /* VAC-DATES-002: 근무 시작일 전 휴가 기록은 달력에도 */
 return oDay.apply(this, arguments);
 };
 var synced = '';
@@ -31617,7 +31564,7 @@ var EUM = 'data:image/webp;base64,UklGRthFAwBXRUJQVlA4WAoAAAAQAAAAsxsAywAAQUxQSE
 var apkOnce = false, N = 8, cur = 0, team = '', src = 'mix', seqPick = '', timers = [], shownFor = '', teamSeq = 0, seqPoll = null;
 var TEAMS = ['1종조', '2종조', '디젤조', '부기관사조', '지부조', '팀장조'];
 var TITLES = ['환영', '① 근무조 선택', '② 표현방식 선택', '③ 근무표 방식', '④ XROIS 연동', '⑤ 알림설정', '⑥ 앱 설치', '⑦ 환경설정'];
-var TODO = [['근무조 선택', '내 조 순서표로 근무표 · 근무그룹 맞추기'], ['표현방식 선택', '주·야·비·휴 / 일근·박·가일·S'], ['XROIS에 의존 / 철도비서+XROIS', '근무표를 만드는 방식 고르기'], ['XROIS 연동', '실제 다이아 · 근무시간 자동 반영'], ['알림설정', '운휴 · 통과·도착 · 출근·출무 알림'], ['앱 설치', '아이폰 · 갤럭시 홈 화면에 추가'], ['환경설정', '공지 · 건의 · 사용가이드 · 배경효과 · 아이콘']];
+var TODO = [['근무조 선택', '내 조 순서표로 근무표 · 근무그룹 맞추기'], ['표현방식 선택', '주·야·비·휴 / 일근·박·가일·S'], ['XROIS / 철도비서+XROIS', '근무표를 만드는 방식 고르기'], ['XROIS 연동', '실제 다이아 · 근무시간 자동 반영'], ['알림설정', '운휴 · 통과·도착 · 출근·출무 알림'], ['앱 설치', '아이폰 · 갤럭시 홈 화면에 추가'], ['환경설정', '공지 · 건의 · 사용가이드 · 배경효과 · 아이콘']];
 var ALARMS = [['nx', '열차 운휴 알림'], ['pass', '열차 통과 · 도착 알림'], ['perm', '출근 · 출무 알림']];
 function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function el(id) { return document.getElementById(id); }
