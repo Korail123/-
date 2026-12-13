@@ -8139,7 +8139,7 @@ if (ctone === 'off' && !isStatus && diaNo) { ctone = (typeof parseHM === 'functi
 var kindTxt = workType || (!isStatus && rsLeaderFull(info.label, diaNo)) || ({ '주': '주간', '야': '야간', '비': '비번', '휴': '휴무' }[info.label] || (isStatus ? String(info.status || info.label) : info.label));
 var ddDawn = ctone === 'night' && !/^(야|X)$/i.test(String(info.label || '').trim()) && !/야간/.test(lbTxt) && (info.label === '비' || info.label === '비번' || /비번/.test(lbTxt) || !!info.nightCarryover);   /* CARD-TONE-001: 비번 = 새벽 */
 var cv = '<div class="dd-cover c-' + (ddDawn && false ? 'day' : ctone) + (ddDawn ? ' c-dawn' : '') + (ctone === 'night' && !ddDawn ? ' c-stars' : '') + '"><div class="k"><span class="dd-top-meta">' + (selDate.m + 1) + '.' + selDate.d + ' ' + WD[wdi] + (info.swapPartnerName || info.swapPartnerId ? '<span class="dd-swap-mark" aria-label="교환 상대"><span class="dd-swap-icon" aria-hidden="true">⇄</span>' + esc(String(info.swapPartnerName || info.swapPartnerId).trim()) + '</span>' : (info.manual ? '<span>변경</span>' : '')) + '</span>' + (workDur ? '<span class="kd">구속 ' + esc(workDur) + '</span>' : '') + '</div>' +
-'<div class="big">' + ((!isStatus && diaNo) ? 'DIA ' + esc(diaNo + (ddDawn && !/~$/.test(String(diaNo)) ? '~' : '')) : esc(info.label)) + '<small>' + esc(kindTxt) + (ddCover ? ' · ' + esc(ddCover.trains.join(' · ')) + ' 충당' : '') + '</small></div>';   /* STANDBY-COVER-001 */
+'<div class="big">' + ((!isStatus && diaNo) ? 'DIA ' + esc(diaNo + (ddDawn && !/~/.test(String(diaNo)) ? '~' : '')) : esc(info.label)) + '<small>' + esc(kindTxt) + (ddCover ? ' · ' + esc(ddCover.trains.join(' · ')) + ' 충당' : '') + '</small></div>';   /* STANDBY-COVER-001 */
 if (startTime || endTime || ddCoverTrains) cv += '<div class="row">' + (startTime ? '<div><small>출근' + (rsStartEstimated ? ' (예상)' : '') + '</small><b>' + esc(startTime) + '</b>' + (userStart ? '<span class="dd-cover-start">(설정 ' + esc(userStart.time) + ')</span>' : '') + '</div>' : '') +
 (endTime ? '<div><small>퇴근' + (rsEndEstimated ? ' (예상)' : '') + '</small><b>' + esc(endTime) + '</b></div>' : '') +
 (ddCoverTrains ? '<div class="tr"><small>열차번호</small><span>' + ddCoverTrains + '</span></div>' : '') +
@@ -10547,7 +10547,7 @@ var kind = { '주': '주간', '야': '야간', '비': '비번', '휴': '휴무' 
 var tone = toneOf(type);
 var color = tone === 'day' ? '#e5a800' : tone === 'off' ? '#e53935' : '#1a73e8';
 html += '<div class="pi-row"><span class="pi-k">' + piKeyHtml('다이아 이름') + '</span><b style="color:' + color + '">' +
-esc(diaNo ? diaNo + ((infoFromNight || type === '비') && !/~$/.test(diaNo) ? '~' : '') : kind) + (info.manual ? ' *' : '') + '</b></div>';   /* BI-TILDE-001: 비번 날은 '야간 다이아~' (XROIS와 같은 모양) */
+esc(diaNo ? diaNo + ((infoFromNight || type === '비') && !/~/.test(diaNo) ? '~' : '') : kind) + (info.manual ? ' *' : '') + '</b></div>';   /* BI-TILDE-001: 비번 날은 '야간 다이아~' (XROIS와 같은 모양) */
 var groupCredit = String(info.creditStatus || (/^(대기충당|휴무충당|운휴충당|기타)$/.test(String(info.status || '')) ? info.status : '') || '');
 var groupDutyDetail = infoFromNight ? '비번' : kind;
 html += piRow('근무구분', groupCredit ? groupDutyDetail + ' (' + groupCredit + ')' : groupDutyDetail);
@@ -25826,7 +25826,7 @@ var a = parseHM(i.start), b = parseHM(i.end); return (!isNaN(a) && !isNaN(b) && 
 }
 /* SWAP-XR-001 (사용자 요청 2026-12-13): 철도비서에서 교환한 날이 XROIS에서 다르게 바뀌어 있으면 교환 상대에게 알림 팝업
    · 기존 근무교환 알림(swapNotice)으로 보냄 · 줄마다 x:'xr' 표시 · 같은 날 같은 값은 한 번만 · 교환 상대 이름 표시는 그대로 */
-function xrLab(v) { v = xrNorm(v); return v === '~' || v === '-' || /^[0-9A-Z]{3,8}~$/.test(v) ? '비' : v === 'S' ? '휴' : v === 'X' ? 'X' : ''; }   /* XR-TILDE-001: XROIS 야간 다음 날 '12403~'(야간 다이아 + ~)도 비번 */
+function xrLab(v) { v = xrNorm(v); return v === '-' || /~/.test(v) ? '비' : v === 'S' ? '휴' : v === 'X' ? 'X' : ''; }   /* XR-TILDE-001: XROIS 야간 다음 날 '12403~'(야간 다이아 + ~)도 비번 */
 var XR_SWAP_NOTIFY_ON = false;   /* SWAP-XR-OFF-001 (사용자 지시 2026-12-13): 'XROIS 교환 변경' 알림 중지 — 보내지도 띄우지도 않음 (일반 근무교환 알림은 그대로) */
 function xrSwapNotify(emp, uniq, today) {
 if (!XR_SWAP_NOTIFY_ON) return;
@@ -31865,7 +31865,7 @@ return r.length ? r : null;
 function cls(it) {
 var t = String(it.type || '').trim(), d = String(it.dia || '').trim();
 if (/^(휴|휴무|S)$/.test(t)) return 'hu';
-if (/^(야|비|비번|X)$/.test(t) || /~$/.test(d)) return 'bi';
+if (/^(야|비|비번|X)$/.test(t) || /~/.test(d)) return 'bi';
 if (t === '주') return 'ju';
 var tn = ''; try { tn = toneOf(t); } catch (e) {}
 return tn === 'night' || tn === 'bi' ? 'bi' : tn === 'off' || tn === 'status' ? 'hu' : 'ju';
@@ -34131,7 +34131,7 @@ var ds = n.rows.map(function (w) { return w.d; }).sort(); n.start = ds[0]; n.end
 }
 return true;
 }
-function swxLab(l) { l = String(l || '').replace(/^\*/, '').trim(); if (/^휴/.test(l) || l === 'S') return '휴'; if (/^비/.test(l) || l === '~' || /~$/.test(l)) return '비'; if (/^야/.test(l)) return '야'; if (/^주/.test(l)) return '주'; return l; }
+function swxLab(l) { l = String(l || '').replace(/^\*/, '').trim(); if (/^휴/.test(l) || l === 'S') return '휴'; if (/^비/.test(l) || /~/.test(l)) return '비'; if (/^야/.test(l)) return '야'; if (/^주/.test(l)) return '주'; return l; }
 function swxDia(d) { d = String(d || '').trim().toUpperCase(); return /^[0-9A-Z]{3,8}$/.test(d) && /[0-9]/.test(d) ? d : ''; }   /* 다이아 번호만 (휴무 · 비번 같은 글자는 다이아 아님) */
 function swxSame(a, b) {
 a = a || {}; b = b || {};
