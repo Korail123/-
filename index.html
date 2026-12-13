@@ -1198,7 +1198,8 @@ var el = document.getElementById('app-splash');
 if (!el) return;
 var spFx = 'ticket';
 var SP_ALL = ['ticket', 'signal', 'train', 'board', 'flag'];   /* LDFX-002 */
-try { spFx = localStorage.getItem('rs_splash_fx') || 'ticket'; if (spFx === 'random') spFx = SP_ALL[Math.floor(Math.random() * SP_ALL.length)]; if (SP_ALL.indexOf(spFx) < 0) spFx = 'ticket'; } catch (e0) {}
+try { if (!localStorage.getItem('rs_splash_fx_v2')) { localStorage.setItem('rs_splash_fx', 'random'); localStorage.setItem('rs_splash_fx_v2', '1'); }   /* LDFX-003: 모든 회원 기본 랜덤 (한 번 랜덤으로 맞춘 뒤에는 각자 고른 대로) */
+spFx = localStorage.getItem('rs_splash_fx') || 'random'; if (spFx === 'random') spFx = SP_ALL[Math.floor(Math.random() * SP_ALL.length)]; if (SP_ALL.indexOf(spFx) < 0) spFx = 'ticket'; } catch (e0) {}
 el.setAttribute('data-fx', spFx);   /* LDFX-001 */
 var t0 = Date.now(), MIN_MS = ({ train: 1900, board: 1250, flag: 1500 })[spFx] || 250, MAX_MS = 9000, done = false;
 try { if (spFx === 'train') {   /* LDFX-002: 증기기관차 빼고 KTX · 산천 · 이음 · 청룡 · SRT · ITX · 무궁화 중 랜덤 */
@@ -2622,7 +2623,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
       <button type="button" class="set-tile" onclick="openIconPanel()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="아이콘설정" alt="" aria-hidden="true"><span>아이콘 설정</span></button>
       <button type="button" class="set-tile" onclick="openFavMenu()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="즐겨찾기메뉴" alt="" aria-hidden="true" decoding="async"><span class="set-label">즐겨찾기 메뉴</span></button>
       <button type="button" class="set-tile" onclick="openAnimSettings()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="애니메이션효과" alt="" aria-hidden="true" decoding="async"><span class="set-label">배경화면 효과</span><span class="tile-sw" data-qs="wbg" role="switch" aria-checked="true" aria-label="겨울 테마 켜기/끄기" tabindex="0"><i></i></span></button>
-      <button type="button" class="set-tile" onclick="openLdfxPanel()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="로딩화면효과" alt="" aria-hidden="true" decoding="async"><span class="set-label">로딩화면 효과</span><small id="ldfx-sub" class="set-sub">승차권</small></button>
+      <button type="button" class="set-tile" onclick="openLdfxPanel()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="로딩화면효과" alt="" aria-hidden="true" decoding="async"><span class="set-label">로딩화면 효과</span><small id="ldfx-sub" class="set-sub">랜덤</small></button>
       
     </div>
   </section>
@@ -3472,7 +3473,7 @@ html body #settings-section .setting-grid .set-tile #ldfx-sub{margin-right:22px!
 <script id="ldfx-js">/* LDFX-001: 로딩화면 효과 고르기 (rs_splash_fx = random | signal | ticket, 기본 승차권) */
 (function () {
 var NM = { random: '랜덤', signal: '신호등', ticket: '승차권', train: '열차 통과', board: '출발 안내판', flag: '출발 수신호' };
-function cur() { var v = ''; try { v = localStorage.getItem('rs_splash_fx') || ''; } catch (e) {} return NM[v] ? v : 'ticket'; }
+function cur() { var v = ''; try { v = localStorage.getItem('rs_splash_fx') || ''; } catch (e) {} return NM[v] ? v : 'random'; }
 function paint() {
   var v = cur();
   document.querySelectorAll('#ldfx-panel .ldfx-list button').forEach(function (b) { b.setAttribute('aria-checked', b.getAttribute('data-v') === v ? 'true' : 'false'); });
