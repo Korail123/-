@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kydU84/8ySzh+uJdSq4JGv+d5qG5RbWFJAbrMEvFHvU=' 'sha256-TgSFV4rsNuSGcf8BRUu1N+tR0FO2if5vlQSwzBgvX64='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QX+sCqoBSvE2magBvsB57edQ/v/Ar6NeSqKuW98WG3E=' 'sha256-lQYFthj88mWlctYwxkZo4rLA88PRYIu7Cpf8Xjx+aZk='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>사다리타기 · 철도비서</title>
 <style>
 :root{--bg:#eef4ff;--fg:#0f172a;--sub:#475569;--panel:#ffffff;--line:#bfdbfe;--accent:#2563eb;--accent2:#38bdf8;--gold:#fbbf24;--r:20px;color-scheme:light dark}
@@ -59,6 +59,13 @@ svg .dot{fill:#fff;filter:drop-shadow(0 0 6px #fff)}
 @keyframes pop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes conf{0%{opacity:1;transform:rotate(var(--a)) translateY(0)}100%{opacity:0;transform:rotate(var(--a)) translateY(calc(-1 * var(--d)))}}
+.lists{display:flex;flex-direction:column;gap:14px}
+.lhead{font-size:13px;font-weight:800;color:var(--sub);margin:0 0 6px 2px}
+.litem{display:flex;gap:8px;align-items:center;margin-bottom:8px;min-width:0}
+.litem input[type=text]{flex:1;min-width:0;min-height:44px;font-size:16px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--fg)}
+.litem .badge{flex:0 0 auto}
+button.coffee{flex:0 0 auto;min-width:64px;min-height:44px;padding:0 10px;background:transparent;color:var(--sub);border:1px solid var(--line);font-size:14px}
+button.coffee[aria-pressed=true]{background:var(--gold);color:#111;border-color:var(--gold)}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -67,11 +74,11 @@ svg .dot{fill:#fff;filter:drop-shadow(0 0 6px #fff)}
 <main>
   <header class="brand">
     <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><g stroke="#60a5fa" stroke-width="3" stroke-linecap="round"><line x1="12" y1="6" x2="12" y2="34"/><line x1="28" y1="6" x2="28" y2="34"/><line x1="12" y1="18" x2="28" y2="18"/><line x1="12" y1="28" x2="28" y2="28"/></g><path d="M12 6 L12 18 L28 18 L28 28 L12 28" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/></svg>
-    <div><h1>사다리타기</h1><p>2~8명 · 이름마다 결과 칸을 하나씩</p></div>
+    <div><h1>사다리타기</h1><p>2~8명 · 이름과 결과를 따로 적어요</p></div>
   </header>
 
   <section id="setup" class="panel" aria-labelledby="setupTitle">
-    <div id="setupTitle" class="hint">이름과 결과 칸의 개수는 항상 같습니다. 빈 칸은 기본값으로 채웁니다.</div>
+    <div id="setupTitle" class="hint">참가자와 결과는 따로 입력합니다. 짝은 사다리를 만들 때 무작위로 정해지고, ★ 칸이 당첨입니다.</div>
     <div class="row">
       <button type="button" class="ghost" id="addP">+ 추가</button>
       <button type="button" class="ghost" id="delP">- 삭제</button>
@@ -114,7 +121,7 @@ var LadderLogic = (function () {
     }
     return a;
   }
-  function rowCount(n) { return Math.max(6, 2 * n); }
+  function rowCount(n) { return Math.max(12, 3 * n + 6); }
   /* rungs[r][i] = 행 r에서 세로선 i와 i+1을 잇는 가로선. 같은 행에서 인접한 가로선은 두지 않는다. */
   function buildRungs(n, rand) {
     var R = rowCount(n), rungs = [];
@@ -168,34 +175,52 @@ var LadderLogic = (function () {
   var $ = function (id) { return document.getElementById(id); };
   var SVGNS = 'http://www.w3.org/2000/svg';
   var MIN_P = 2, MAX_P = 8, MAX_NAME = 12, COL = 48, ROW = 26, REVEAL_MS = 1800;
-  var hasCrypto = !!(window.crypto && window.crypto.getRandomValues);
+  var CURTAIN_TOP = 0.34, CURTAIN_BOTTOM = 0.66;
   var rand = function () { var a = new Uint32Array(1); window.crypto.getRandomValues(a); return a[0]; };
   var DEFAULT_RESULT = '꽝', COFFEE = '커피 쏘기';
   var PATH_COLORS = ['#22d3ee', '#a78bfa', '#34d399', '#f472b6', '#fb923c', '#a3e635', '#60a5fa', '#f87171'];
 
-  var setup = { names: ['', ''], results: [COFFEE, DEFAULT_RESULT] };
+  var setup = { names: ['', ''], results: [COFFEE, DEFAULT_RESULT], coffee: 0 };
   var L = null;
   var uid = 0;
 
   function show(which) { ['setup', 'play'].forEach(function (k) { $(k).hidden = (k !== which); }); }
 
+  /* 참가자 목록과 결과 목록을 따로 그린다. 두 목록은 화면에서 짝지어 보이지 않는다. */
+  function buildList(title, values, kind) {
+    var col = document.createElement('div');
+    var head = document.createElement('div'); head.className = 'lhead'; head.textContent = title;
+    col.appendChild(head);
+    values.forEach(function (v, i) {
+      var row = document.createElement('div'); row.className = 'litem';
+      var badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = String(i + 1);
+      var inp = document.createElement('input');
+      inp.type = 'text'; inp.maxLength = MAX_NAME; inp.value = v;
+      inp.placeholder = (kind === 'name' ? '참가자 ' : '결과 ') + (i + 1);
+      inp.setAttribute('aria-label', (kind === 'name' ? '참가자 ' : '결과 ') + (i + 1));
+      inp.addEventListener('input', function () { values[i] = inp.value; });
+      row.appendChild(badge); row.appendChild(inp);
+      if (kind === 'result') {
+        var on = setup.coffee === i;
+        var cb = document.createElement('button');
+        cb.type = 'button'; cb.className = 'coffee';
+        cb.textContent = on ? '★ 당첨' : '당첨 지정';
+        cb.setAttribute('aria-pressed', String(on));
+        cb.setAttribute('aria-label', '결과 ' + (i + 1) + ' 당첨 칸으로 지정');
+        cb.addEventListener('click', function () { setup.coffee = i; renderSetup(); });
+        row.appendChild(cb);
+      }
+      col.appendChild(row);
+    });
+    return col;
+  }
+
   function renderSetup() {
     var box = $('pairs'); box.textContent = '';
-    setup.names.forEach(function (v, i) {
-      var row = document.createElement('div'); row.className = 'pcard';
-      var badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = String(i + 1);
-      var a = document.createElement('input');
-      a.type = 'text'; a.maxLength = MAX_NAME; a.value = v; a.placeholder = '참가자 ' + (i + 1);
-      a.setAttribute('aria-label', '참가자 ' + (i + 1) + ' 이름');
-      a.addEventListener('input', function () { setup.names[i] = a.value; });
-      var arrow = document.createElement('span'); arrow.className = 'arrow'; arrow.textContent = '→'; arrow.setAttribute('aria-hidden', 'true');
-      var b = document.createElement('input');
-      b.type = 'text'; b.maxLength = MAX_NAME; b.value = setup.results[i]; b.placeholder = '결과 ' + (i + 1);
-      b.setAttribute('aria-label', '결과 칸 ' + (i + 1));
-      b.addEventListener('input', function () { setup.results[i] = b.value; });
-      row.appendChild(badge); row.appendChild(a); row.appendChild(arrow); row.appendChild(b);
-      box.appendChild(row);
-    });
+    var wrap = document.createElement('div'); wrap.className = 'lists';
+    wrap.appendChild(buildList('참가자', setup.names, 'name'));
+    wrap.appendChild(buildList('결과', setup.results, 'result'));
+    box.appendChild(wrap);
     $('addP').disabled = setup.names.length >= MAX_P;
     $('delP').disabled = setup.names.length <= MIN_P;
   }
@@ -206,9 +231,9 @@ var LadderLogic = (function () {
     if (setup.results.length !== n) { $('cryptoWarn').textContent = '결과 칸 수가 참가자 수와 다릅니다.'; $('cryptoWarn').hidden = false; return; }
     var names = setup.names.map(function (v, i) { return v.trim() || ('참가자 ' + (i + 1)); });
     var results = setup.results.map(function (v, i) {
-      return { id: 'r' + (++uid), label: v.trim() || DEFAULT_RESULT, win: i === 0 };  /* 커피 칸은 고유 ID로 구분 */
+      return { id: 'r' + (++uid), label: v.trim() || DEFAULT_RESULT, win: i === setup.coffee };
     });
-    L = { n: n, names: names, ladder: null, revealed: [], winStart: -1, walkLayer: null };
+    L = { n: n, names: names, ladder: null, revealed: [], winStart: -1, walkLayer: null, maskLayer: null };
     try { L.ladder = LadderLogic.generate(n, results, rand); }
     catch (e) { $('log').textContent = '사다리를 만들지 못했습니다. 다시 눌러 주세요.'; show('play'); return; }
     $('play').classList.remove('spot'); $('confetti').textContent = '';
@@ -228,15 +253,45 @@ var LadderLogic = (function () {
     var n = L.n, R = L.ladder.rungs.length;
     var nums = $('topNums'); nums.textContent = ''; nums.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
     for (var k = 0; k < n; k++) { var t = document.createElement('div'); t.textContent = String(k + 1); nums.appendChild(t); }
+
     var svg = $('lad'); while (svg.firstChild) svg.removeChild(svg.firstChild);
     var W = n * COL, H = R * ROW;
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+
+    /* 정의: 커튼 마스크(흰색=커튼 보임, 검은 선=X-ray로 뚫린 구간), 벨벳 무늬, 광택 */
+    var defs = el('defs', {});
+    var mask = el('mask', { id: 'curtainMask', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: W, height: H });
+    mask.appendChild(el('rect', { x: 0, y: 0, width: W, height: H, fill: '#fff' }));
+    L.maskLayer = mask; defs.appendChild(mask);
+    var velvet = el('pattern', { id: 'velvet', patternUnits: 'userSpaceOnUse', width: 16, height: 12 });
+    velvet.appendChild(el('rect', { x: 0, y: 0, width: 16, height: 12, fill: '#7f1d1d' }));
+    velvet.appendChild(el('rect', { x: 0, y: 0, width: 7, height: 12, fill: '#991b1b' }));
+    velvet.appendChild(el('rect', { x: 0, y: 0, width: 2, height: 12, fill: '#450a0a' }));
+    defs.appendChild(velvet);
+    var sheen = el('linearGradient', { id: 'sheen', x1: 0, y1: 0, x2: 0, y2: 1 });
+    sheen.appendChild(el('stop', { offset: '0', 'stop-color': '#ffffff', 'stop-opacity': '0.18' }));
+    sheen.appendChild(el('stop', { offset: '1', 'stop-color': '#000000', 'stop-opacity': '0.3' }));
+    defs.appendChild(sheen);
+    svg.appendChild(defs);
+
+    /* 사다리 본체 (커튼 아래에 그려진다) */
     for (var c = 0; c < n; c++) svg.appendChild(el('line', { x1: x(c), y1: 0, x2: x(c), y2: H, class: 'rail' }));
     L.ladder.rungs.forEach(function (row, r) {
       row.forEach(function (on, i) { if (on) svg.appendChild(el('line', { x1: x(i), y1: y(r), x2: x(i + 1), y2: y(r), class: 'rail' })); });
     });
     L.walkLayer = el('g', {});
     svg.appendChild(L.walkLayer);
+
+    /* 가운데 커튼: 마스크로 뚫린 곳만 아래 사다리가 보인다 */
+    var r0 = Math.floor(R * CURTAIN_TOP), r1 = Math.ceil(R * CURTAIN_BOTTOM);
+    var y0 = r0 * ROW, y1 = r1 * ROW;
+    var cur = el('g', { mask: 'url(#curtainMask)' });
+    cur.appendChild(el('rect', { x: 0, y: y0, width: W, height: y1 - y0, fill: 'url(#velvet)' }));
+    cur.appendChild(el('rect', { x: 0, y: y0, width: W, height: y1 - y0, fill: 'url(#sheen)' }));
+    cur.appendChild(el('rect', { x: 0, y: y0 - 4, width: W, height: 8, rx: 4, fill: '#fbbf24' }));
+    cur.appendChild(el('rect', { x: 0, y: y1 - 3, width: W, height: 6, rx: 3, fill: '#fbbf24', 'fill-opacity': '0.7' }));
+    svg.appendChild(cur);
+
     var bot = $('bottomRes'); bot.textContent = ''; bot.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
     for (var d = 0; d < n; d++) { var b = document.createElement('div'); b.textContent = '?'; bot.appendChild(b); }
     var picks = $('picks'); picks.textContent = '';
@@ -248,7 +303,7 @@ var LadderLogic = (function () {
       picks.appendChild(btn);
     });
     $('log').textContent = '';
-    $('hint').textContent = '아래 이름 카드를 누르면 그 사람의 경로만 보여 줍니다.';
+    $('hint').textContent = '이름을 누르면 커튼 뒤 경로를 X-ray처럼 따라 내려갑니다.';
   }
 
   function pathPoints(start) {
@@ -267,17 +322,29 @@ var LadderLogic = (function () {
     var d = info.pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0] + ' ' + p[1]; }).join(' ');
     var result = L.ladder.assign[info.end];
     var isWin = result.win === true;
-    var p = el('path', { d: d, class: 'walk' + (isWin ? ' win' : '') });
     var pc = PATH_COLORS[start % PATH_COLORS.length];
+
+    var len = 1000;
+    var p = el('path', { d: d, class: 'walk' + (isWin ? ' win' : '') });
     if (!isWin) p.style.stroke = pc;
     L.walkLayer.appendChild(p);
-    var len = 1000;
     try { len = p.getTotalLength(); } catch (e) { }
     p.style.strokeDasharray = String(len);
     p.style.strokeDashoffset = String(len);
-    p.style.transition = 'stroke-dashoffset ' + REVEAL_MS + 'ms ease-in-out';
-    requestAnimationFrame(function () { p.style.strokeDashoffset = '0'; });
-    /* 이동하는 빛의 점 */
+    p.style.transition = 'stroke-dashoffset ' + REVEAL_MS + 'ms linear';
+
+    /* X-ray: 같은 경로를 따라 커튼 마스크를 넓게 뚫는다 (흰 커튼 → 검은 구간) */
+    var xr = el('path', { d: d, fill: 'none', stroke: '#000000', 'stroke-width': 40, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    xr.style.strokeDasharray = String(len);
+    xr.style.strokeDashoffset = String(len);
+    xr.style.transition = 'stroke-dashoffset ' + REVEAL_MS + 'ms linear';
+    L.maskLayer.appendChild(xr);
+    requestAnimationFrame(function () {
+      p.style.strokeDashoffset = '0';
+      xr.style.strokeDashoffset = '0';
+    });
+
+    /* 이동하는 빛의 점 (커튼 구간에서는 뚫린 틈 안에서만 보인다) */
     var dot = el('circle', { r: 5, class: 'dot' });
     dot.style.fill = isWin ? '#fbbf24' : pc;
     var mv = el('animateMotion', { dur: (REVEAL_MS / 1000) + 's', fill: 'freeze', path: d });
@@ -286,7 +353,7 @@ var LadderLogic = (function () {
     L.revealed[start] = true;
     var card = $('picks').children[start];
     card.disabled = true; card.classList.add('done');
-    card.style.borderColor = isWin ? '#fbbf24' : PATH_COLORS[start % PATH_COLORS.length];
+    card.style.borderColor = isWin ? '#fbbf24' : pc;
     card.textContent = (start + 1) + '. ' + L.names[start] + ' → ' + result.label;
     if (isWin) { L.winStart = start; card.classList.add('win'); }
 
@@ -330,7 +397,11 @@ var LadderLogic = (function () {
     if (setup.names.length < MAX_P) { setup.names.push(''); setup.results.push(DEFAULT_RESULT); renderSetup(); }
   });
   $('delP').addEventListener('click', function () {
-    if (setup.names.length > MIN_P) { setup.names.pop(); setup.results.pop(); renderSetup(); }
+    if (setup.names.length > MIN_P) {
+      setup.names.pop(); setup.results.pop();
+      if (setup.coffee >= setup.results.length) setup.coffee = 0;
+      renderSetup();
+    }
   });
   $('make').addEventListener('click', makeLadder);
   $('reshuffle').addEventListener('click', function () { if (L) makeLadder(); });
