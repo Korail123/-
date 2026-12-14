@@ -127,7 +127,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--moon);outline-o
   <div class="row"><span>힌트 시간</span><div class="seg" id="oH"><button data-v="15">15초</button><button data-v="20" class="on">20초</button><button data-v="30">30초</button></div></div>
   <div class="row"><span>카테고리</span><div class="seg" id="oC"><button data-v="" class="on">전체</button><button data-v="철도">철도</button><button data-v="음식">음식</button><button data-v="동물">동물</button></div></div>
   <div class="row"><span>시험 속도</span><div class="seg" id="oF"><button data-v="1" class="on">보통</button><button data-v="4">빠르게</button></div></div>
-  <button class="big sub" id="toCr" style="margin-top:14px">내 캐릭터 꾸미기</button>
+  <button class="big sub" id="toCr" style="margin-top:14px;display:none">내 캐릭터 꾸미기</button>   <!-- LIAR-V0: 꾸미기 숨김(캐릭터는 무작위). 되돌리려면 display:none만 지우면 됨 -->
   <button class="big" id="start">연습 시작</button>
   <button class="big sub" id="toOnl" style="display:none">친구와 하기 (온라인 방)</button>
   <button class="big sub" id="toApp" style="display:none">철도비서로 돌아가기</button>
@@ -495,7 +495,7 @@ selRing.rotation.x = -Math.PI / 2; selRing.visible = false; scene.add(selRing);
 
 /* ---------- characters ---------- */
 const BOT_NAMES = ['민준', '서연', '도윤', '하은', '지호'];
-const BOT_SEEDS = [11, 23, 37, 41, 59], BOT_BODY = ['m', 'f', 'm', 'f', 'm'];
+const BOT_SEEDS = [11, 23, 37, 41, 59].map(() => 1 + Math.floor(Math.random() * 2e9)), BOT_BODY = ['m', 'f', 'm', 'f', 'm'];   /* LIAR-V0: 연습판 봇도 열 때마다 무작위 */
 const SEAT_PLAN = { 3: [2, 4], 4: [2, 3, 4], 5: [1, 2, 4, 5], 6: [1, 2, 3, 4, 5] };
 const loader = new THREE.GLTFLoader();
 let loaded = 0; const TOTAL = 9;
@@ -1320,7 +1320,9 @@ async function onEnter(r) {
   G.online = true; opt.fast = 1;
   ON.chatIds.clear(); $('#msgs').innerHTML = ''; ON.roundNo = 0; ON.phase = ''; ON.resShown = 0;
   chars.forEach(c => { if (c.holder.parent) c.holder.parent.remove(c.holder); c.seat = -1; c.A.accRoot.visible = false; });
-  onNet().avatarSet(myLook).catch(() => { });
+  /* LIAR-V0: 캐릭터는 무작위라 내 외형을 서버에 저장하지 않음(요청 1회 감소). 서버 함수·저장값은 지우지 않음.
+     예전에는 외형 저장이 서버 판 번호를 올려 다음 폴링에서 첫 화면을 받았다. 이제는 만들기·입장 응답(전체 상태)을 바로 그린다. */
+  try { onApply(r); } catch (e) { console.error(e); }
 }
 $('#toOnl').addEventListener('click', onOpen);
 $('#onCreate').addEventListener('click', async () => { LiarAudio.unlock(); const n = onNet(); if (!n) return; await onEnter(await onDo(() => n.createRoom(onNick(), { hint: 20 }))); });
@@ -1342,15 +1344,32 @@ function onSkip() { if (ON.host && G.phase === 'discuss') onDo(() => ON.net.skip
 
 /* 서버 좌석 → 3D 자리. 나는 늘 카메라 자리(0), 다른 사람은 내 다음 좌석부터 시계 방향으로 */
 function onClearChars() { ON.myChars.forEach(c => { if (c.holder.parent) c.holder.parent.remove(c.holder); scene.remove(c.A.accRoot); LiarAvatar.dispose(c.A); }); ON.myChars = []; ON.avKey = ''; }
+/* LIAR-V0: 같은 입력 → 같은 결과(모든 참가자 화면 일치). 같은 판 안에서는 체형·머리·옷이 겹치지 않게 다시 뽑는다 */
+function onSeed(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return 1 + ((h >>> 0) % 2147483645); }
+function onRandLooks(rk, seats) {
+  const used = new Set();
+  return seats.map(seat => {
+    let L = null;
+    for (let t = 0; t < 12; t++) {
+      L = LiarAvatar.randomLook(onSeed(rk + ':' + seat + ':' + t));
+      const sig = L.body + L.hair + L.top + L.topColor;
+      if (!used.has(sig)) { used.add(sig); break; }
+    }
+    return L;
+  });
+}
 function onLayout(v) {
   const me = v.me.seat;
   const others = v.players.filter(p => p.seat !== me).sort((a, b) => ((a.seat - me + 6) % 6) - ((b.seat - me + 6) % 6));
   const plan = SEAT_PLAN[Math.max(3, Math.min(6, others.length + 1))];
-  const key = others.map(p => p.seat + ':' + JSON.stringify(p.look || null)).join('|');
+  /* LIAR-V0: 서버에 저장된 외형(p.look)은 쓰지 않고, 방 코드·판 번호·자리 번호로 모두의 화면에서 같은 무작위 캐릭터를 만든다 */
+  const rk = (v.room && v.room.code || '') + ':' + ((v.round && v.round.no) || 0);
+  const key = rk + '|' + others.map(p => p.seat).join(',');
   if (key !== ON.avKey) {
     onClearChars();
+    const looks = onRandLooks(rk, others.map(p => p.seat));
     others.forEach((p, i) => {
-      const look = p.look ? LiarAvatar.clean(p.look) : LiarAvatar.randomLook(p.seat * 131 + 7);
+      const look = looks[i];
       const A = LiarAvatar.make(look, { seated: true }); scene.add(A.accRoot);
       const k = 100 + i, hits = []; A.root.traverse(o => { if (o.isMesh) { o.userData.ci = k; hits.push(o); } });
       const c = { k, n: p.nick, A, holder: A.holder, head: A.head, hits, talkUntil: 0, look: new THREE.Vector3(), lookT: new THREE.Vector3(), nextLook: 0, seat: plan[i] };
