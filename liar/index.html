@@ -33,7 +33,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--moon);outline-o
 <style>
 .hud{position:fixed;z-index:10;pointer-events:none}
 .hud>*{pointer-events:auto}
-#top{top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) 12px 10px;background:linear-gradient(#000b,#0000)}
+#top{top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 34px) 12px 10px;   /* LIAR-KK-02: 휴대폰 위쪽과 안 겹치게 아래로 */background:linear-gradient(#000b,#0000)}
 #phase{flex:1;min-width:0}
 #phase b{display:block;font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #phase span{display:block;font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -42,7 +42,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--moon);outline-o
 #timer em{position:absolute;inset:0;display:grid;place-items:center;font:600 13px/1 "Noto Sans KR",system-ui,sans-serif;font-style:normal}
 .ib{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--glass);border:1px solid var(--line);flex:none}
 .ib svg{width:22px;height:22px}
-#wordBtn{position:fixed;z-index:11;left:10px;top:calc(env(safe-area-inset-top) + 66px);height:40px;padding:0 14px;border-radius:20px;background:var(--glass);border:1px solid var(--gold);color:var(--gold);font-size:13.5px;font-weight:600;display:none;touch-action:none}
+#wordBtn{position:fixed;z-index:11;left:10px;top:calc(env(safe-area-inset-top) + 94px);height:40px;padding:0 14px;border-radius:20px;background:var(--glass);border:1px solid var(--gold);color:var(--gold);font-size:13.5px;font-weight:600;display:none;touch-action:none}
 #wordCard{position:fixed;z-index:12;left:10px;top:calc(env(safe-area-inset-top) + 112px);padding:12px 16px;border-radius:14px;background:#1a1216f2;border:1px solid var(--gold);display:none;min-width:150px}
 #wordCard small{display:block;color:var(--dim);font-size:12.5px}
 #wordCard b{font-size:22px}
@@ -89,6 +89,15 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--moon);outline-o
 #banner.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #banner b{display:block;font:800 24px/1.2 "Nanum Myeongjo",serif}
 /* LIAR-A R34 사회자 안내: 화면 가운데 큰 글씨, 중요한 순간에는 배경을 어둡게 */
+#readyBtn{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:12;display:none;min-height:46px;padding:0 18px;border-radius:23px;border:1px solid var(--gold);background:rgba(18,10,14,.92);color:#f3e2b0;font-weight:800;font-size:15px;white-space:nowrap}
+#readyBtn.show{display:block}
+#readyBtn.on{background:#1d5a3f;color:#fff}
+#readyBtn b{margin-left:6px;color:#fff}
+/* LIAR-KK-02: 내 설명(힌트) 차례 강조 */
+body.myTurn #inBar input{border:2px solid #f3d98f;box-shadow:0 0 0 3px rgba(243,217,143,.35),0 0 24px rgba(243,217,143,.55);animation:myTurnP 1.1s ease-in-out infinite}
+body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:none;box-shadow:inset 0 0 0 4px rgba(243,217,143,.7),inset 0 0 60px rgba(243,217,143,.35);animation:myTurnP 1.1s ease-in-out infinite}
+@keyframes myTurnP{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){body.myTurn #inBar input,body.myTurn::after{animation:none}}
 #votePick{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:12;display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #votePick.on{display:grid}
 #votePick button{min-height:52px;border-radius:12px;border:1px solid rgba(201,165,90,.55);background:rgba(18,10,14,.92);color:#f3e2b0;font:700 15px/1.2 inherit;padding:6px 8px}
@@ -112,6 +121,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--moon);outline-o
   <div id="inBar"><input id="inp" maxlength="30" autocomplete="off" enterkeyhint="send"><button id="send">보내기</button></div>
 </div>
 <div id="banner"><b></b><span></span></div>
+<button id="readyBtn" type="button">토론 끝내기 찬성<b>0/0</b></button>
 <div id="votePick" aria-label="투표할 사람 고르기"></div>
 <div id="mc" aria-live="polite"><i></i><b></b><span></span></div>   <!-- LIAR-A R34: 사회자 중앙 안내 -->
 
@@ -639,6 +649,22 @@ const loader = new THREE.GLTFLoader();
 let loaded = 0; const TOTAL = 8;
 const load = u => new Promise((ok, no) => loader.load(u, g => { loaded++; $('#lbar').style.width = (loaded / TOTAL * 100) + '%'; ok(g); }, null, no));
 const chars = []; let vpN = 0;
+/* LIAR-KK-02: 토론 끝내기 찬성 — 모두 누르면 남은 시간 없이 바로 투표 */
+let readyS = new Set();
+function readyNeed() { if (!G.online) return G.players.length; const r = ON.view && ON.view.round; return r ? (r.order || []).filter(s => live(s)).length : 0; }
+function readyHave() { return G.online ? (ON.ready ? ON.ready.size : 0) : readyS.size; }
+function readyMine() { return G.online ? !!(ON.ready && ON.ready.has(ON.me)) : readyS.has(G.players[0]); }
+function readyUpdate() { const b = $('#readyBtn'); b.querySelector('b').textContent = `${readyHave()}/${readyNeed()}`; b.classList.toggle('on', readyMine()); }
+function readyPress() {
+  if (G.phase !== 'discuss') return;
+  if (readyMine()) return toast('이미 찬성했어요. 모두 누르면 바로 투표해요.');
+  if (G.online) return onReady();
+  readyS.add(G.players[0]); readyUpdate();
+  G.players.filter(p => p.c).forEach((p, i) => later(.7 + i * .6, () => {
+    if (G.phase !== 'discuss') return; readyS.add(p); say(p, '좋아요, 투표해요'); readyUpdate();
+    if (readyS.size >= G.players.length) { MC.say('모두 찬성했어요', '바로 투표합니다', { replace: true, ms: 1400 }); timeUp(); }
+  }));
+}
 function botChar(k, look) {
   const A = LiarAvatar.make(look, { seated: true });
   scene.add(A.accRoot);
@@ -1116,7 +1142,7 @@ function nextTurn() {
   if (p.me) { LiarAudio.sfx('turn', `p${pRound}:t${G.turn}`); LiarAudio.vib('turn', `p${pRound}:t${G.turn}`); }
   setPhase(`힌트 ${G.turn + 1}/${G.order.length} · ${p.me ? '내' : p.name + '님'} 차례`, '제시어를 직접 말하면 안 돼요');
   setTimer(opt.hint); tagState();
-  MC.say(p.me ? '당신의 차례입니다' : `${p.name}님의 차례`, `힌트 ${G.turn + 1} / ${G.order.length}`, { ms: 1150, key: `p${pRound}:t${G.turn}` });
+  MC.say(p.me ? '당신의 차례입니다' : `${p.name}님의 차례`, p.me ? '힌트를 입력해 주세요' : `힌트 ${G.turn + 1} / ${G.order.length}`, { ms: p.me ? 1800 : 1150, big: !!p.me, replace: !!p.me, key: `p${pRound}:t${G.turn}` });
   if (p.c) { spotOn(p.seat); aimAtSeat(p.seat); } else spot.intensity = 0;
   if (p.me) {
     showInput(G.players[0].liar ? '라이어예요! 들키지 않게 힌트를…' : `힌트 (예: ${G.cat}의 특징)`);
@@ -1143,7 +1169,7 @@ function giveHint(p, text) {
 function discuss() {
   G.phase = 'discuss'; spot.intensity = 0; inputFn = null; LiarAudio.phase('discuss', 'p' + pRound + ':d');
   setPhase('자유 토론', '라이어가 누구인지 이야기해 보세요'); setTimer(LiarRules.DEFAULT_TIMES.discuss); tagState();
-  setAct('토론에 말하기', true, true);
+  setAct('토론에 말하기', true, true); readyS = new Set(); readyUpdate();
   MC.say('토론을 시작합니다', '라이어가 누구인지 이야기해 보세요', { replace: true, dim: true, ms: 1700, key: 'p' + pRound + ':d' });
   const loop = () => {
     if (G.phase !== 'discuss') return;
@@ -1309,6 +1335,7 @@ document.querySelectorAll('#camDir button').forEach(b => b.classList.toggle('on'
 seg('#camDir', v => { camDir = +v; try { localStorage.setItem('liar_cam_v1', String(camDir)); } catch (e) { } });
 let qual = 'auto', pr = Math.min(devicePixelRatio || 1, 1.5);
 seg('#qual', v => { qual = v; pr = v === 'auto' ? Math.min(devicePixelRatio || 1, 1.5) : Math.min(devicePixelRatio || 1, +v); resize(); });
+$('#readyBtn').addEventListener('click', readyPress);
 $('#skip').addEventListener('click', () => { closeS(); if (G.online) return onSkip(); timeUp(); });
 $('#quit').addEventListener('click', () => { closeS(); if (G.online) return onLeave(); toLobby(); });
 function timeUp() {
@@ -1401,6 +1428,9 @@ function frame(now) {
       if (vp._k !== key) { vp._k = key; vp.innerHTML = ''; list.forEach(p => { const b = document.createElement('button'); b.className = G.sel === p ? 'on' : ''; b.textContent = p.name; const sm = document.createElement('small'); sm.textContent = p.c && p.c.A ? LiarAvatar.NAMES[p.c.A.L.ch] || '' : ''; b.appendChild(sm); b.addEventListener('click', () => pick(p)); vp.appendChild(b); }); }
     } else vp._k = '';
   }
+  { const rb = $('#readyBtn'), sh = G.phase === 'discuss' && (!G.online || (ON.view && ON.view.round && ON.view.round.me.inRound));
+    if (rb._s !== sh) { rb._s = sh; rb.classList.toggle('show', sh); } if (sh && vpN % 8 === 0) readyUpdate();
+    const mt = (G.phase === 'hint' && G.order && G.order[G.turn] && G.order[G.turn].me && $('#inBar').style.display !== 'none'); if (document.body._mt !== mt) { document.body._mt = mt; document.body.classList.toggle('myTurn', mt); } }
   bubLayout();
   tickVoteLines(now);
   if (selRing.visible) selRing.material.opacity = .55 + .3 * Math.sin(tt * 4);
@@ -1617,6 +1647,14 @@ $('#onK').addEventListener('click', async e => {
 });
 /* Fable K-02: 서버(KK 함수) 적용 전에는 온라인 캐릭터 고르기를 숨김 — 예전 서버가 외형을 덮어쓰지 않게. 서버 적용 후 true */
 const KK_SERVER = /[?&]kk=1\b/.test(location.search) || ON_LOCAL;
+/* LIAR-KK-02: 토론 끝내기 찬성은 채팅 한 줄로 알림(서버 변경 없음). 라운드 사람이 모두 찬성하면 방장 화면이 토론을 끝냄 */
+const READY_TXT = '✋ 토론 끝내기에 찬성해요';
+function onReady() { onDo(() => ON.net.chat(READY_TXT)).then(r => { if (r && r.success) { if (!ON.ready) ON.ready = new Set(); ON.ready.add(ON.me); readyUpdate(); onReadyCheck(); } }); }
+function onReadyCheck() {
+  const r = ON.view && ON.view.round;
+  if (!ON.host || !r || r.phase !== 'discuss' || ON.skipSent === r.no) return;
+  if (readyHave() >= readyNeed() && readyNeed() > 0) { ON.skipSent = r.no; MC.say('모두 찬성했어요', '바로 투표합니다', { replace: true, ms: 1400 }); onDo(() => ON.net.skip()); }
+}
 function onShowRoom() { $('#res').classList.remove('on'); $('#onl').classList.add('on'); }
 function onAgain() { LiarAudio.unlock(); if (ON.host) onDo(() => ON.net.startRound()); else { onShowRoom(); toast('방장이 시작하면 다음 판이 열려요.'); } }
 function onSkip() { if (ON.host && G.phase === 'discuss') onDo(() => ON.net.skip()); else toast('방장만 토론을 끝낼 수 있어요.'); }
@@ -1690,9 +1728,11 @@ function onApply(v) {
   /* 채팅·안내 */
   (v.chat || []).forEach(c => {
     if (ON.chatIds.has(c.id)) return; ON.chatIds.add(c.id);
+    if (c.text === READY_TXT && c.seat != null && v.round && v.round.phase === 'discuss' && (v.round.order || []).includes(c.seat)) { if (!ON.ready) ON.ready = new Set(); ON.ready.add(c.seat); }
     if (c.seat == null) logMsg('s', '', c.text);
     else { const p = bySeat(c.seat); logMsg('', c.seat === ON.me ? '나' : c.nick, c.text); if (p && !p.me) bubble(p, c.text); }
   });
+  onReadyCheck();
   const r = v.round;
   const inLobby = !r || (r.phase === 'done' && v.room.status === 'lobby' && ON.resShown === r.no && !$('#res').classList.contains('on'));
   if (!r || r.phase === 'done') {
@@ -1706,7 +1746,7 @@ function onApply(v) {
   $('#onl').classList.remove('on'); $('#res').classList.remove('on');
   /* 새 라운드 */
   if (r.no !== ON.roundNo) {
-    ON.roundNo = r.no; ON.tallyShown = ''; clearTimeout(ON.resT); ON.resPending = 0;
+    ON.roundNo = r.no; ON.ready = new Set(); ON.skipSent = 0; ON.tallyShown = ''; clearTimeout(ON.resT); ON.resPending = 0;
     LiarAudio.sfx('round', `o${v.room.id}:${r.no}`);
     G.cat = r.category; G.word = r.me.inRound ? r.me.word : '(관전 중)'; G.alias = [];
     G.players.forEach(p => { p.hint = ''; p.voted = null; p.liar = false; });
@@ -1749,7 +1789,8 @@ function onApply(v) {
     inputFn = null;
     const p = G.order[G.turn];
     setPhase(`힌트 ${G.turn + 1}/${G.order.length} · ${p ? (p.me ? '내' : p.name + '님') : ''} 차례`, '제시어를 직접 말하면 안 돼요');
-    if (p) MC.say(p.me ? '당신의 차례입니다' : `${p.name}님의 차례`, `힌트 ${G.turn + 1} / ${G.order.length}`, { ms: 1150, key: `o${v.room.id}:${r.no}:t${G.turn}` });
+    if (p) MC.say(p.me ? '당신의 차례입니다' : `${p.name}님의 차례`, p.me ? '힌트를 입력해 주세요' : `힌트 ${G.turn + 1} / ${G.order.length}`, { ms: p.me ? 1800 : 1150, big: !!p.me, replace: !!p.me, key: `o${v.room.id}:${r.no}:t${G.turn}` });
+    if (p && p.me) LiarAudio.vib('turn', `o${v.room.id}:${r.no}:t${G.turn}`);
     if (p && p.c) { spotOn(p.seat); aimAtSeat(p.seat); } else spot.intensity = 0;
     if (p && p.me) {
       showInput(r.me.isLiar ? '라이어예요! 들키지 않게 힌트를…' : `힌트 (예: ${G.cat}의 특징)`);
