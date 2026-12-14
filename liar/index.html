@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>LIAR : THE LAST WORD</title>
+<meta name="claude:search" content="모바일 1인칭 3D 라이어게임 시제품입니다. 어두운 저택의 원형 테이블에 둘러앉아 제시어를 받고, 차례로 힌트를 말하고, 토론과 투표로 제시어를 모르는 라이어를 찾습니다. 봇과 혼자 연습할 수 있습니다.">
+<!-- 외부 글꼴을 부르지 않는다(접속 정보 노출·오프라인 지연 방지: Fable F4-11). 기기에 있는 글꼴을 쓴다 -->
+<style>
+:root{color-scheme:dark;--ink:#f3ece4;--dim:#b9aca0;--blood:#c8283a;--gold:#d9b26a;--moon:#8fb4ff;--glass:rgba(14,10,12,.66);--line:rgba(255,235,215,.14)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#07060a;color:var(--ink);font:15px/1.45 "Noto Sans KR",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input{font:16px "Noto Sans KR",system-ui,sans-serif;color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--moon);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#stage{position:fixed;inset:0;touch-action:none}
+#stage canvas{display:block;width:100%;height:100%}
+#load{position:fixed;inset:0;z-index:60;display:grid;place-items:center;text-align:center;background:radial-gradient(ellipse at 50% 60%,#2a0c12 0%,#07060a 70%);transition:opacity .6s}
+.logo{font:800 clamp(30px,9vw,46px)/1.05 "Nanum Myeongjo",serif;margin:0 0 6px}
+.logo b{color:var(--blood)}
+#load p{margin:0;color:var(--dim);font-size:14px}
+#load .bar{width:200px;height:4px;background:#2a2026;margin:18px auto 0;border-radius:3px;overflow:hidden}
+#load .bar i{display:block;height:100%;width:0;background:var(--blood);transition:width .3s}
+</style>
+<div id="load"><div><h1 class="logo">LIAR <b>:</b><br>THE LAST WORD</h1><p id="lmsg">저택에 들어가는 중…</p><div class="bar"><i id="lbar"></i></div></div></div>
+<div id="stage"></div>
+
+<style>
+.hud{position:fixed;z-index:10;pointer-events:none}
+.hud>*{pointer-events:auto}
+#top{top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) 12px 10px;background:linear-gradient(#000b,#0000)}
+#phase{flex:1;min-width:0}
+#phase b{display:block;font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#phase span{display:block;font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#timer{width:44px;height:44px;position:relative;flex:none}
+#timer svg{width:44px;height:44px;transform:rotate(-90deg)}
+#timer em{position:absolute;inset:0;display:grid;place-items:center;font:600 13px/1 "Noto Sans KR",system-ui,sans-serif;font-style:normal}
+.ib{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--glass);border:1px solid var(--line);flex:none}
+.ib svg{width:22px;height:22px}
+#wordBtn{position:fixed;z-index:11;left:10px;top:calc(env(safe-area-inset-top) + 66px);height:40px;padding:0 14px;border-radius:20px;background:var(--glass);border:1px solid var(--gold);color:var(--gold);font-size:13.5px;font-weight:600;display:none;touch-action:none}
+#wordCard{position:fixed;z-index:12;left:10px;top:calc(env(safe-area-inset-top) + 112px);padding:12px 16px;border-radius:14px;background:#1a1216f2;border:1px solid var(--gold);display:none;min-width:150px}
+#wordCard small{display:block;color:var(--dim);font-size:12.5px}
+#wordCard b{font-size:22px}
+#wordCard.liar b{color:var(--blood)}
+</style>
+<div id="top" class="hud">
+  <div id="phase"><b>대기실</b><span>연습 판을 준비하세요</span></div>
+  <div id="timer" aria-label="남은 시간"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="none" stroke="#ffffff22" stroke-width="3"/><circle id="tring" cx="22" cy="22" r="19" fill="none" stroke="#c8283a" stroke-width="3" stroke-linecap="round" stroke-dasharray="119.4" stroke-dashoffset="0"/></svg><em id="tnum">-</em></div>
+  <button class="ib" id="logBtn" aria-label="힌트·채팅 기록"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.7 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></button>
+  <button class="ib" id="mn" aria-label="설정"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+</div>
+<button id="wordBtn">제시어 꾹 눌러 보기</button>
+<div id="wordCard"><small id="wcCat"></small><b id="wcWord"></b></div>
+
+<style>
+#tags{position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:3px;will-change:transform}
+.tag .nm{padding:3px 10px;border-radius:12px;background:rgba(10,7,9,.72);border:1px solid var(--line);font-size:13px;font-weight:600;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.tag .nm i{font-style:normal;font-size:11px;color:var(--dim)}
+.tag .ht{max-width:150px;padding:3px 9px;border-radius:10px;background:#f3ece4;color:#1a1216;font-size:12.5px;line-height:1.3;text-align:center;display:none}
+.tag .vc{min-width:26px;height:26px;border-radius:13px;background:var(--blood);color:#fff;font-weight:800;font-size:14px;display:none;place-items:center;padding:0 6px}
+.tag.on .nm{border-color:var(--gold);background:rgba(90,64,20,.85)}
+.tag.sel .nm{border-color:var(--blood);background:rgba(120,14,28,.88)}
+.tag.dim{opacity:.4}
+.tag .bub{position:absolute;bottom:100%;margin-bottom:6px;max-width:190px;padding:7px 11px;border-radius:14px 14px 14px 4px;background:#fff;color:#141014;font-size:13.5px;line-height:1.35;white-space:normal;width:max-content;animation:pop .2s ease-out}
+@keyframes pop{from{transform:scale(.7);opacity:0}}
+.vc.pop{animation:pop .3s ease-out}
+.tag.shake .nm{animation:shake .5s 2}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+</style>
+<div id="tags"></div>
+
+<style>
+#bottom{left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:10px;align-items:center;background:linear-gradient(#0000,#000d)}
+#act{flex:1;height:52px;border-radius:14px;background:var(--blood);font-weight:800;font-size:16px;transition:opacity .2s,filter .2s}
+#act:disabled{filter:grayscale(1);opacity:.45}
+#act.gold{background:var(--gold);color:#1a1216}
+#inBar{flex:1;display:none;gap:8px}
+#inBar input{flex:1;height:52px;border-radius:14px;border:1px solid var(--gold);background:#120c10;padding:0 14px}
+#inBar button{width:72px;height:52px;border-radius:14px;background:var(--gold);color:#1a1216;font-weight:800}
+#banner{position:fixed;z-index:14;left:50%;top:40%;transform:translate(-50%,-50%) scale(.9);opacity:0;padding:16px 22px;border-radius:18px;background:#0f0a0ce8;border:1px solid var(--line);text-align:center;pointer-events:none;transition:.3s;max-width:88vw}
+#banner.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#banner b{display:block;font:800 24px/1.2 "Nanum Myeongjo",serif}
+#banner span{display:block;margin-top:6px;color:var(--dim);font-size:14px}
+</style>
+<div id="bottom" class="hud">
+  <button id="act" disabled>준비 중…</button>
+  <div id="inBar"><input id="inp" maxlength="30" autocomplete="off" enterkeyhint="send"><button id="send">보내기</button></div>
+</div>
+<div id="banner"><b></b><span></span></div>
+
+<style>
+.ov{position:fixed;inset:0;z-index:40;display:none;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 40%,#2a0c12dd,#07060af2 70%)}
+.ov.on{display:grid}
+.panel{width:min(400px,100%);max-height:100%;overflow:auto;padding:22px 20px;border-radius:20px;background:#140e12f5;border:1px solid var(--line)}
+.panel h2{margin:0 0 4px;font:800 26px/1.15 "Nanum Myeongjo",serif}
+.panel p{margin:0 0 14px;color:var(--dim);font-size:14px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row>span{font-size:15px}
+.seg{display:flex;flex-wrap:wrap;background:#0006;border-radius:10px;padding:3px;gap:2px}
+.seg button{height:38px;padding:0 11px;border-radius:8px;font-size:14px;color:var(--dim)}
+.seg button.on{background:#ffffff1c;color:var(--ink);font-weight:600}
+.big{width:100%;height:54px;margin-top:16px;border-radius:14px;background:var(--blood);font-weight:800;font-size:17px}
+.big.sub{background:#ffffff14;margin-top:8px;font-weight:600}
+.note{font-size:12.5px;color:var(--dim);margin:12px 0 0}
+#res .who{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:14px 0 4px;font-size:15px}
+#res .who dt{color:var(--dim)}#res .who dd{margin:0;font-weight:600}
+#res h2.win{color:var(--gold)}#res h2.lose{color:var(--blood)}
+#hold{position:fixed;inset:0;z-index:30;display:none;place-items:center;text-align:center;background:#07060ad0;touch-action:none}
+#hold.on{display:grid}
+#hold .hb{width:220px;height:220px;border-radius:50%;border:2px dashed var(--gold);display:grid;place-items:center;color:var(--gold);font-weight:700;padding:20px}
+#hold .hb.show{border-style:solid;background:#1a1216}
+#hold .hb small{display:block;color:var(--dim);font-weight:400;font-size:13px}
+#hold .hb b{display:block;font-size:28px;color:var(--ink);margin-top:4px}
+#hold .hb.liar b{color:var(--blood)}
+#hold .go{margin-top:20px;height:48px;padding:0 26px;border-radius:24px;background:#ffffff1c;font-weight:600}
+</style>
+<div class="ov on" id="lobby"><div class="panel">
+  <h1 class="logo" style="font-size:30px">LIAR <b>:</b> THE LAST WORD</h1>
+  <p>혼자 봇과 연습하거나, 동료와 온라인 방에서 함께해요.</p>
+  <div class="row"><span>인원(나 포함)</span><div class="seg" id="oN"><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button><button data-v="6" class="on">6</button></div></div>
+  <div class="row"><span>힌트 시간</span><div class="seg" id="oH"><button data-v="15">15초</button><button data-v="20" class="on">20초</button><button data-v="30">30초</button></div></div>
+  <div class="row"><span>카테고리</span><div class="seg" id="oC"><button data-v="" class="on">전체</button><button data-v="철도">철도</button><button data-v="음식">음식</button><button data-v="동물">동물</button></div></div>
+  <div class="row"><span>시험 속도</span><div class="seg" id="oF"><button data-v="1" class="on">보통</button><button data-v="4">빠르게</button></div></div>
+  <button class="big sub" id="toCr" style="margin-top:14px">내 캐릭터 꾸미기</button>
+  <button class="big" id="start">연습 시작</button>
+  <button class="big sub" id="toOnl" style="display:none">친구와 하기 (온라인 방)</button>
+  <button class="big sub" id="toApp" style="display:none">철도비서로 돌아가기</button>
+  <p class="note">연습 판은 연습용 단어 37개로 해요. 온라인 방의 제시어(약 590개)는 서버에만 있어요.</p>
+</div></div>
+<div class="ov" id="res"><div class="panel">
+  <h2 id="rT"></h2><p id="rS"></p>
+  <dl class="who"><dt>라이어</dt><dd id="rL"></dd><dt>제시어</dt><dd id="rW"></dd><dt>라이어 추측</dt><dd id="rG"></dd></dl>
+  <button class="big" id="again">한 판 더</button><button class="big sub" id="toLobby">대기실로</button>
+</div></div>
+<div class="ov" id="onl"><div class="panel">
+  <h2 style="margin:0 0 6px">온라인 방</h2>
+  <div id="onlOut">
+    <div id="onlDev" style="display:none"><p class="note">시험용 로그인(로컬 시험 서버 전용)</p>
+      <div class="row"><span>사번</span><input id="devEmp" class="fld" inputmode="numeric" maxlength="12"></div></div>
+    <div class="row"><span>닉네임</span><input id="onNick" class="fld" maxlength="10" placeholder="1~10자"></div>
+    <button class="big" id="onCreate">방 만들기</button>
+    <div class="row"><span>방 코드</span><input id="onCode" class="fld" maxlength="5" autocapitalize="characters" placeholder="5자리"></div>
+    <button class="big sub" id="onJoin">들어가기</button>
+  </div>
+  <div id="onlIn" style="display:none">
+    <p>방 코드 <b id="onCodeShow" style="font-size:24px;letter-spacing:4px;color:var(--gold)"></b></p>
+    <ul id="onList" class="plist"></ul>
+    <div class="row" id="onHintRow"><span>힌트 시간</span><div class="seg" id="onHint"><button data-v="15">15초</button><button data-v="20">20초</button><button data-v="30">30초</button></div></div>
+    <button class="big" id="onStart">게임 시작</button>
+    <p class="note" id="onWait"></p>
+  </div>
+  <button class="big sub" id="onBack">나가기</button>
+  <p class="note">최대 6명 · 3명부터 시작 · 토론 120초</p>
+</div></div>
+<style>
+.fld{flex:1;max-width:60%;height:40px;border-radius:10px;border:1px solid var(--line);background:#0c080a;padding:0 10px;color:var(--ink)}
+.plist{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.plist li{display:flex;align-items:center;gap:8px;background:#ffffff0d;border-radius:10px;padding:8px 10px;font-size:15px}
+.plist li i{width:8px;height:8px;border-radius:4px;background:#555}.plist li i.on{background:#3c9a5f}
+.plist li em{margin-left:auto;font-style:normal;color:var(--gold);font-size:13px}
+</style>
+<div id="hold"><div><div class="hb" id="hb">꾹 누르고 있으면<br>제시어가 보여요</div><button class="go" id="holdOk">확인했어요</button></div></div>
+
+<style>
+.sheet{position:fixed;z-index:30;left:0;right:0;bottom:0;max-height:66%;display:flex;flex-direction:column;background:#140e12f4;border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:8px 16px calc(env(safe-area-inset-bottom) + 12px);transform:translateY(105%);transition:transform .28s ease}
+.sheet.on{transform:none}
+.sheet .grab{width:40px;height:4px;border-radius:2px;background:#ffffff33;margin:4px auto 10px}
+.sheet h3{margin:0 0 8px;font-size:17px}
+.sheet .x{position:absolute;right:8px;top:6px}
+#msgs{overflow:auto;display:flex;flex-direction:column;gap:7px;padding-bottom:8px;min-height:80px}
+.m{font-size:15px}.m b{margin-right:6px}.m.h{color:var(--gold)}.m.s{color:var(--dim);font-size:13px}
+#chatIn{display:flex;gap:8px}
+#chatIn input{flex:1;height:46px;border-radius:12px;border:1px solid var(--line);background:#0c080a;padding:0 12px}
+#chatIn button{width:64px;height:46px;border-radius:12px;background:var(--blood);font-weight:700}
+#setS{overflow:auto}
+.vol{width:52%;accent-color:var(--gold)}
+#veil{position:fixed;inset:0;z-index:25;background:#0008;opacity:0;pointer-events:none;transition:opacity .25s}
+#veil.on{opacity:1;pointer-events:auto}
+#toast{position:fixed;z-index:50;left:50%;top:calc(env(safe-area-inset-top) + 70px);transform:translate(-50%,-8px);opacity:0;padding:9px 14px;border-radius:12px;background:#1c1418;border:1px solid var(--line);font-size:14px;transition:.25s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<style>
+#cr{position:fixed;inset:0;z-index:35;display:none;pointer-events:none}
+#cr.on{display:block}
+#cr>*{pointer-events:auto}
+#crTop{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 12px 10px;background:linear-gradient(#000c,#0000)}
+#crTop h2{flex:1;margin:0;font:800 19px/1.2 "Nanum Myeongjo",serif}
+.tb{height:40px;padding:0 14px;border-radius:20px;background:var(--glass);border:1px solid var(--line);font-size:14px;font-weight:600}
+.tb.save{background:var(--gold);color:#1a1216;border-color:var(--gold)}
+#crView{position:absolute;right:12px;top:calc(env(safe-area-inset-top) + 60px);height:36px;padding:0 12px;border-radius:18px;background:var(--glass);border:1px solid var(--line);font-size:13px}
+#crHint{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 66px);text-align:center;font-size:12.5px;color:var(--dim);pointer-events:none}
+#crPanel{position:absolute;left:0;right:0;bottom:0;height:46%;display:flex;flex-direction:column;background:#120c10f2;border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+#crTabs{display:flex;gap:4px;overflow-x:auto;padding:10px 10px 6px;scrollbar-width:none;flex:none}
+#crTabs button{flex:none;height:36px;padding:0 13px;border-radius:18px;font-size:14px;color:var(--dim);background:#ffffff0d}
+#crTabs button.on{background:var(--ink);color:#120c10;font-weight:700}
+#crBody{flex:1;overflow-y:auto;padding:4px 14px 14px}
+.cg{margin:10px 0 4px;font-size:13px;color:var(--dim)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:44px;padding:0 14px;border-radius:12px;background:#ffffff12;font-size:14px;border:1px solid transparent}
+.chips button.on{border-color:var(--gold);color:var(--gold);background:#d9b26a1a}
+.sw{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.sw button{width:36px;height:36px;border-radius:50%;border:2px solid #0000;box-shadow:inset 0 0 0 1px #ffffff33}
+.sw button.on{border-color:var(--gold)}
+.sw label{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);position:relative;overflow:hidden}
+.sw label input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+</style>
+<div id="cr">
+  <div id="crTop"><button class="tb" id="crClose">닫기</button><h2>캐릭터 만들기</h2><button class="tb" id="crReset">초기화</button><button class="tb save" id="crSave">저장</button></div>
+  <button id="crView">얼굴 보기</button>
+  <div id="crHint">캐릭터를 좌우로 끌면 돌아가요</div>
+  <div id="crPanel"><div id="crTabs"></div><div id="crBody"></div></div>
+</div>
+<div id="veil"></div>
+<div class="sheet" id="logS"><div class="grab"></div><button class="ib x" data-close aria-label="닫기">✕</button>
+  <h3>힌트 · 대화</h3><div id="msgs"></div>
+  <div id="chatIn"><input id="cin" maxlength="60" placeholder="토론 시간에 말할 수 있어요" autocomplete="off" enterkeyhint="send"><button id="csend">말하기</button></div>
+</div>
+<div class="sheet" id="setS"><div class="grab"></div><button class="ib x" data-close aria-label="닫기">✕</button>
+  <h3>설정</h3>
+  <div class="row"><span>시선 감도</span><div class="seg" id="sens"><button data-v="0.65">느림</button><button data-v="1" class="on">보통</button><button data-v="1.5">빠름</button></div></div>
+  <div class="row"><span>화질</span><div class="seg" id="qual"><button data-v="auto" class="on">자동</button><button data-v="0.75">낮음</button><button data-v="1">보통</button><button data-v="1.5">높음</button></div></div>
+  <div class="row"><span>소리 모드</span><div class="seg" id="aMode"><button data-v="sound">소리</button><button data-v="vibrate">진동</button><button data-v="mute">무음</button><button data-v="device" id="aModeDev" style="display:none">기기 설정</button></div></div>
+  <div class="row"><span>배경음악</span><div class="seg" id="aBgm"><button data-v="1">켜기</button><button data-v="0">끄기</button></div></div>
+  <div class="row"><span>배경음악 음량</span><input type="range" id="aBgmV" min="0" max="100" step="5" class="vol"></div>
+  <div class="row"><span>효과음</span><div class="seg" id="aSfx"><button data-v="1">켜기</button><button data-v="0">끄기</button></div></div>
+  <div class="row"><span>효과음 음량</span><input type="range" id="aSfxV" min="0" max="100" step="5" class="vol"></div>
+  <div class="row"><span>진동</span><div class="seg" id="aVib"><button data-v="1">켜기</button><button data-v="0">끄기</button></div></div>
+  <p class="note" id="aNote">휴대폰의 무음 스위치나 방해 금지 상태는 게임이 알 수 없어요. 조용히 하려면 여기서 '무음'을 고르세요.</p>
+  <div class="row"><span>화면</span><span id="info" style="font-size:13px;color:var(--dim)"></span></div>
+  <button class="big sub" id="skip">시험용: 다음 단계로 넘기기</button>
+  <button class="big sub" id="quit">판 그만두고 대기실로</button>
+</div>
+<div id="toast"></div>
+
+<script>/* 철도비서 앱 안(같은 출처 iframe)에서 열렸을 때만: 앱의 서버 주소·로그인 정보를 넘겨받는다.
+   다른 출처에서 열리거나 직접 열면 아무것도 넘겨받지 않는다(연습 판만). 토큰은 저장하지 않고 요청할 때마다 앱에서 읽는다. */
+(function () {
+  try {
+    var P = window.parent;
+    if (!P || P === window || P.location.origin !== location.origin) return;
+    if (typeof P.getCurrentUser !== 'function' || typeof P.SUPABASE_URL !== 'string' || typeof P.SUPABASE_KEY !== 'string') return;
+    if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(P.SUPABASE_URL)) return;
+    window.LIAR_NET = { url: P.SUPABASE_URL, anonKey: P.SUPABASE_KEY };
+    window.LIAR_AUTH = function () { try { var u = P.getCurrentUser() || {}; return u.employeeId && u.token ? { employeeId: String(u.employeeId), token: String(u.token) } : null; } catch (e) { return null; } };
+    window.LIAR_CLOSE = function () { try { if (typeof P.closeLiarGame === 'function') P.closeLiarGame(); } catch (e) { } };
+  } catch (e) { }
+})();</script>
+<script src="three.min.js"></script>   <!-- 같은 출처 파일(CDN 변조 위험 제거: Fable F3-12) -->
+<script src="GLTFLoader.js"></script>
+<script src="SkeletonUtils.js"></script>
+<script src="rules.js"></script>
+<script src="avatar.js"></script>
+<script src="words.js"></script>
+<script src="net.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const D = Math.PI / 180;
+const R = 1.65, TABLE_R = 1.2, TABLE_Y = 0.76, EYE = 1.15;
+const stage = $('#stage');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
+catch (e) { $('#lmsg').textContent = '이 기기에서는 3D 화면을 열 수 없어요(WebGL 미지원).'; throw e; }
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x07060a);
+scene.fog = new THREE.Fog(0x0b0709, 6, 13);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 30);
+camera.rotation.order = 'YXZ';
+camera.position.set(0, EYE, R - 0.02);
+/* ---------- textures ---------- */
+function canvasTex(w, h, draw, rx, ry) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.encoding = THREE.sRGBEncoding;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx || 1, ry || 1);
+  t.anisotropy = 4;
+  return t;
+}
+const rnd = (a, b) => a + Math.random() * (b - a);
+const floorTex = canvasTex(512, 512, (g, w, h) => {
+  const rows = 8;
+  for (let r = 0; r < rows; r++) {
+    let x = -rnd(0, 200);
+    while (x < w) {
+      const len = rnd(150, 300), l = rnd(18, 30);
+      g.fillStyle = `hsl(18,38%,${l}%)`;
+      g.fillRect(x, r * h / rows, len, h / rows);
+      g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 2;
+      g.strokeRect(x, r * h / rows, len, h / rows);
+      for (let k = 0; k < 6; k++) {
+        g.strokeStyle = `rgba(0,0,0,${rnd(.05, .15)})`; g.lineWidth = 1;
+        const yy = r * h / rows + rnd(4, h / rows - 4);
+        g.beginPath(); g.moveTo(x, yy); g.lineTo(x + len, yy + rnd(-3, 3)); g.stroke();
+      }
+      x += len;
+    }
+  }
+}, 4, 4);
+const wallTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#3a0f17'; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,200,160,.06)';
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+    const cx = i * 128 + 64, cy = j * 128 + 64;
+    g.beginPath();
+    for (let a = 0; a < 6.3; a += .05) {
+      const rr = 34 + 14 * Math.sin(a * 4);
+      g.lineTo(cx + Math.cos(a) * rr * .7, cy + Math.sin(a) * rr);
+    }
+    g.fill();
+  }
+  g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 0, 6, h); g.fillRect(128, 0, 6, h);
+}, 6, 2);
+const woodTex = canvasTex(512, 512, (g, w, h) => {
+  const gr = g.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2);
+  gr.addColorStop(0, '#5a2e1a'); gr.addColorStop(1, '#2c140b');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 70; i++) {
+    g.strokeStyle = `rgba(0,0,0,${rnd(.08, .2)})`; g.lineWidth = rnd(.5, 2);
+    g.beginPath(); g.arc(w / 2, h / 2, rnd(10, w / 2), 0, 7); g.stroke();
+  }
+  g.strokeStyle = 'rgba(214,170,90,.55)'; g.lineWidth = 6;
+  g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 22, 0, 7); g.stroke();
+});
+const rugTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#3c0a12'; g.beginPath(); g.arc(w / 2, h / 2, w / 2, 0, 7); g.fill();
+  g.strokeStyle = '#b88a3e'; g.lineWidth = 10; g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 20, 0, 7); g.stroke();
+  g.lineWidth = 3; g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 44, 0, 7); g.stroke();
+  for (let a = 0; a < 24; a++) {
+    const an = a / 24 * Math.PI * 2;
+    g.fillStyle = '#7a1a26';
+    g.beginPath(); g.arc(w / 2 + Math.cos(an) * (w / 2 - 70), h / 2 + Math.sin(an) * (w / 2 - 70), 9, 0, 7); g.fill();
+  }
+});
+const nightTex = canvasTex(256, 512, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#0d1a3a'); gr.addColorStop(1, '#2a3f6e');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(255,255,255,${rnd(.3, .9)})`; g.fillRect(rnd(0, w), rnd(0, h * .7), 1.5, 1.5); }
+  g.fillStyle = '#f4f1dc'; g.beginPath(); g.arc(w * .68, h * .22, 26, 0, 7); g.fill();
+  g.fillStyle = '#0a0f1e';
+  g.beginPath(); g.moveTo(0, h);
+  for (let x = 0; x <= w; x += 16) g.lineTo(x, h * .82 - Math.abs(Math.sin(x * .05)) * 40 - rnd(0, 20));
+  g.lineTo(w, h); g.fill();
+});
+const paintTex = (hue) => canvasTex(256, 320, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, w, h);
+  gr.addColorStop(0, `hsl(${hue},30%,18%)`); gr.addColorStop(1, `hsl(${hue + 30},25%,8%)`);
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = `hsla(${hue + 10},35%,45%,.55)`;
+  g.beginPath(); g.ellipse(w / 2, h * .42, w * .2, h * .16, 0, 0, 7); g.fill();
+  g.beginPath(); g.ellipse(w / 2, h * .9, w * .38, h * .3, 0, 0, 7); g.fill();
+});
+
+/* ---------- helpers ---------- */
+const M = (color, o) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: .8, metalness: 0 }, o || {}));
+function box(w, h, d, mat, x, y, z, parent) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); (parent || scene).add(m); return m;
+}
+const UP = new THREE.Vector3(0, 1, 0);
+function limb(a, b, r, mat, parent) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+  const len = A.distanceTo(B);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * .9, len, 10), mat);
+  m.position.copy(A).add(B).multiplyScalar(.5);
+  m.quaternion.setFromUnitVectors(UP, B.clone().sub(A).normalize());
+  parent.add(m); return m;
+}
+
+/* ---------- room ---------- */
+const ROOM = 4.6, H = 3.6;
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM * 2, ROOM * 2), M(0xffffff, { map: floorTex, roughness: .7 }));
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM * 2, ROOM * 2), M(0x140b0c));
+ceil.rotation.x = Math.PI / 2; ceil.position.y = H; scene.add(ceil);
+const wallMat = M(0xffffff, { map: wallTex }), panelMat = M(0x24130c, { roughness: .6 }), trimMat = M(0x8a6a3a, { metalness: .4, roughness: .45 });
+[[0, -ROOM, 0], [0, ROOM, Math.PI], [-ROOM, 0, Math.PI / 2], [ROOM, 0, -Math.PI / 2]].forEach(([x, z, ry]) => {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+  const w = new THREE.Mesh(new THREE.PlaneGeometry(ROOM * 2, H), wallMat); w.position.y = H / 2; g.add(w);
+  box(ROOM * 2, 1.05, .04, panelMat, 0, .525, .02, g);
+  box(ROOM * 2, .05, .07, trimMat, 0, 1.07, .03, g);
+  box(ROOM * 2, .14, .06, trimMat, 0, H - .07, .03, g);
+  for (let i = -4; i <= 4; i++) box(.03, .8, .02, M(0x1a0c07), i * .95, .52, .05, g);
+});
+/* fireplace on far wall (-z) */
+const fpG = new THREE.Group(); fpG.position.set(0, 0, -ROOM + .01); scene.add(fpG);
+const stone = M(0x2a2420, { roughness: .95 });
+box(2.0, 1.25, .45, stone, 0, .625, .22, fpG);
+box(2.3, .12, .6, M(0x2a1a12, { roughness: .5 }), 0, 1.31, .28, fpG);
+box(1.0, .8, .3, M(0x050303), 0, .42, .31, fpG);
+box(1.6, 2.2, .2, stone, 0, 2.48, .1, fpG);
+const fireMat = new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false });
+const flames = [];
+for (let i = 0; i < 5; i++) {
+  const f = new THREE.Mesh(new THREE.ConeGeometry(.09 + Math.random() * .05, .35, 8), fireMat.clone());
+  f.position.set(-.28 + i * .14, .22, .4); fpG.add(f); flames.push(f);
+}
+const fireLight = new THREE.PointLight(0xff7a30, 1.3, 7, 1.6); fireLight.position.set(0, .6, -ROOM + 1); scene.add(fireLight);
+/* paintings */
+[-1.9, 1.9].forEach((x, i) => {
+  box(.92, 1.15, .06, trimMat, x, 2.15, -ROOM + .04);
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(.78, 1.0), M(0xffffff, { map: paintTex(i ? 200 : 10) }));
+  p.position.set(x, 2.15, -ROOM + .08); scene.add(p);
+});
+/* window on +x wall */
+const winG = new THREE.Group(); winG.position.set(ROOM - .01, 0, -.6); winG.rotation.y = -Math.PI / 2; scene.add(winG);
+const win = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.1), new THREE.MeshBasicMaterial({ map: nightTex }));
+win.position.set(0, 1.95, .02); winG.add(win);
+box(1.45, .08, .1, trimMat, 0, .9, .05, winG); box(1.45, .08, .1, trimMat, 0, 3.0, .05, winG);
+box(.08, 2.1, .1, trimMat, 0, 1.95, .05, winG); box(1.3, .05, .08, trimMat, 0, 1.95, .05, winG);
+const curtain = M(0x5e0d18, { roughness: .9 });
+box(.45, 2.6, .12, curtain, -.9, 1.95, .1, winG); box(.45, 2.6, .12, curtain, .9, 1.95, .1, winG);
+const moon = new THREE.DirectionalLight(0x8fb4ff, .35); moon.position.set(4, 3, -1); scene.add(moon);
+/* bookshelves on -x wall */
+const shG = new THREE.Group(); shG.position.set(-ROOM + .01, 0, -.3); shG.rotation.y = Math.PI / 2; scene.add(shG);
+box(2.6, 2.6, .4, M(0x21110a, { roughness: .6 }), 0, 1.3, .2, shG);
+const bookGeo = new THREE.BoxGeometry(1, 1, 1);
+const books = new THREE.InstancedMesh(bookGeo, M(0xffffff, { roughness: .7 }), 120);
+const dm = new THREE.Object3D(), col = new THREE.Color();
+let bi = 0;
+for (let s = 0; s < 5; s++) {
+  let x = -1.2;
+  while (x < 1.15 && bi < 120) {
+    const w = rnd(.035, .07), h = rnd(.28, .4);
+    dm.position.set(x + w / 2, .2 + s * .5 + h / 2, .42); dm.scale.set(w, h, .26); dm.rotation.z = Math.random() < .08 ? .2 : 0;
+    dm.updateMatrix(); books.setMatrixAt(bi, dm.matrix);
+    col.setHSL([0, .05, .58, .33, .1][bi % 5], .45, rnd(.12, .28)); books.setColorAt(bi, col);
+    x += w + .004; bi++;
+  }
+  box(2.5, .03, .38, M(0x2c170d), 0, .19 + s * .5, .22, shG);
+}
+books.count = bi; shG.add(books);
+/* rug + table */
+const rug = new THREE.Mesh(new THREE.CircleGeometry(2.75, 48), M(0xffffff, { map: rugTex, roughness: 1 }));
+rug.rotation.x = -Math.PI / 2; rug.position.y = .005; scene.add(rug);
+const tableG = new THREE.Group(); scene.add(tableG);
+const top = new THREE.Mesh(new THREE.CylinderGeometry(TABLE_R, TABLE_R, .06, 64), [M(0x2c140b, { roughness: .5 }), M(0xffffff, { map: woodTex, roughness: .62 }), M(0x2c140b)]);
+top.position.y = TABLE_Y - .03; tableG.add(top);
+const ped = new THREE.Mesh(new THREE.CylinderGeometry(.12, .22, TABLE_Y - .06, 16), M(0x24100a, { roughness: .5 }));
+ped.position.y = (TABLE_Y - .06) / 2; tableG.add(ped);
+const foot = new THREE.Mesh(new THREE.CylinderGeometry(.5, .55, .06, 24), M(0x24100a)); foot.position.y = .03; tableG.add(foot);
+/* candle */
+const candle = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .1, 12), M(0xeee4d0, { roughness: .9 }));
+candle.position.y = TABLE_Y + .07; scene.add(candle);
+const holder = new THREE.Mesh(new THREE.CylinderGeometry(.09, .12, .04, 16), M(0xb08d45, { metalness: .8, roughness: .3 }));
+holder.position.y = TABLE_Y + .02; scene.add(holder);
+const flame = new THREE.Mesh(new THREE.SphereGeometry(.022, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc46b }));
+flame.scale.set(1, 2.2, 1); flame.position.y = TABLE_Y + .15; scene.add(flame);
+const candleLight = new THREE.PointLight(0xffaa55, .7, 3.4, 2); candleLight.position.y = TABLE_Y + .45; scene.add(candleLight);
+/* chandelier */
+const chG = new THREE.Group(); chG.position.y = 2.75; scene.add(chG);
+const brass = M(0xb08d45, { metalness: .85, roughness: .3 });
+const ring = new THREE.Mesh(new THREE.TorusGeometry(.55, .02, 8, 40), brass); ring.rotation.x = Math.PI / 2; chG.add(ring);
+const chain = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, H - 2.75, 6), brass); chain.position.y = (H - 2.75) / 2; chG.add(chain);
+const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe2b0 });
+for (let i = 0; i < 8; i++) {
+  const a = i / 8 * Math.PI * 2;
+  const b = new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 6), bulbMat);
+  b.position.set(Math.cos(a) * .55, .06, Math.sin(a) * .55); b.scale.y = 1.6; chG.add(b);
+}
+const chLight = new THREE.PointLight(0xffd8a0, 1.25, 9, 1.5); chLight.position.y = 2.6; scene.add(chLight);
+const hemi = new THREE.HemisphereLight(0x8899bb, 0x2a1212, .38); scene.add(hemi);
+
+/* ---------- chairs ---------- */
+const chairWood = M(0x2a140b, { roughness: .55 }), cushion = M(0x6a1220, { roughness: .9 });
+const blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .45, depthWrite: false });
+const seatG = [];
+for (let i = 0; i < 6; i++) {
+  const th = i * 60 * D, g = new THREE.Group();
+  g.position.set(R * Math.sin(th), 0, R * Math.cos(th));
+  g.rotation.y = Math.atan2(-g.position.x, -g.position.z);
+  scene.add(g); seatG.push(g);
+  box(.48, .06, .46, chairWood, 0, .45, 0, g);
+  box(.44, .05, .42, cushion, 0, .5, 0, g);
+  box(.46, .75, .06, chairWood, 0, .88, -.24, g);
+  box(.38, .5, .03, cushion, 0, .93, -.205, g);
+  [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]].forEach(([x, z]) => box(.045, .45, .045, chairWood, x, .225, z, g));
+  const b = new THREE.Mesh(new THREE.CircleGeometry(.4, 20), blobMat); b.rotation.x = -Math.PI / 2; b.position.y = .012; g.add(b);
+}
+const spot = new THREE.SpotLight(0xffe0b0, 0, 6, .32, .5, 1.2); spot.position.set(0, 3.2, 0); scene.add(spot); scene.add(spot.target);
+const selRing = new THREE.Mesh(new THREE.RingGeometry(.22, .27, 40), new THREE.MeshBasicMaterial({ color: 0xc8283a, transparent: true, opacity: .85, depthWrite: false }));
+selRing.rotation.x = -Math.PI / 2; selRing.visible = false; scene.add(selRing);
+
+/* ---------- characters ---------- */
+const BOT_NAMES = ['민준', '서연', '도윤', '하은', '지호'];
+const BOT_SEEDS = [11, 23, 37, 41, 59], BOT_BODY = ['m', 'f', 'm', 'f', 'm'];
+const SEAT_PLAN = { 3: [2, 4], 4: [2, 3, 4], 5: [1, 2, 4, 5], 6: [1, 2, 3, 4, 5] };
+const loader = new THREE.GLTFLoader();
+let loaded = 0; const TOTAL = 9;
+const load = u => new Promise((ok, no) => loader.load(u, g => { loaded++; $('#lbar').style.width = (loaded / TOTAL * 100) + '%'; ok(g); }, null, no));
+const chars = [];
+function botChar(k, look) {
+  const A = LiarAvatar.make(look, { seated: true });
+  scene.add(A.accRoot);
+  const hits = []; A.root.traverse(o => { if (o.isMesh) { o.userData.ci = k; hits.push(o); } });
+  return { k, n: BOT_NAMES[k], A, holder: A.holder, head: A.head, hits, talkUntil: 0, look: new THREE.Vector3(), lookT: new THREE.Vector3(), nextLook: 0, seat: -1 };
+}
+async function buildChars() {
+  await LiarAvatar.loadAssets(load);
+  BOT_NAMES.forEach((n, k) => chars.push(botChar(k, LiarAvatar.randomLook(BOT_SEEDS[k], BOT_BODY[k]))));
+}
+function setTalk(c, on) { LiarAvatar.play(c.A, on ? 'Sitting_Talking_Loop' : 'Sitting_Idle_Loop'); }
+
+/* ---------- HUD helpers ---------- */
+const tagsEl = $('#tags'), toastEl = $('#toast'), banner = $('#banner');
+let toastT, bannerT;
+function toast(t) { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 2300); }
+function showBanner(a, b, ms) { banner.querySelector('b').textContent = a; banner.querySelector('span').textContent = b || ''; banner.classList.add('on'); clearTimeout(bannerT); bannerT = setTimeout(() => banner.classList.remove('on'), ms || 2200); }
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function logMsg(cls, who, text) {
+  const d = document.createElement('div'); d.className = 'm ' + cls;
+  if (who) { const b = document.createElement('b'); b.textContent = who; d.appendChild(b); }
+  d.appendChild(document.createTextNode(text)); const box = $('#msgs'); box.appendChild(d); box.scrollTop = box.scrollHeight;
+}
+function bubble(p, text) {
+  if (!p.tag) return;
+  const old = p.tag.querySelector('.bub'); if (old) old.remove();
+  const b = document.createElement('div'); b.className = 'bub'; b.textContent = text; p.tag.prepend(b);
+  setTimeout(() => b.remove(), 3200);
+  if (p.c) { setTalk(p.c, true); p.c.talkUntil = performance.now() + 2600; }
+}
+
+/* ---------- camera control (G2) ---------- */
+const YMAX = 110 * D, PMIN = -25 * D, PMAX = 15 * D, P0 = -7 * D;
+let yaw = 0, pitch = P0, vYaw = 0, vPitch = 0, sens = 1, anim = null;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function aimAtSeat(s) {
+  const g = seatG[s]; const hp = new THREE.Vector3(g.position.x * .9, 1.2, g.position.z * .9);
+  const dx = hp.x - camera.position.x, dz = hp.z - camera.position.z, dy = hp.y - camera.position.y;
+  anim = { y0: yaw, p0: pitch, y1: clamp(Math.atan2(-dx, -dz), -YMAX, YMAX), p1: clamp(Math.atan2(dy, Math.hypot(dx, dz)), PMIN, PMAX), t0: performance.now(), d: 450 };
+  vYaw = vPitch = 0;
+}
+const el = renderer.domElement; let down = null;
+el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); if (crOn) return crDown(e); down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), lt: performance.now(), moved: 0 }; anim = null; vYaw = vPitch = 0; });
+el.addEventListener('pointermove', e => {
+  if (crOn) return crMove(e);
+  if (!down) return;
+  const dx = e.clientX - down.lx, dy = e.clientY - down.ly, now = performance.now();
+  down.moved = Math.max(down.moved, Math.hypot(e.clientX - down.x, e.clientY - down.y));
+  if (down.moved < 8) return;
+  const k = (Math.PI / 2) / Math.max(320, innerWidth) * sens;
+  yaw = clamp(yaw - dx * k, -YMAX, YMAX); pitch = clamp(pitch - dy * k, PMIN, PMAX);
+  const dt = Math.max(1, now - down.lt); vYaw = -dx * k / dt * 16.7; vPitch = -dy * k / dt * 16.7;
+  down.lx = e.clientX; down.ly = e.clientY; down.lt = now;
+});
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+el.addEventListener('pointerup', e => {
+  if (crOn) return crUp(e);
+  if (!down) return;
+  const tap = down.moved < 8 && performance.now() - down.t < 450;
+  if (performance.now() - down.lt > 80) vYaw = vPitch = 0;
+  down = null; if (!tap) return;
+  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  const pool = []; G.players.forEach(p => { if (p.c) pool.push(...p.c.hits); });
+  const hit = ray.intersectObjects(pool, false)[0];
+  if (hit) pick(G.players.find(p => p.c && p.c.k === hit.object.userData.ci));
+});
+el.addEventListener('pointercancel', () => { down = null; });
+
+/* ---------- game ---------- */
+const PR = window.LIAR_PRACTICE;
+const opt = { n: 6, hint: LiarRules.DEFAULT_TIMES.hint, cat: '', fast: 1 };
+const G = { phase: 'lobby', players: [], recent: [] };
+let tEnd = 0, tDur = 1, bots = [];
+const jo = (w, a, b) => { const c = (w || '').charCodeAt(w.length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? w + a : w + b; };
+const norm = LiarRules.norm;
+const pickOne = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function sec(s) { return s / opt.fast; }
+function setTimer(s) { tDur = sec(s); tEnd = performance.now() + tDur * 1000; }
+function later(s, fn) { const id = setTimeout(fn, sec(s) * 1000); bots.push(id); }
+function clearLater() { bots.forEach(clearTimeout); bots = []; }
+function setPhase(t, sub) { $('#phase b').textContent = t; $('#phase span').textContent = sub || ''; }
+function setAct(text, enabled, gold) { const a = $('#act'); a.style.display = ''; $('#inBar').style.display = 'none'; a.textContent = text; a.disabled = !enabled; a.classList.toggle('gold', !!gold); }
+function showInput(ph) { $('#act').style.display = 'none'; const b = $('#inBar'); b.style.display = 'flex'; const i = $('#inp'); i.value = ''; i.placeholder = ph; setTimeout(() => i.focus(), 50); }
+let inputFn = null;
+
+function seg(id, fn) { const s = $(id); s.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; s.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); }); }
+seg('#oN', v => opt.n = +v); seg('#oH', v => opt.hint = +v); seg('#oC', v => opt.cat = v); seg('#oF', v => opt.fast = +v);
+/* ---------- 소리·진동 (R23) ----------
+   - 음원 파일 없이 Web Audio로 직접 합성한 오리지널 음악(무료, 외부 다운로드 없음).
+   - 페이지를 여는 것만으로는 재생하지 않는다. 게임 시작·방 만들기·방 입장 같은 사용자 동작에서만 소리를 켠다.
+   - 기기 무음 스위치는 브라우저가 알 수 없다. 앱이 네이티브 브리지(window.LiarNative.getRingerMode)를 줄 때만 읽기 전용으로 따른다.
+     시스템 음량·무음·방해 금지를 바꾸거나 우회하지 않는다.
+   - 설정은 localStorage 'liar_audio_v1' 에만 저장한다. */
+const LiarAudio = (() => {
+  const KEY = 'liar_audio_v1';
+  const DEF = { bgm: true, sfx: true, vib: true, bgmVol: 0.5, sfxVol: 0.7, mode: 'sound' };
+  const MUSIC = ['reveal', 'hint', 'discuss', 'vote', 'revote', 'guess'];
+  function clean(v) {
+    const o = Object.assign({}, DEF);
+    if (!v || typeof v !== 'object') return o;
+    ['bgm', 'sfx', 'vib'].forEach(k => { if (typeof v[k] === 'boolean') o[k] = v[k]; });
+    ['bgmVol', 'sfxVol'].forEach(k => { const n = Number(v[k]); if (Number.isFinite(n)) o[k] = Math.min(1, Math.max(0, n)); });
+    if (['sound', 'vibrate', 'mute', 'device'].includes(v.mode)) o.mode = v.mode;
+    return o;
+  }
+  let S = (() => { try { return clean(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { return clean(null); } })();
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
+  /* 네이티브 브리지(있을 때만): 'normal' | 'vibrate' | 'silent' 를 읽기만 한다 */
+  function bridge() {
+    try {
+      const n = window.LiarNative; if (!n || typeof n.getRingerMode !== 'function') return null;
+      const m = String(n.getRingerMode()); return ['normal', 'vibrate', 'silent'].includes(m) ? m : null;
+    } catch (e) { return null; }
+  }
+  function mode() {
+    if (S.mode !== 'device') return S.mode;
+    const b = bridge(); return b === 'silent' ? 'mute' : b === 'vibrate' ? 'vibrate' : 'sound';
+  }
+  const soundOK = () => mode() === 'sound';
+  const vibOK = () => S.vib && mode() !== 'mute' && typeof navigator.vibrate === 'function';
+
+  let ctx = null, master = null, bgmBus = null, sfxBus = null, timer = null, live = 0, paused = false;
+  const st = { playing: false, phase: '', key: '', level: 0, nextT: 0, step: 0, bpm: 66, keys: new Set(), lastKey: '', vibN: 0, sfxN: 0, byName: {} };
+  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+  const bgmSrc = new Set();   // 배경음악 소리 원(멈출 때 한꺼번에 끝내기 위해)
+  function track(n, t1, bgm) {
+    live++; if (bgm) bgmSrc.add(n);
+    n.onended = () => { live--; bgmSrc.delete(n); try { n.disconnect(); } catch (e) { } };
+    n.stop(t1); return n;
+  }
+
+  function ensure() {
+    if (ctx) return true;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    try {
+      ctx = new AC();
+      master = ctx.createGain(); master.gain.value = 1; master.connect(ctx.destination);
+      bgmBus = ctx.createGain(); bgmBus.gain.value = 0; bgmBus.connect(master);
+      sfxBus = ctx.createGain(); sfxBus.gain.value = S.sfxVol; sfxBus.connect(master);
+      return true;
+    } catch (e) { ctx = null; return false; }
+  }
+  /* 사용자 동작(클릭) 안에서만 부른다 */
+  function unlock() {
+    if (!soundOK()) return;
+    if (!ensure()) return;
+    if (!document.hidden) paused = false;   // 사용자가 화면을 보고 누른 것이니 멈춤 상태를 푼다(F4-05)
+    if (sfxBus) sfxBus.gain.value = S.sfxVol;
+    if (ctx.state !== 'running') ctx.resume().then(() => { if (MUSIC.includes(st.phase)) startMusic(); }).catch(() => { });   // F4-05
+    else if (MUSIC.includes(st.phase)) startMusic();
+  }
+
+  /* ── 악기(합성) ── */
+  function piano(t, m, vel, dur) {
+    const f = mtof(m), g = ctx.createGain(), lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 2400;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16 * vel, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.connect(lp); lp.connect(bgmBus);
+    const a = ctx.createOscillator(); a.type = 'triangle'; a.frequency.value = f; a.connect(g); a.start(t); track(a, t + dur + 0.05, true);
+    const b = ctx.createOscillator(), gb = ctx.createGain(); b.type = 'sine'; b.frequency.value = f * 2; gb.gain.value = 0.25; b.connect(gb); gb.connect(g); b.start(t); track(b, t + dur + 0.05, true);
+  }
+  function pad(t, notes, dur) {
+    const g = ctx.createGain(), lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 650; lp.Q.value = 0.4;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.035, t + 0.9); g.gain.setValueAtTime(0.035, t + dur - 0.6); g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.4);
+    g.connect(lp); lp.connect(bgmBus);
+    notes.forEach(m => [-6, 6].forEach(c => {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = c;
+      o.connect(g); o.start(t); track(o, t + dur + 0.5, true);
+    }));
+  }
+  function heart(t, s) {
+    [0, 0.15].forEach((d, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(72 - i * 8, t + d); o.frequency.exponentialRampToValueAtTime(38, t + d + 0.14);
+      g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime((i ? 0.32 : 0.45) * s, t + d + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.2);
+      o.connect(g); g.connect(bgmBus); o.start(t + d); track(o, t + d + 0.25, true);
+    });
+  }
+  function tickV(t, f, v) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), hp = ctx.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = 900;
+    o.type = 'square'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    o.connect(hp); hp.connect(g); g.connect(bgmBus); o.start(t); track(o, t + 0.08, true);
+  }
+  /* ── 곡: A단조, Am – F – Dm – E 4마디 반복. 8분음표 단위로 미리 예약한다 ── */
+  const CH = [[45, 48, 52], [41, 45, 48], [38, 41, 45], [40, 44, 47]];
+  const MEL = [[69, 72, 76, 72], [65, 69, 72, 69], [62, 65, 69, 74], [64, 68, 71, 68]];
+  const BPM = [66, 70, 78, 92, 112];
+  function schedule() {
+    if (!ctx || !st.playing) return;
+    if (!soundOK() || !S.bgm || document.hidden) return stopMusic();   // 기기 설정 모드에서 무음으로 바뀌었거나 화면이 뒤로 감(F4-04, F4-02)
+    if (st.nextT < ctx.currentTime - 0.2) st.nextT = ctx.currentTime + 0.05;   // 타이머가 밀렸으면 밀린 음을 한꺼번에 내지 않음(F4-02)
+    const ahead = ctx.currentTime + 0.35;
+    while (st.nextT < ahead) {
+      const t = st.nextT, s = st.step % 32, bar = Math.floor(s / 8), e = s % 8, L = st.level;
+      const eighth = 60 / st.bpm / 2;
+      if (e === 0) { pad(t, CH[bar].map(m => m + 12), eighth * 8); piano(t, CH[bar][0], 0.55, 1.6); }
+      if (L === 0 && (e === 0 || e === 3 || e === 6)) piano(t, MEL[bar][(e / 3 + bar) % 4], 0.32, 1.4);
+      if (L === 1 && e % 2 === 0) piano(t, MEL[bar][(e / 2) % 4], 0.3, 1.1);
+      if (L >= 2) piano(t, MEL[bar][e % 4] + (e >= 4 ? 12 : 0), 0.26, 0.6);
+      if (L === 1 && e === 0) heart(t, 0.6);
+      if (L === 2 && (e === 0 || e === 4)) heart(t, 0.8);
+      if (L === 3 && e % 2 === 0) heart(t, 0.9);
+      if (L === 4) heart(t, 1);
+      if (L >= 3) tickV(t + eighth / 2, L === 4 ? 1760 : 1320, L === 4 ? 0.05 : 0.03);
+      st.step++; st.nextT += eighth;
+      if (e === 7) st.bpm = BPM[L];       // 빠르기는 마디가 끝날 때만 바꿔 자연스럽게
+    }
+  }
+  function fadeTo(v, tc) { if (bgmBus) { bgmBus.gain.cancelScheduledValues(ctx.currentTime); bgmBus.gain.setTargetAtTime(v, ctx.currentTime, tc); } }
+  function startMusic() {
+    if (st.playing || !S.bgm || !soundOK() || paused || document.hidden) return;   // 화면이 뒤에 있으면 시작 안 함(F4-02)
+    if (!ctx || ctx.state !== 'running') return;     // 사용자 동작(unlock)으로 켜지지 않았으면 재생하지 않음(F4-06)
+    st.playing = true; st.step = 0; st.level = 0; st.bpm = BPM[0]; st.nextT = ctx.currentTime + 0.08;
+    fadeTo(S.bgmVol * 0.9, 0.8);
+    if (!timer) timer = setInterval(schedule, 90);         // 예약 타이머는 하나만
+    schedule();
+  }
+  function stopMusic() {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (!st.playing) return;
+    st.playing = false; fadeTo(0, 0.35);
+    const end = ctx.currentTime + 1.2;   // 소리가 줄어든 뒤 남은 음을 모두 끝낸다(재생 중 노드 0개)
+    bgmSrc.forEach(n => { try { n.stop(end); } catch (e) { } });
+  }
+  /* ── 단계 연결: 같은 단계가 반복해서 와도(1.2초 폴링) 한 번만 반응 ── */
+  function phase(ph, key) {
+    st.key = key || ph;
+    if (st.playing && !soundOK()) stopMusic();   // F4-04
+    if (ph === st.phase) return;
+    st.phase = ph;
+    if (MUSIC.includes(ph)) startMusic(); else stopMusic();
+  }
+  function levelOf(r, left) {
+    if (st.phase === 'reveal') return 0;
+    if (left <= 5) return 4; if (r <= 0.10) return 3; if (r <= 0.25) return 2; if (r <= 0.5) return 1; return 0;
+  }
+  /* 남은 시간(초)과 전체 시간(초)으로 긴장감. mine=false 면 '마지막 시간' 알림은 생략 */
+  function tension(left, total, mine) {
+    if (!MUSIC.includes(st.phase) || !(total > 0)) return;
+    const L = levelOf(left / total, left);
+    if (L !== st.level) { st.level = L; if (st.playing) fadeTo(S.bgmVol * (0.9 + L * 0.03), 1.2); }
+    if (mine !== false && total >= 15 && left <= 10 && left > 0) {
+      const k = 'last:' + st.key; if (st.lastKey !== k) { st.lastKey = k; sfx('last', k); vib('last', k); }
+    }
+  }
+  function once(k) {   // 오래된 키부터 지워 같은 키가 다시 울리지 않게(Set은 넣은 순서를 지킴: F4-07)
+    if (!k) return true; if (st.keys.has(k)) return false;
+    st.keys.add(k); while (st.keys.size > 400) st.keys.delete(st.keys.values().next().value);
+    return true;
+  }
+  function tone(t, f, type, v, d, f2) {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(sfxBus); o.start(t); track(o, t + d + 0.05);
+  }
+  const SFX = {
+    round: t => { tone(t, 659, 'sine', 0.25, 1.2); tone(t + 0.12, 988, 'sine', 0.18, 1.4); },
+    turn: t => { tone(t, 523, 'triangle', 0.3, 0.25); tone(t + 0.13, 784, 'triangle', 0.3, 0.4); },
+    vote: t => { tone(t, 196, 'sine', 0.4, 1.4); tone(t, 294, 'sine', 0.2, 1.2); },
+    last: t => { [0, 0.18, 0.36].forEach(d => tone(t + d, 1200, 'square', 0.06, 0.07)); },
+    win: t => { [60, 64, 67, 72].forEach((m, i) => tone(t + i * 0.12, mtof(m), 'triangle', 0.25, 0.6)); },
+    lose: t => { [69, 65, 62, 57].forEach((m, i) => tone(t + i * 0.16, mtof(m), 'sine', 0.25, 0.7)); }
+  };
+  function sfx(name, key) {
+    if (!S.sfx || !soundOK() || !SFX[name] || document.hidden) return;
+    if (!ctx || ctx.state === 'closed') return;     // 소리 장치는 unlock()에서만 만든다(F4-06)
+    if (!once('s:' + (key || name + Math.random()))) return;
+    const play = () => { if (ctx.state !== 'running' || document.hidden) return; st.sfxN++; st.byName[name] = (st.byName[name] || 0) + 1; SFX[name](ctx.currentTime + 0.02); };
+    if (ctx.state === 'running') play(); else ctx.resume().then(play).catch(() => { });   // 켜지는 중이면 켜진 뒤 한 번(F4-05)
+  }
+  const VIB = { turn: [80, 60, 80], vote: [120], last: [40, 60, 40], result: [200] };
+  function vib(name, key) {
+    if (!vibOK() || !VIB[name] || document.hidden || !once('v:' + (key || name + Math.random()))) return;
+    try { navigator.vibrate(VIB[name]); st.vibN++; } catch (e) { }
+  }
+  function stopAll() { stopMusic(); st.phase = ''; st.level = 0; }
+  function set(patch, gesture) {
+    S = clean(Object.assign({}, S, patch)); save();
+    if (gesture && soundOK()) unlock();
+    if (sfxBus) sfxBus.gain.setTargetAtTime(S.sfxVol, ctx.currentTime, 0.1);
+    if (!S.bgm || !soundOK()) stopMusic();
+    else if (st.playing) fadeTo(S.bgmVol * 0.9, 0.3);
+    else if (MUSIC.includes(st.phase)) startMusic();
+    if (mode() !== 'sound' && ctx && ctx.state === 'running') { /* 소리 모드가 아니면 아무것도 새로 만들지 않음 */ }
+  }
+  /* 화면이 뒤로 가면 부드럽게 멈추고, 돌아오면 브라우저가 허용할 때만 다시 */
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return;
+    if (document.hidden) {
+      paused = true; stopMusic();   // 음악이 꺼져 있어도 숨김이면 항상 멈춤 상태로(F4-02)
+      setTimeout(() => { if (document.hidden && ctx.state === 'running') ctx.suspend().catch(() => { }); }, 450);
+    } else if (paused) {
+      paused = false;
+      ctx.resume().then(() => { if (MUSIC.includes(st.phase) && ctx.state === 'running') startMusic(); }).catch(() => { });
+    }
+  });
+  return {
+    unlock, phase, tension, sfx, vib, stopAll, set, get: () => Object.assign({}, S), hasBridge: () => bridge() !== null, mode,
+    stats: () => ({ live, playing: st.playing, level: st.level, bpm: st.bpm, ctx: ctx ? ctx.state : 'none', timers: timer ? 1 : 0, sfxN: st.sfxN, vibN: st.vibN, phase: st.phase, byName: Object.assign({}, st.byName) })
+  };
+})();
+/* 설정 화면 연결 */
+(function audioUI() {
+  const S = LiarAudio.get(), segOn = (id, v) => $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === String(v)));
+  if (LiarAudio.hasBridge()) $('#aModeDev').style.display = '';
+  if (typeof navigator.vibrate !== 'function') $('#aNote').textContent += ' 이 기기(브라우저)는 진동을 지원하지 않아요.';
+  segOn('#aMode', S.mode); segOn('#aBgm', S.bgm ? 1 : 0); segOn('#aSfx', S.sfx ? 1 : 0); segOn('#aVib', S.vib ? 1 : 0);
+  $('#aBgmV').value = Math.round(S.bgmVol * 100); $('#aSfxV').value = Math.round(S.sfxVol * 100);
+  seg('#aMode', v => LiarAudio.set({ mode: v }, true));
+  seg('#aBgm', v => LiarAudio.set({ bgm: v === '1' }, true));
+  seg('#aSfx', v => LiarAudio.set({ sfx: v === '1' }, true));
+  seg('#aVib', v => LiarAudio.set({ vib: v === '1' }, true));
+  $('#aBgmV').addEventListener('input', e => LiarAudio.set({ bgmVol: e.target.value / 100 }, true));
+  $('#aSfxV').addEventListener('input', e => LiarAudio.set({ sfxVol: e.target.value / 100 }, true));
+})();
+
+function makeTags() {
+  tagsEl.innerHTML = '';
+  G.players.forEach(p => {
+    if (p.me) { p.tag = null; return; }
+    const t = document.createElement('div'); t.className = 'tag';
+    t.innerHTML = '<div class="vc"></div><div class="nm"><span></span><i></i></div><div class="ht"></div>';
+    t.querySelector('.nm span').textContent = p.name; tagsEl.appendChild(t); p.tag = t;
+  });
+}
+function tagState() {
+  G.players.forEach(p => {
+    if (!p.tag) return;
+    p.tag.classList.toggle('on', G.phase === 'hint' && G.order[G.turn] === p);
+    p.tag.classList.toggle('sel', G.sel === p);
+    p.tag.classList.toggle('dim', (G.phase === 'revote') && !G.cands.includes(p));
+    const ht = p.tag.querySelector('.ht'); ht.style.display = p.hint ? 'block' : 'none'; ht.textContent = p.hint ? '“' + p.hint + '”' : '';
+    p.tag.querySelector('.nm i').textContent = (G.phase === 'vote' || G.phase === 'revote') && p.voted ? '투표함' : '';
+  });
+}
+
+let pRound = 0;
+function startGame() {
+  LiarAudio.unlock(); pRound++;   // 사용자가 누른 순간에만 소리를 켠다
+  $('#lobby').classList.remove('on'); $('#res').classList.remove('on');
+  clearLater(); $('#msgs').innerHTML = '';
+  chars.forEach(c => { if (c.holder.parent) c.holder.parent.remove(c.holder); c.seat = -1; c.A.accRoot.visible = false; });
+  const seats = SEAT_PLAN[opt.n];
+  G.players = [{ name: '나', me: true, seat: 0 }];
+  seats.forEach((s, i) => { const c = chars[i]; seatG[s].add(c.holder); c.seat = s; c.A.accRoot.visible = true; G.players.push({ name: c.n, seat: s, c }); });
+  const pool = PR.words.filter(w => !opt.cat || w[1] === opt.cat);
+  const fresh = pool.filter(w => !G.recent.includes(w[0]));
+  const w = pickOne(fresh.length ? fresh : pool);
+  G.recent.push(w[0]); if (G.recent.length > 20) G.recent.shift();
+  G.word = w[0]; G.cat = w[1]; G.hints = shuffle(w[2].slice()); G.alias = w[3] || [];
+  G.liar = pickOne(G.players);
+  G.players.forEach(p => { p.liar = p === G.liar; p.hint = ''; p.voted = null; });
+  G.order = shuffle(G.players.slice()); G.turn = -1; G.sel = null; G.cands = []; G.revoted = false; G.guess = '';
+  makeTags();
+  const me = G.players[0];
+  $('#wcCat').textContent = '카테고리 · ' + G.cat;
+  $('#wcWord').textContent = me.liar ? '당신은 라이어' : G.word;
+  $('#wordCard').classList.toggle('liar', me.liar);
+  $('#hb').classList.toggle('liar', me.liar);
+  G.phase = 'reveal'; setPhase('제시어 확인', '꾹 눌러서 혼자만 보세요'); setTimer(10);
+  LiarAudio.phase('reveal', 'p' + pRound); LiarAudio.sfx('round', 'p' + pRound);
+  setAct('제시어를 확인하세요', false); $('#hold').classList.add('on');
+  logMsg('s', '', `새 판 · 카테고리 ${G.cat} · ${G.players.length}명`);
+  yaw = 0; pitch = P0; anim = null;
+}
+function hintPhase() {
+  $('#hold').classList.remove('on'); $('#wordBtn').style.display = 'block';
+  G.phase = 'hint'; nextTurn();
+}
+function nextTurn() {
+  clearLater(); inputFn = null;
+  G.turn++;
+  if (G.turn >= G.order.length) return discuss();
+  const p = G.order[G.turn];
+  LiarAudio.phase('hint', `p${pRound}:t${G.turn}`);
+  if (p.me) { LiarAudio.sfx('turn', `p${pRound}:t${G.turn}`); LiarAudio.vib('turn', `p${pRound}:t${G.turn}`); }
+  setPhase(`힌트 ${G.turn + 1}/${G.order.length} · ${p.me ? '내' : p.name + '님'} 차례`, '제시어를 직접 말하면 안 돼요');
+  setTimer(opt.hint); tagState();
+  if (p.c) { spotOn(p.seat); aimAtSeat(p.seat); } else spot.intensity = 0;
+  if (p.me) {
+    showInput(G.players[0].liar ? '라이어예요! 들키지 않게 힌트를…' : `힌트 (예: ${G.cat}의 특징)`);
+    inputFn = v => {
+      if (!v.trim()) return toast('힌트를 적어 주세요.');
+      if (!G.players[0].liar && LiarRules.leaksWord(G.word, G.alias, v)) return toast('제시어를 그대로 쓰면 안 돼요.');
+      giveHint(p, v.trim());
+    };
+  } else later(rnd(2, Math.min(5, opt.hint - 2)), () => giveHint(p, botHint(p)));
+}
+function botHint(p) {
+  if (p.liar) {
+    const said = G.players.map(x => x.hint).filter(Boolean);
+    return Math.random() < .3 && said.length ? '저도 비슷한 생각이에요. ' + pickOne(PR.cats[G.cat]) : pickOne(PR.cats[G.cat]);
+  }
+  return G.hints.shift() || pickOne(PR.cats[G.cat]);
+}
+function giveHint(p, text) {
+  if (G.phase !== 'hint' || G.order[G.turn] !== p) return;
+  p.hint = text; logMsg('h', p.name, text); bubble(p, text); tagState();
+  later(1.2, nextTurn);
+  if (p.me) setAct('힌트를 냈어요', false);
+}
+function discuss() {
+  G.phase = 'discuss'; spot.intensity = 0; inputFn = null; LiarAudio.phase('discuss', 'p' + pRound + ':d');
+  setPhase('자유 토론', '라이어가 누구인지 이야기해 보세요'); setTimer(LiarRules.DEFAULT_TIMES.discuss); tagState();
+  setAct('토론에 말하기', true, true);
+  showBanner('자유 토론', '오른쪽 위 말풍선이나 아래 버튼으로 대화해요');
+  const loop = () => {
+    if (G.phase !== 'discuss') return;
+    const b = pickOne(G.players.filter(p => p.c));
+    const others = G.players.filter(x => x !== b);
+    const target = b.liar ? pickOne(others) : (Math.random() < .55 ? G.liar === b ? pickOne(others) : G.liar : pickOne(others));
+    const kind = Math.random() < .6 ? 'sus' : Math.random() < .5 ? 'def' : 'gen';
+    const line = pickOne(PR.chat[kind]).replace('{n}', target.me ? '나' : target.name);
+    say(b, line);
+    later(rnd(5, 10), loop);
+  };
+  later(2, loop);
+}
+function say(p, text) { logMsg('', p.name, text); bubble(p, text); }
+function votePhase(re) {
+  clearLater(); inputFn = null;
+  G.phase = re ? 'revote' : 'vote'; G.sel = null; selRing.visible = false;
+  { const k = `p${pRound}:${G.phase}`; LiarAudio.phase(G.phase, k); LiarAudio.sfx('vote', k); LiarAudio.vib('vote', k); }
+  G.players.forEach(p => { p.voted = null; });
+  setPhase(re ? '재투표' : '투표', re ? '동률 후보 중에서 다시 골라요' : '라이어라고 생각하는 사람을 눌러요');
+  setTimer(20); tagState(); setAct('사람을 눌러 고르세요', false);
+  if (re) showBanner('동률이에요', '후보 중에서 한 번 더 투표해요');
+  G.players.filter(p => p.c).forEach(b => later(rnd(2, 9), () => {
+    let pool = (re ? G.cands : G.players).filter(x => x !== b);
+    let t = !b.liar && pool.includes(G.liar) && Math.random() < .55 ? G.liar : pickOne(pool.filter(x => x !== G.liar).concat(b.liar ? [] : [G.liar]));
+    if (!t) t = pickOne(pool);
+    b.voted = t; tagState(); lookAt(b, t);
+    checkVotes();
+  }));
+}
+function pick(p) {
+  if (!p) return;
+  if (G.phase === 'vote' || G.phase === 'revote') {
+    if (p.me) return;
+    if (G.players[0].voted) return;
+    if (G.phase === 'revote' && !G.cands.includes(p)) return toast('후보가 아니에요.');
+    G.sel = p; selRing.visible = true;
+    selRing.position.set(seatG[p.seat].position.x * .62, TABLE_Y + .004, seatG[p.seat].position.z * .62);
+    setAct(`${p.name}님에게 투표`, true); tagState();
+  }
+  aimAtSeat(p.seat);
+}
+function checkVotes() {
+  if (G.players.every(p => p.voted)) { clearLater(); later(.8, revealVotes); }
+}
+function revealVotes() {
+  if (G.phase !== 'vote' && G.phase !== 'revote') return;
+  const ph = G.phase; G.phase = 'count'; setAct('개표 중…', false); setTimer(4);
+  G.players.forEach(p => { if (!p.voted) p.voted = null; });
+  const cnt = new Map(); G.players.forEach(p => { if (p.voted) cnt.set(p.voted, (cnt.get(p.voted) || 0) + 1); });
+  G.players.forEach(p => { if (p.tag) { const v = p.tag.querySelector('.vc'); v.style.display = 'none'; } });
+  let i = 0;
+  G.players.forEach(p => { if (!p.voted) return; const t = p.voted; setTimeout(() => {
+    if (t.tag) { const v = t.tag.querySelector('.vc'); const n = +(v.dataset.n || 0) + 1; v.dataset.n = n; v.textContent = n; v.style.display = 'grid'; v.classList.remove('pop'); void v.offsetWidth; v.classList.add('pop'); }
+    logMsg('s', '', `${p.me ? '나' : p.name} → ${t.me ? '나' : t.name}`);
+  }, 350 * i++); });
+  later((1 + i * .35) * opt.fast, () => {
+    G.players.forEach(p => { if (p.tag) { const v = p.tag.querySelector('.vc'); v.dataset.n = 0; } });
+    const ids = G.players.map(p => [G.players.indexOf(p), p.voted ? G.players.indexOf(p.voted) : null]);
+    const r = LiarRules.afterVote(ids, G.players.indexOf(G.liar), ph === 'revote');
+    if (r.next === 'revote') { G.cands = r.cands.map(i => G.players[i]); G.players.forEach(p => { if (p.tag) p.tag.querySelector('.vc').style.display = 'none'; }); return votePhase(true); }
+    if (r.reason === 'no_votes') return finish(true, '아무도 투표하지 않아 라이어를 지목하지 못했어요.');
+    if (r.reason === 'tie_again') return finish(true, '재투표도 동률이라 라이어를 지목하지 못했어요.');
+    const acc = G.players[r.accused]; if (acc.tag) acc.tag.classList.add('shake');
+    if (acc.c) { spotOn(acc.seat); aimAtSeat(acc.seat); }
+    if (r.next === 'liar_win') return later(1.2, () => finish(true, `${acc.me ? '나는' : jo(acc.name, '은', '는')} 라이어가 아니었어요.`));
+    later(1.2, guessPhase);
+  });
+}
+function guessPhase() {
+  G.phase = 'guess'; clearLater(); LiarAudio.phase('guess', 'p' + pRound + ':g');
+  setPhase('라이어 최종 추측', `${G.liar.me ? '내가' : G.liar.name + '님이'} 정답을 맞히면 라이어 승리`); setTimer(20);
+  showBanner('라이어를 찾았어요!', `${G.liar.me ? '당신이' : jo(G.liar.name, '이', '가')} 마지막으로 제시어를 맞혀요`, 2600);
+  if (G.liar.me) {
+    showInput(`카테고리 ${G.cat} · 제시어는?`);
+    inputFn = v => { if (!v.trim()) return; G.guess = v.trim(); judge(); };
+  } else {
+    setAct('라이어가 정답을 고민 중…', false);
+    later(rnd(4, 9), () => {
+      const right = Math.random() < .35, same = PR.words.filter(w => w[1] === G.cat && w[0] !== G.word);
+      G.guess = right ? G.word : pickOne(same)[0]; say(G.liar, `정답은… ${G.guess}!`); later(1.5, judge);
+    });
+  }
+}
+function judge() {
+  if (G.phase !== 'guess') return;
+  const ok = LiarRules.isAnswer(G.word, G.alias, G.guess);
+  finish(ok, ok ? '라이어가 제시어를 맞혔어요.' : (G.guess ? '라이어가 제시어를 틀렸어요.' : '라이어가 시간 안에 답하지 못했어요.'));
+}
+function finish(liarWin, why) {
+  clearLater(); inputFn = null; G.phase = 'result'; tEnd = 0;
+  LiarAudio.phase('done', 'p' + pRound + ':r');
+  if (G.liar.c) { spotOn(G.liar.seat); aimAtSeat(G.liar.seat); setTalk(G.liar.c, true); G.liar.c.talkUntil = performance.now() + 4000; } else spot.intensity = 0;
+  if (G.liar.tag) G.liar.tag.classList.add('sel');
+  const meWin = G.players[0].liar === liarWin;
+  LiarAudio.sfx(meWin ? 'win' : 'lose', 'p' + pRound + ':r'); LiarAudio.vib('result', 'p' + pRound + ':r');
+  setPhase(liarWin ? '라이어 승리' : '시민 승리', why); setAct('결과 보기', true, true);
+  later(1.6, () => {
+    $('#rT').textContent = (liarWin ? '라이어 승리' : '시민 승리') + (meWin ? ' · 이겼어요!' : ' · 졌어요');
+    $('#rT').className = meWin ? 'win' : 'lose'; $('#rS').textContent = why;
+    $('#rL').textContent = G.liar.me ? '나' : G.liar.name; $('#rW').textContent = `${G.word} (${G.cat})`; $('#rG').textContent = G.guess || '-';
+    $('#res').classList.add('on'); $('#wordBtn').style.display = 'none';
+  });
+}
+function lookAt(b, t) { if (!b.c) return; const g = seatG[t.seat]; b.c.lookT.set(g.position.x * .9, 1.2, g.position.z * .9); b.c.nextLook = performance.now() + 4000; }
+function spotOn(s) { const g = seatG[s]; spot.target.position.set(g.position.x * .97, .9, g.position.z * .97); spot.position.set(g.position.x * .5, 3.3, g.position.z * .5); spot.intensity = 3.2; }
+
+$('#start').addEventListener('click', startGame);
+$('#again').addEventListener('click', () => G.online ? onAgain() : startGame());
+$('#toLobby').addEventListener('click', () => G.online ? onShowRoom() : toLobby());
+function toLobby() { clearLater(); LiarAudio.stopAll(); G.phase = 'lobby'; spot.intensity = 0; $('#res').classList.remove('on'); $('#lobby').classList.add('on'); $('#wordBtn').style.display = 'none'; $('#hold').classList.remove('on'); setPhase('대기실', '연습 판을 준비하세요'); setAct('준비 중…', false); tagsEl.innerHTML = ''; }
+$('#act').addEventListener('click', () => {
+  if (G.online) return onAct();
+  if (G.phase === 'discuss') return openS('logS');
+  if ((G.phase === 'vote' || G.phase === 'revote') && G.sel && !G.players[0].voted) {
+    G.players[0].voted = G.sel; setAct(`${G.sel.name}님에게 투표했어요`, false); tagState(); checkVotes();
+  }
+  if (G.phase === 'result') $('#res').classList.add('on');
+});
+const sendIn = () => { const v = $('#inp').value; if (inputFn) inputFn(v); };
+$('#send').addEventListener('click', sendIn);
+$('#inp').addEventListener('keydown', e => { if (e.key === 'Enter') sendIn(); });
+const chatSend = () => {
+  const i = $('#cin'), v = i.value.trim(); if (!v) return;
+  if (G.online) return onChat(v, i);
+  if (G.phase !== 'discuss') return toast('토론 시간에만 말할 수 있어요.');
+  if (!G.players[0].liar && LiarRules.leaksWord(G.word, G.alias, v)) return toast('제시어를 그대로 말하면 안 돼요.');
+  logMsg('', '나', v); i.value = '';
+  const ac = G.players.find(p => p.c && v.includes(p.name));
+  if (ac) later(rnd(1.5, 3), () => say(ac, pickOne(PR.chat.def)));
+};
+$('#csend').addEventListener('click', chatSend);
+$('#cin').addEventListener('keydown', e => { if (e.key === 'Enter') chatSend(); });
+/* hold-to-reveal */
+const hb = $('#hb'), wb = $('#wordBtn');
+const showWord = on => {
+  const me = G.players[0];
+  if (on) hb.innerHTML = `<div><small>카테고리 · ${esc(G.cat)}</small><b>${me.liar ? '당신은 라이어' : esc(G.word)}</b><small>${me.liar ? '제시어를 모르는 척 숨기세요' : '라이어에게 들키지 마세요'}</small></div>`;
+  else hb.innerHTML = '꾹 누르고 있으면<br>제시어가 보여요';
+  hb.classList.toggle('show', on);
+};
+hb.addEventListener('pointerdown', () => showWord(true)); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => hb.addEventListener(ev, () => showWord(false)));
+$('#holdOk').addEventListener('click', () => { if (G.online) return $('#hold').classList.remove('on'); if (G.phase === 'reveal') hintPhase(); });
+wb.addEventListener('pointerdown', () => { $('#wordCard').style.display = 'block'; });
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => wb.addEventListener(ev, () => { $('#wordCard').style.display = 'none'; }));
+/* sheets */
+const veil = $('#veil');
+function openS(id) { document.querySelectorAll('.sheet').forEach(s => s.classList.toggle('on', s.id === id)); veil.classList.add('on'); }
+function closeS() { document.querySelectorAll('.sheet').forEach(s => s.classList.remove('on')); veil.classList.remove('on'); }
+$('#logBtn').addEventListener('click', () => openS('logS'));
+$('#mn').addEventListener('click', () => openS('setS'));
+veil.addEventListener('click', closeS);
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeS));
+seg('#sens', v => { sens = +v; });
+let qual = 'auto', pr = Math.min(devicePixelRatio || 1, 1.5);
+seg('#qual', v => { qual = v; pr = v === 'auto' ? Math.min(devicePixelRatio || 1, 1.5) : Math.min(devicePixelRatio || 1, +v); resize(); });
+$('#skip').addEventListener('click', () => { closeS(); if (G.online) return onSkip(); timeUp(); });
+$('#quit').addEventListener('click', () => { closeS(); if (G.online) return onLeave(); toLobby(); });
+function timeUp() {
+  if (G.online) return;   // 온라인: 시간 판정은 서버가 한다
+  if (G.phase === 'reveal') return hintPhase();
+  if (G.phase === 'hint') { const p = G.order[G.turn]; if (!p.hint) { p.hint = '(시간 초과)'; logMsg('s', p.name, '시간 초과'); tagState(); } return nextTurn(); }
+  if (G.phase === 'discuss') return votePhase(false);
+  if (G.phase === 'vote' || G.phase === 'revote') { clearLater(); return revealVotes(); }
+  if (G.phase === 'guess') return judge();
+}
+
+/* ---------- resize / loop ---------- */
+function resize() {
+  const w = innerWidth, h = innerHeight, land = w > h;
+  renderer.setPixelRatio(pr); renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.fov = land ? 55 : 60; camera.updateProjectionMatrix();
+  $('#info').textContent = `${w}×${h} · 배율 ${pr.toFixed(2)}`;
+}
+addEventListener('resize', resize); resize();
+let last = performance.now(), fpsN = 0, fpsT = last, running = true;
+const tmp = new THREE.Vector3(), camW = new THREE.Vector3(), qW = new THREE.Quaternion(), qD = new THREE.Quaternion(), qP = new THREE.Quaternion(), fwd = new THREE.Vector3(), dir = new THREE.Vector3(), hp = new THREE.Vector3();
+const ease = t => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+function frame(now) {
+  if (!running) return;
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now; const tt = now / 1000;
+  if (anim) { const k = Math.min(1, (now - anim.t0) / anim.d), e = ease(k); yaw = anim.y0 + (anim.y1 - anim.y0) * e; pitch = anim.p0 + (anim.p1 - anim.p0) * e; if (k >= 1) anim = null; }
+  else if (!down && (Math.abs(vYaw) > 1e-5 || Math.abs(vPitch) > 1e-5)) { yaw = clamp(yaw + vYaw, -YMAX, YMAX); pitch = clamp(pitch + vPitch, PMIN, PMAX); vYaw *= .88; vPitch *= .88; }
+  camera.rotation.set(pitch, yaw, 0); camera.position.set(0, EYE, R - 0.02); if (crOn) crFrame(dt); camera.getWorldPosition(camW);
+  const flick = .88 + .12 * Math.sin(tt * 11) * Math.sin(tt * 7.3 + 1);
+  candleLight.intensity = .7 * flick; fireLight.intensity = 1.1 * (.8 + .2 * Math.sin(tt * 9 + Math.sin(tt * 3)));
+  flame.scale.set(1, 2.2 * flick, 1);
+  flames.forEach((f, k) => { f.scale.y = .7 + .4 * Math.abs(Math.sin(tt * (5 + k) + k)); f.material.opacity = .6 + .3 * Math.sin(tt * 8 + k); });
+  const dimK = G.phase === 'vote' || G.phase === 'revote' || G.phase === 'guess' || G.phase === 'count' ? .45 : 1;
+  chLight.intensity += (1.25 * dimK - chLight.intensity) * Math.min(1, dt * 3);
+  hemi.intensity += (.4 * (dimK * .7 + .3) - hemi.intensity) * Math.min(1, dt * 3);
+  /* characters */
+  G.players.forEach(p => {
+    const c = p.c; if (!c) return;
+    if (c.talkUntil && now > c.talkUntil) { c.talkUntil = 0; setTalk(c, false); }
+    c.A.mixer.update(dt);
+    if (now > c.nextLook) {
+      c.nextLook = now + rnd(1800, 4200);
+      const sp = G.phase === 'hint' ? G.order[G.turn] : null;
+      const tgt = sp && sp !== p ? sp : (Math.random() < .4 ? null : pickOne(G.players.filter(x => x !== p)));
+      if (!tgt || tgt.me) c.lookT.copy(camW); else { const g = seatG[tgt.seat]; c.lookT.set(g.position.x * .9, 1.2, g.position.z * .9); }
+    }
+    c.look.lerp(c.lookT, Math.min(1, dt * 4));
+    const hb2 = c.head; hb2.updateWorldMatrix(true, false); hb2.getWorldPosition(hp); hb2.getWorldQuaternion(qW);
+    fwd.set(0, 0, 1).applyQuaternion(seatG[p.seat].quaternion);
+    dir.copy(c.look).sub(hp).normalize();
+    const yawA = clamp(Math.atan2(dir.x, dir.z) - Math.atan2(fwd.x, fwd.z), -Math.PI, Math.PI);
+    const yawC = clamp(((yawA + Math.PI * 3) % (Math.PI * 2)) - Math.PI, -1, 1), pitC = clamp(-Math.asin(clamp(dir.y, -1, 1)), -.35, .35);
+    qD.setFromEuler(new THREE.Euler(0, yawC * .85, 0)); const qX = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0).applyQuaternion(seatG[p.seat].quaternion).applyAxisAngle(new THREE.Vector3(0, 1, 0), yawC * .85), pitC * .7);
+    qW.premultiply(qD).premultiply(qX);
+    hb2.parent.getWorldQuaternion(qP); hb2.quaternion.copy(qP.invert().multiply(qW));
+    LiarAvatar.after(c.A);
+  });
+  /* tags */
+  const w = innerWidth, h = innerHeight;
+  G.players.forEach(p => {
+    const t = p.tag; if (!t || !p.c) return;
+    p.c.head.getWorldPosition(tmp); tmp.y += .26; tmp.project(camera);
+    if (tmp.z > 1 || tmp.x < -1.25 || tmp.x > 1.25) { t.style.display = 'none'; return; }
+    t.style.display = ''; t.style.transform = `translate(${(tmp.x + 1) / 2 * w}px,${(1 - tmp.y) / 2 * h}px) translate(-50%,-100%)`;
+  });
+  if (selRing.visible) selRing.material.opacity = .55 + .3 * Math.sin(tt * 4);
+  /* timer */
+  if (tEnd) {
+    const left = Math.max(0, (tEnd - now) / 1000);
+    LiarAudio.tension(left * opt.fast, tDur * opt.fast, G.online ? ON.mine : (G.phase !== 'hint' || (G.order && G.order[G.turn] && G.order[G.turn].me)));
+    $('#tnum').textContent = Math.ceil(left * opt.fast);
+    $('#tring').style.strokeDashoffset = 119.4 * (1 - left / tDur);
+    if (left <= 0) { tEnd = 0; timeUp(); }
+  } else { $('#tnum').textContent = '-'; $('#tring').style.strokeDashoffset = 0; }
+  renderer.render(scene, camera);
+  fpsN++;
+  if (now - fpsT > 2000) {
+    const fps = fpsN * 1000 / (now - fpsT); fpsN = 0; fpsT = now; window.__fps = Math.round(fps);
+    if (qual === 'auto' && fps < 28 && pr > .75) { pr = Math.max(.75, pr - .25); resize(); }
+  }
+}
+/* ---------- 캐릭터 만들기(C1~C4) ---------- */
+const AV_KEY = 'liar_avatar_v1';
+function loadMyLook() { try { const v = JSON.parse(localStorage.getItem(AV_KEY) || 'null'); if (v) return LiarAvatar.clean(v); } catch (e) { } return LiarAvatar.clean(LiarAvatar.defaults('m')); }
+let myLook = loadMyLook(), crLook = null, crC = null, crOn = false, crYaw = 0, crVel = 0, crFace = false, crDirty = false, crTab = 'look';
+const crSpot = new THREE.SpotLight(0xfff0e0, 0, 6, .5, .6, 1); crSpot.position.set(0, 2.6, -2.0); scene.add(crSpot);
+const crSpotT = new THREE.Object3D(); crSpotT.position.set(0, 1, -3.85); scene.add(crSpotT); crSpot.target = crSpotT;
+const CR_POS = new THREE.Vector3(0, 0, -3.85);
+function crBuild() {
+  if (crC) LiarAvatar.dispose(crC);
+  crC = LiarAvatar.make(crLook); crC.holder.position.copy(CR_POS); crC.holder.rotation.y = crYaw;
+  scene.add(crC.holder); scene.add(crC.accRoot);
+}
+function crSet(patch) {
+  const before = crLook.body; crLook = LiarAvatar.clean(Object.assign({}, crLook, patch)); crDirty = true;
+  if (crLook.body !== before || !LiarAvatar.apply(crC, crLook)) crBuild();
+  crRender();
+}
+const CR_TABS = [['look', '외형'], ['hair', '머리'], ['top', '상의'], ['bottom', '하의'], ['shoes', '신발'], ['acc', '소품'], ['style', '스타일']];
+const LBL = {
+  body: { m: '남성형', f: '여성형' }, face: ['갸름', '보통', '넓게'],
+  hair: { simpleparted: '가르마', long: '긴 머리', buns: '올림 머리', buzzed: '짧은 머리', buzzedfemale: '숏컷', none: '없음' },
+  top: { jacket: '재킷+셔츠', shirt: '셔츠', turtle: '터틀넥', vest: '조끼+셔츠', short: '반팔' },
+  bottom: { long: '긴바지', shorts: '반바지' }, shoes: { dress: '구두', boots: '부츠', sneakers: '운동화' },
+  hat: { none: '없음', cap: '모자(캡)', fedora: '중절모', cowboy: '카우보이모자' }, glasses: ['없음', '둥근 안경', '금테 안경']
+};
+const SKIN_HEX = ['#f3d6bf', '#e3bd9c', '#c99a74', '#a8764f', '#7d5538', '#5a3a26'];
+function chipRow(key, opts) { return `<div class="chips">${opts.map(([v, t]) => `<button data-k="${key}" data-v="${esc(v)}" class="${String(crLook[key]) === String(v) ? 'on' : ''}">${esc(t)}</button>`).join('')}</div>`; }
+function swRow(key, list) {
+  return `<div class="sw">${list.map(c => `<button data-k="${key}" data-c="${c}" style="background:${c}" class="${crLook[key] === c ? 'on' : ''}" aria-label="${c}"></button>`).join('')}<label aria-label="직접 고르기"><input type="color" data-k="${key}" value="${crLook[key] || '#888888'}"></label></div>`;
+}
+function crRender() {
+  $('#crTabs').innerHTML = CR_TABS.map(([k, t]) => `<button data-t="${k}" class="${k === crTab ? 'on' : ''}">${t}</button>`).join('');
+  const L = crLook, P = LiarAvatar.PAL; let h = '';
+  if (crTab === 'look') {
+    h += '<div class="cg">외형</div>' + chipRow('body', [['m', '남성형'], ['f', '여성형']]);
+    h += '<div class="cg">피부색</div><div class="sw">' + SKIN_HEX.map((c, i) => `<button data-k="skin" data-v="${i}" style="background:${c}" class="${L.skin === i ? 'on' : ''}" aria-label="피부 ${i + 1}"></button>`).join('') + '</div>';
+    h += '<div class="cg">얼굴형</div>' + chipRow('face', LBL.face.map((t, i) => [i, t]));
+  } else if (crTab === 'hair') {
+    h += '<div class="cg">헤어스타일</div>' + chipRow('hair', Object.entries(LBL.hair));
+    if (L.body === 'm') h += '<div class="cg">수염</div>' + chipRow('beard', [[false, '없음'], [true, '있음']]);
+    h += '<div class="cg">머리색</div>' + swRow('hairColor', P.slice(0, 10));
+  } else if (crTab === 'top') {
+    h += '<div class="cg">상의</div>' + chipRow('top', Object.entries(LBL.top));
+    h += `<div class="cg">${L.top === 'shirt' ? '셔츠 색' : '겉옷 색'}</div>` + swRow(L.top === 'shirt' ? 'innerColor' : 'topColor', P);
+    if (L.top === 'jacket' || L.top === 'vest') h += '<div class="cg">셔츠 색</div>' + swRow('innerColor', ['#f2f2f2', '#f1e6d8', '#d9cdb4', '#c9d6e6', '#e6c9c9', '#2e2e33', '#141010']);
+  } else if (crTab === 'bottom') {
+    h += '<div class="cg">하의</div>' + chipRow('bottom', Object.entries(LBL.bottom)) + '<div class="cg">색</div>' + swRow('bottomColor', P);
+  } else if (crTab === 'shoes') {
+    h += '<div class="cg">신발</div>' + chipRow('shoes', Object.entries(LBL.shoes)) + '<div class="cg">색</div>' + swRow('shoeColor', ['#0f0c0c', '#2a1a10', '#4a2c18', '#6b4a2b', '#e8e8e8', '#1f2a44', '#7a1c1c']);
+  } else if (crTab === 'acc') {
+    h += '<div class="cg">모자</div>' + chipRow('hat', Object.entries(LBL.hat));
+    if (L.hat !== 'none') h += swRow('hatColor', ['#3a2a1c', '#6b4a2b', '#141010', '#4a3c2c', '#24324a', '#7a1c1c', '#d9c08a']);
+    h += '<div class="cg">안경</div>' + chipRow('glasses', LBL.glasses.map((t, i) => [i, t]));
+    h += '<div class="cg">넥타이</div>' + chipRow('tie', [[false, '없음'], [true, '매기']]);
+    if (L.tie) h += swRow('tieColor', ['#7a1622', '#1f2a44', '#141010', '#24382c', '#b08a52']);
+    h += '<div class="cg">반다나(목 스카프)</div>' + chipRow('bandana', [[false, '없음'], [true, '두르기']]);
+    if (L.bandana) h += swRow('bandanaColor', ['#8a1c1c', '#1f2a44', '#141010', '#c8b48a', '#3d6b8c']);
+  } else {
+    h += '<div class="cg">한 번에 바꾸기 (얼굴 · 머리 · 피부는 그대로)</div><div class="chips">' + Object.keys(LiarAvatar.PRESETS).map(k => `<button data-preset="${esc(k)}">${esc(k)}</button>`).join('') + '<button data-preset="__rand">무작위</button></div>';
+    h += '<p class="note">서부 스타일: 카우보이모자 · 조끼 · 반다나 · 부츠 조합이에요.</p>';
+  }
+  $('#crBody').innerHTML = h;
+}
+$('#crTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; crTab = b.dataset.t; crRender(); $('#crBody').scrollTop = 0; });
+$('#crBody').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.preset) { if (b.dataset.preset === '__rand') { const r = LiarAvatar.randomLook(); crSet(Object.assign(r, { body: crLook.body, skin: crLook.skin, face: crLook.face })); } else crSet(LiarAvatar.PRESETS[b.dataset.preset]); return; }
+  const k = b.dataset.k; if (!k) return;
+  let v = b.dataset.c || b.dataset.v;
+  if (v === 'true' || v === 'false') v = v === 'true'; else if (/^\d+$/.test(v) && ['skin', 'face', 'glasses'].includes(k)) v = +v;
+  const patch = { [k]: v };
+  if (k === 'body') Object.assign(patch, LiarAvatar.defaults(v), { skin: crLook.skin });
+  crSet(patch);
+});
+$('#crBody').addEventListener('input', e => { const i = e.target; if (i.type === 'color') crSet({ [i.dataset.k]: i.value }); });
+function crOpen() {
+  crLook = LiarAvatar.clean(myLook); crDirty = false; crYaw = 0; crVel = 0; crFace = false;
+  crBuild(); crOn = true; $('#cr').classList.add('on'); $('#lobby').classList.remove('on');
+  crHide(true);
+  document.querySelectorAll('.hud,#tags').forEach(x => x.style.visibility = 'hidden');
+  crSpot.intensity = 2.2; $('#crView').textContent = '얼굴 보기'; crRender(); resize();
+}
+function crClose() {
+  crOn = false; $('#cr').classList.remove('on'); $('#lobby').classList.add('on');
+  document.querySelectorAll('.hud,#tags').forEach(x => x.style.visibility = '');
+  if (crC) { LiarAvatar.dispose(crC); crC = null; } crSpot.intensity = 0; crHide(false); resize();
+}
+$('#toCr').addEventListener('click', crOpen);
+$('#crClose').addEventListener('click', () => { if (crDirty) toast('저장하지 않은 변경은 버렸어요.'); crClose(); });
+$('#crReset').addEventListener('click', () => { crSet(LiarAvatar.defaults(crLook.body)); toast('기본 모습으로 돌렸어요. 저장을 눌러야 적용돼요.'); });
+$('#crSave').addEventListener('click', () => {
+  myLook = LiarAvatar.clean(crLook); crDirty = false;
+  if (G.online && ON.net) ON.net.avatarSet(myLook).catch(() => { });
+  try { localStorage.setItem(AV_KEY, JSON.stringify(myLook)); toast('저장했어요. 다음에 열어도 그대로예요.'); } catch (e) { toast('이 브라우저에서는 저장이 안 돼요(이번 접속 동안만 유지).'); }
+});
+$('#crView').addEventListener('click', () => { crFace = !crFace; $('#crView').textContent = crFace ? '전신 보기' : '얼굴 보기'; });
+function crHide(on) {
+  [tableG, candle, holder, flame, selRing, ...seatG].forEach(o => { o.visible = !on; });
+  chars.forEach(c => { c.A.accRoot.visible = !on && !!c.holder.parent; });
+}
+function crFrame(dt) {
+  if (!crC) return;
+  if (Math.abs(crVel) > 1e-5 && !crDrag) { crYaw += crVel; crVel *= .9; }
+  crC.holder.rotation.y = crYaw;
+  LiarAvatar.tick(crC, dt);
+  const fx = crFace ? new THREE.Vector3(0, 1.62, -2.85) : new THREE.Vector3(0, 1.0, -.05);
+  camera.position.copy(fx); camera.lookAt(0, crFace ? 1.45 : .16, CR_POS.z);
+}
+let crDrag = null;
+function crDown(e) { crDrag = { x: e.clientX, t: performance.now() }; crVel = 0; }
+function crMove(e) { if (!crDrag) return; const dx = e.clientX - crDrag.x; crDrag.x = e.clientX; crYaw += dx * .012; crVel = dx * .012; }
+function crUp() { crDrag = null; }
+
+/* ---------- 온라인 방 (L5) ----------
+   서버(public.app_liar)가 판정한 상태를 받아 그리기만 한다. 제시어·라이어·투표 판정은 화면에서 하지 않는다.
+   사람 구분은 서버 좌석 번호(sseat)만 쓴다. 모든 글자는 textContent/esc 로 넣는다. */
+const ON = { mine: true, net: null, view: null, me: 0, host: false, avKey: '', roundNo: 0, phase: '', chatIds: new Set(), myChars: [], tallyShown: '', resShown: 0, busy: false };
+const PHASE_SEC = { reveal: 8, discuss: 120, vote: 20, revote: 20, guess: 20 };
+const REASON = {
+  wrong_guess: '라이어가 제시어를 틀렸어요.', guess_timeout: '라이어가 시간 안에 답하지 못했어요.', guessed: '라이어가 제시어를 맞혔어요.',
+  no_votes: '아무도 투표하지 않아 라이어를 지목하지 못했어요.', tie_again: '재투표도 동률이라 라이어를 지목하지 못했어요.',
+  wrong_person: '라이어가 아닌 사람을 지목했어요.', liar_left: '라이어가 게임을 나갔어요.', last_left: '모두 나가고 라이어가 마지막까지 남았어요.', too_few: '남은 사람이 3명보다 적어 판이 중단됐어요.'
+};
+/* 서버 주소는 앱이 넘겨준 설정(window.LIAR_NET)만 믿는다.
+   주소창의 ?srv= 는 이 컴퓨터(localhost)에서 여는 시험일 때만 쓴다. 남이 보낸 링크로 로그인 토큰이 다른 서버로 가지 않게(Fable F3-01). */
+const ON_LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+function onCfg() {
+  if (window.LIAR_NET && window.LIAR_NET.url) return { url: window.LIAR_NET.url, anonKey: window.LIAR_NET.anonKey || '' };
+  if (!ON_LOCAL || window.LIAR_AUTH) return null;
+  const q = new URLSearchParams(location.search), url = q.get('srv');
+  if (!url) return null;
+  try { const u = new URL(url); if (!['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)) return null; } catch (e) { return null; }
+  return { url, anonKey: '' };
+}
+function onAuth() {
+  if (window.LIAR_AUTH) return window.LIAR_AUTH();          // 철도비서 안에서는 앱의 로그인 정보를 넘겨받는다
+  if (!ON_LOCAL) return null;
+  const e = ($('#devEmp').value || '').trim();              // 로컬 시험 서버 전용(모의 인증: token = 'ok-' + 사번)
+  return e ? { employeeId: e, token: 'ok-' + e } : null;
+}
+function onNet() {
+  if (ON.net) return ON.net;
+  const c = onCfg(); if (!c) return null;
+  ON.net = LiarNet.create({
+    url: c.url, anonKey: c.anonKey, auth: onAuth,
+    onState: v => { try { onApply(v); } catch (e) { console.error(e); } },
+    onAuth: () => toast('로그인이 필요해요. 철도비서에서 다시 로그인해 주세요.'),
+    onError: m => toast(m),
+    onLeft: () => { if (G.online) { toast('방에서 나가졌어요.'); onLeave(); } }
+  });
+  return ON.net;
+}
+async function onDo(fn) {
+  if (ON.busy) return null; ON.busy = true;
+  try { const r = await fn(); if (r && r.success === false && r.message) toast(r.message); return r; }
+  catch (e) { toast('서버에 연결하지 못했어요.'); return null; }
+  finally { ON.busy = false; }
+}
+/* 대기실 화면 */
+function onOpen() {
+  if (!onCfg()) return toast('온라인 서버 설정이 없어요.');
+  $('#lobby').classList.remove('on'); $('#onl').classList.add('on');
+  $('#onlDev').style.display = window.LIAR_AUTH || !ON_LOCAL ? 'none' : '';
+  try { $('#onNick').value = localStorage.getItem('liar_nick') || ''; } catch (e) { }
+  $('#onlOut').style.display = ''; $('#onlIn').style.display = 'none';
+}
+function onNick() { const n = $('#onNick').value.trim(); try { localStorage.setItem('liar_nick', n); } catch (e) { } return n; }
+async function onEnter(r) {
+  if (!r || !r.success) return;
+  G.online = true; opt.fast = 1;
+  ON.chatIds.clear(); $('#msgs').innerHTML = ''; ON.roundNo = 0; ON.phase = ''; ON.resShown = 0;
+  chars.forEach(c => { if (c.holder.parent) c.holder.parent.remove(c.holder); c.seat = -1; c.A.accRoot.visible = false; });
+  onNet().avatarSet(myLook).catch(() => { });
+}
+$('#toOnl').addEventListener('click', onOpen);
+$('#onCreate').addEventListener('click', async () => { LiarAudio.unlock(); const n = onNet(); if (!n) return; await onEnter(await onDo(() => n.createRoom(onNick(), { hint: 20 }))); });
+$('#onJoin').addEventListener('click', async () => { LiarAudio.unlock(); const n = onNet(); if (!n) return; await onEnter(await onDo(() => n.joinRoom($('#onCode').value.trim(), onNick()))); });
+$('#onStart').addEventListener('click', () => { LiarAudio.unlock(); onDo(() => ON.net.startRound()); });
+$('#onBack').addEventListener('click', () => G.online ? onLeave() : ($('#onl').classList.remove('on'), $('#lobby').classList.add('on')));
+seg('#onHint', v => { if (ON.host) onDo(() => ON.net.settings({ hint: +v })); });
+async function onLeave() {
+  LiarAudio.stopAll();
+  if (ON.net) await ON.net.leave().catch(() => { });
+  onClearChars(); G.online = false; G.players = []; tagsEl.innerHTML = ''; tEnd = 0;
+  $('#onl').classList.remove('on'); $('#res').classList.remove('on'); $('#hold').classList.remove('on');
+  chars.forEach((c, i) => { const s = [1, 2, 3, 4, 5][i]; seatG[s].add(c.holder); c.seat = s; c.A.accRoot.visible = true; G.players.push({ name: c.n, seat: s, c }); });
+  toLobby();
+}
+function onShowRoom() { $('#res').classList.remove('on'); $('#onl').classList.add('on'); }
+function onAgain() { LiarAudio.unlock(); if (ON.host) onDo(() => ON.net.startRound()); else { onShowRoom(); toast('방장이 시작하면 다음 판이 열려요.'); } }
+function onSkip() { if (ON.host && G.phase === 'discuss') onDo(() => ON.net.skip()); else toast('방장만 토론을 끝낼 수 있어요.'); }
+
+/* 서버 좌석 → 3D 자리. 나는 늘 카메라 자리(0), 다른 사람은 내 다음 좌석부터 시계 방향으로 */
+function onClearChars() { ON.myChars.forEach(c => { if (c.holder.parent) c.holder.parent.remove(c.holder); scene.remove(c.A.accRoot); LiarAvatar.dispose(c.A); }); ON.myChars = []; ON.avKey = ''; }
+function onLayout(v) {
+  const me = v.me.seat;
+  const others = v.players.filter(p => p.seat !== me).sort((a, b) => ((a.seat - me + 6) % 6) - ((b.seat - me + 6) % 6));
+  const plan = SEAT_PLAN[Math.max(3, Math.min(6, others.length + 1))];
+  const key = others.map(p => p.seat + ':' + JSON.stringify(p.look || null)).join('|');
+  if (key !== ON.avKey) {
+    onClearChars();
+    others.forEach((p, i) => {
+      const look = p.look ? LiarAvatar.clean(p.look) : LiarAvatar.randomLook(p.seat * 131 + 7);
+      const A = LiarAvatar.make(look, { seated: true }); scene.add(A.accRoot);
+      const k = 100 + i, hits = []; A.root.traverse(o => { if (o.isMesh) { o.userData.ci = k; hits.push(o); } });
+      const c = { k, n: p.nick, A, holder: A.holder, head: A.head, hits, talkUntil: 0, look: new THREE.Vector3(), lookT: new THREE.Vector3(), nextLook: 0, seat: plan[i] };
+      seatG[plan[i]].add(c.holder); ON.myChars.push(c);
+    });
+    ON.avKey = key;
+  }
+  G.players = [{ name: '나', me: true, seat: 0, sseat: me }].concat(others.map((p, i) => ({ name: p.nick, seat: plan[i], sseat: p.seat, c: ON.myChars[i], online: p.online })));
+  makeTags();
+}
+const bySeat = s => G.players.find(p => p.sseat === s);
+const live = s => { const r = ON.view && ON.view.round; return r && (r.gone || []).includes(s) ? null : bySeat(s); };   // 라운드 사람이 아직 그 자리에 있을 때만
+const nameOf = s => { const p = bySeat(s); return p ? (p.me ? '나' : p.name) : s + '번'; };
+
+function onRoomPanel(v) {
+  $('#onlOut').style.display = 'none'; $('#onlIn').style.display = '';
+  $('#onCodeShow').textContent = v.room.code;
+  const ul = $('#onList'); ul.innerHTML = '';
+  v.players.forEach(p => {
+    const li = document.createElement('li'), d = document.createElement('i'), s = document.createElement('span'), m = document.createElement('em');
+    d.className = p.online ? 'on' : ''; s.textContent = p.seat + '. ' + p.nick + (p.seat === v.me.seat ? ' (나)' : '');
+    m.textContent = p.seat === v.room.hostSeat ? '방장' : '';
+    li.append(d, s, m); ul.appendChild(li);
+  });
+  const hint = String(v.room.settings.hint);
+  $('#onHint').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.v === hint); b.disabled = !ON.host; });
+  $('#onStart').style.display = ON.host ? '' : 'none';
+  $('#onStart').disabled = v.players.length < 3;
+  $('#onWait').textContent = ON.host ? (v.players.length < 3 ? '3명 이상 모이면 시작할 수 있어요.' : '') : '방장이 시작하기를 기다리는 중…';
+}
+
+function onApply(v) {
+  if (!G.online || !v.room) return;
+  ON.view = v; ON.me = v.me.seat; ON.host = v.me.host;
+  onLayout(v);
+  if (v.round) G.players[0].liar = !!v.round.me.isLiar;   // 자리를 다시 그려도 내 역할 표시 유지(Fable F3-03)
+  /* 채팅·안내 */
+  (v.chat || []).forEach(c => {
+    if (ON.chatIds.has(c.id)) return; ON.chatIds.add(c.id);
+    if (c.seat == null) logMsg('s', '', c.text);
+    else { const p = bySeat(c.seat); logMsg('', c.seat === ON.me ? '나' : c.nick, c.text); if (p && !p.me) bubble(p, c.text); }
+  });
+  const r = v.round;
+  const inLobby = !r || (r.phase === 'done' && v.room.status === 'lobby' && ON.resShown === r.no && !$('#res').classList.contains('on'));
+  if (!r || r.phase === 'done') {
+    LiarAudio.phase(r ? 'done' : 'lobby', r ? `o${r.no}:done` : 'lobby');
+    tEnd = 0; $('#hold').classList.remove('on'); $('#wordBtn').style.display = 'none'; spot.intensity = 0;
+    if (r && r.phase === 'done' && ON.resShown !== r.no) { ON.resShown = r.no; onResult(r); $('#onl').classList.remove('on'); }
+    else if (inLobby || !$('#res').classList.contains('on')) { $('#onl').classList.add('on'); }
+    G.phase = r ? 'result' : 'lobby'; setPhase('대기실', '온라인 방'); setAct('대기 중…', false);
+    onRoomPanel(v); return;
+  }
+  $('#onl').classList.remove('on'); $('#res').classList.remove('on');
+  /* 새 라운드 */
+  if (r.no !== ON.roundNo) {
+    ON.roundNo = r.no; ON.tallyShown = '';
+    LiarAudio.sfx('round', `o${v.room.id}:${r.no}`);
+    G.cat = r.category; G.word = r.me.inRound ? r.me.word : '(관전 중)'; G.alias = [];
+    G.players.forEach(p => { p.hint = ''; p.voted = null; p.liar = false; });
+    G.players[0].liar = r.me.isLiar;
+    const spect = !r.me.inRound;
+    $('#wcCat').textContent = '카테고리 · ' + G.cat;
+    $('#wcWord').textContent = spect ? '관전 중' : r.me.isLiar ? '당신은 라이어' : G.word;
+    $('#wordCard').classList.toggle('liar', r.me.isLiar); $('#hb').classList.toggle('liar', r.me.isLiar);
+    logMsg('s', '', `${r.no}라운드 · 카테고리 ${G.cat} · ${r.order.length}명`);
+    yaw = 0; pitch = P0; anim = null;
+  }
+  /* 힌트 */
+  (r.hints || []).forEach(h => { const p = h.here !== false ? bySeat(h.seat) : null; if (p) p.hint = h.text == null ? '(시간 초과)' : h.text; });
+  G.order = r.order.map(bySeat).filter(Boolean);
+  G.turn = r.turnSeat ? G.order.findIndex(p => p.sseat === r.turnSeat) : -1;
+  G.cands = (r.cands || []).map(live).filter(Boolean);
+  /* 시간 */
+  const dur = r.phase === 'hint' ? v.room.settings.hint : (PHASE_SEC[r.phase] || 20);
+  if (r.leftMs != null) { tDur = dur; tEnd = performance.now() + r.leftMs; }
+  const changed = r.phase !== ON.phase || (r.phase === 'hint' && G.turn !== ON.turn);
+  ON.phase = r.phase; ON.turn = G.turn;
+  G.phase = r.phase;
+  {
+    const myTurn = r.phase === 'hint' && G.order[G.turn] && G.order[G.turn].me;
+    ON.mine = r.me.inRound && (r.phase !== 'hint' || !!myTurn) && (r.phase !== 'guess' || r.me.isLiar);
+    const k = `o${v.room.id}:${r.no}:${r.phase}:${r.phase === 'hint' ? G.turn : ''}`;
+    LiarAudio.phase(r.phase, k);   // 같은 단계로 여러 번 불려도(폴링) 음악은 한 번만
+    if (myTurn) { LiarAudio.sfx('turn', k); LiarAudio.vib('turn', k); }
+    if ((r.phase === 'vote' || r.phase === 'revote') && r.me.inRound) { LiarAudio.sfx('vote', k); LiarAudio.vib('vote', k); }
+  }
+  if (r.phase === 'reveal') {
+    if (changed) { $('#hold').classList.add('on'); setPhase('제시어 확인', '꾹 눌러서 혼자만 보세요'); setAct('제시어를 확인하세요', false); }
+  } else {
+    $('#hold').classList.remove('on'); $('#wordBtn').style.display = r.me.inRound ? 'block' : 'none';
+  }
+  if (r.phase === 'hint' && changed) {
+    inputFn = null;
+    const p = G.order[G.turn];
+    setPhase(`힌트 ${G.turn + 1}/${G.order.length} · ${p ? (p.me ? '내' : p.name + '님') : ''} 차례`, '제시어를 직접 말하면 안 돼요');
+    if (p && p.c) { spotOn(p.seat); aimAtSeat(p.seat); } else spot.intensity = 0;
+    if (p && p.me) {
+      showInput(r.me.isLiar ? '라이어예요! 들키지 않게 힌트를…' : `힌트 (예: ${G.cat}의 특징)`);
+      inputFn = async val => {
+        const t = val.trim(); if (!t) return toast('힌트를 적어 주세요.');
+        const res = await onDo(() => ON.net.hint(t)); if (res && res.success) setAct('힌트를 냈어요', false);
+      };
+    } else setAct(p ? `${p.name}님이 힌트를 쓰는 중…` : '기다리는 중…', false);
+  }
+  if (r.phase === 'discuss' && changed) {
+    inputFn = null; spot.intensity = 0;
+    setPhase('자유 토론', ON.host ? '방장은 메뉴에서 토론을 일찍 끝낼 수 있어요' : '라이어가 누구인지 이야기해 보세요');
+    setAct('토론에 말하기', true, true); showBanner('자유 토론', '아래 버튼으로 대화해요');
+  }
+  if (r.phase === 'vote' || r.phase === 'revote') {
+    if (changed) {
+      inputFn = null; G.sel = null; selRing.visible = false; G.players[0].voted = r.myVote ? bySeat(r.myVote) : null;
+      if (r.phase === 'revote') showBanner('동률이에요', '후보 중에서 한 번 더 투표해요');
+      onTally(r);
+    }
+    setPhase(r.phase === 'revote' ? '재투표' : '투표', `${r.votedCount || 0}/${r.order.length}명 투표 · 사람을 눌러 골라요`);
+    if (!r.me.inRound) setAct('관전 중', false);
+    else if (r.myVote) setAct(`${nameOf(r.myVote)}님에게 투표했어요`, false);
+    else if (!G.sel) setAct('사람을 눌러 고르세요', false);
+  }
+  if (r.phase === 'guess' && changed) {
+    inputFn = null; onTally(r);
+    const acc = live(r.accused); if (acc && acc.c) { spotOn(acc.seat); aimAtSeat(acc.seat); }
+    setPhase('라이어 최종 추측', '라이어가 정답을 맞히면 라이어 승리');
+    showBanner('라이어를 찾았어요!', `${acc ? (acc.me ? '당신이' : acc.name + '님이') : ''} 마지막으로 제시어를 맞혀요`, 2600);
+    if (r.me.isLiar) {
+      showInput(`카테고리 ${G.cat} · 제시어는?`);
+      inputFn = async val => { const t = val.trim(); if (!t) return; const res = await onDo(() => ON.net.guess(t)); if (res && res.success) setAct('정답을 냈어요', false); };
+    } else setAct('라이어가 정답을 고민 중…', false);
+  }
+  tagState();
+}
+/* 마감된 투표의 좌석별 득표 수를 머리 위에 보여 준다(누가 누구를 찍었는지는 서버도 보내지 않음) */
+function onTally(r) {
+  const key = JSON.stringify(r.tally || {}); if (key === ON.tallyShown) return; ON.tallyShown = key;
+  G.players.forEach(p => { if (p.tag) p.tag.querySelector('.vc').style.display = 'none'; });
+  const stages = Object.keys(r.tally || {}).sort(); if (!stages.length) return;
+  const t = r.tally[stages[stages.length - 1]];
+  Object.keys(t).forEach(s => {
+    const p = live(+s); logMsg('s', '', `${p ? nameOf(+s) : '(나간 사람)'} ${t[s]}표`);
+    if (p && p.tag) { const vc = p.tag.querySelector('.vc'); vc.textContent = t[s]; vc.style.display = 'grid'; vc.classList.remove('pop'); void vc.offsetWidth; vc.classList.add('pop'); }
+  });
+}
+function onResult(r) {
+  onTally(r); inputFn = null;
+  const res = r.result, meWin = r.me.inRound && (r.me.isLiar === (res.winner === 'liar'));
+  { const k = `o${ON.view.room.id}:${r.no}:res`; if (r.me.inRound && res.winner) { LiarAudio.sfx(meWin ? 'win' : 'lose', k); LiarAudio.vib('result', k); } }
+  const liar = res.liarHere ? bySeat(res.liarSeat) : null;
+  if (liar && liar.c) { spotOn(liar.seat); aimAtSeat(liar.seat); setTalk(liar.c, true); liar.c.talkUntil = performance.now() + 4000; }
+  const title = res.winner === 'liar' ? '라이어 승리' : res.winner === 'citizens' ? '시민 승리' : '판 중단';
+  $('#rT').textContent = title + (r.me.inRound && res.winner ? (meWin ? ' · 이겼어요!' : ' · 졌어요') : '');
+  $('#rT').className = meWin ? 'win' : 'lose';
+  $('#rS').textContent = REASON[res.reason] || '';
+  $('#rL').textContent = res.liarHere ? nameOf(res.liarSeat) : (res.liarNick ? res.liarNick + ' (나감)' : '(나간 사람)'); $('#rW').textContent = `${res.word} (${r.category})`; $('#rG').textContent = res.guess || '-';
+  $('#again').textContent = ON.host ? '한 판 더' : '방으로';
+  $('#toLobby').textContent = '방 보기';
+  setTimeout(() => $('#res').classList.add('on'), 1200);
+}
+function onAct() {
+  const r = ON.view && ON.view.round; if (!r) return;
+  if (G.phase === 'discuss') return openS('logS');
+  if ((G.phase === 'vote' || G.phase === 'revote') && G.sel && !r.myVote && r.me.inRound) {
+    const s = G.sel.sseat; onDo(() => ON.net.vote(s)).then(x => { if (x && x.success) setAct(`${G.sel ? G.sel.name : ''}님에게 투표했어요`, false); });
+  }
+  if (G.phase === 'result') $('#res').classList.add('on');
+}
+async function onChat(v, input) {
+  const r = ON.view && ON.view.round;
+  // 대기실·결과 화면·토론 때만(서버도 같은 기준으로 막음: 사용자 확정 2026-12-14)
+  if (r && r.phase !== 'discuss' && r.phase !== 'done') return toast('토론 시간에만 말할 수 있어요.');
+  if (r && r.phase !== 'done' && r.me.inRound && !r.me.isLiar && G.word && LiarRules.leaksWord(G.word, [], v)) return toast('제시어를 그대로 말하면 안 돼요.');
+  const res = await onDo(() => ON.net.chat(v)); if (res && res.success) input.value = '';
+}
+if (onCfg()) $('#toOnl').style.display = '';
+if (window.LIAR_CLOSE) { $('#toApp').style.display = ''; $('#toApp').addEventListener('click', async () => { LiarAudio.stopAll(); if (G.online && ON.net) { try { await ON.net.leave(); } catch (e) { } } window.LIAR_CLOSE(); }); }
+if (ON_LOCAL && !window.LIAR_AUTH) { window.__ON = ON; window.__pick = s => pick(bySeat(s)); }   // 로컬 자동 시험 전용
+
+document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) { last = performance.now(); fpsT = last; fpsN = 0; requestAnimationFrame(frame); } });
+buildChars().then(() => {
+  $('#load').style.opacity = 0; setTimeout(() => $('#load').remove(), 700);
+  [1, 2, 3, 4, 5].forEach((s, i) => { seatG[s].add(chars[i].holder); chars[i].seat = s; G.players.push({ name: chars[i].n, seat: s, c: chars[i] }); });
+  requestAnimationFrame(t => { last = t; fpsT = t; frame(t); });
+  if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && !window.LIAR_AUTH) { window.__G = G; window.__AUD = LiarAudio; }   // 시험용 노출은 로컬에서만
+  window.__ready = 1;
+}).catch(e => { $('#lmsg').textContent = '캐릭터를 불러오지 못했어요. 새로고침해 주세요.'; console.error(e); });
+}
+</script>
+</body>
+</html>
