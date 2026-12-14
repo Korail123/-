@@ -86,6 +86,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--moon);outline-o
 #inBar{flex:1;display:none;gap:8px}
 #inBar input{flex:1;height:52px;border-radius:14px;border:1px solid var(--gold);background:#120c10;padding:0 14px}
 #inBar button{width:72px;height:52px;border-radius:14px;background:var(--gold);color:#1a1216;font-weight:800}
+#dBar{flex:1;display:none;gap:8px}
+#dBar input{flex:1;height:52px;border-radius:14px;border:1px solid var(--gold);background:#120c10;padding:0 14px}
+#dBar button{width:72px;height:52px;border-radius:14px;background:var(--gold);color:#1a1216;font-weight:800}
 #banner{position:fixed;z-index:14;left:50%;top:40%;transform:translate(-50%,-50%) scale(.9);opacity:0;padding:16px 22px;border-radius:18px;background:#0f0a0ce8;border:1px solid var(--line);text-align:center;pointer-events:none;transition:.3s;max-width:88vw}
 #banner.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #banner b{display:block;font:800 24px/1.2 "Nanum Myeongjo",serif}
@@ -142,7 +145,7 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
   #timer,#timer svg{width:36px;height:36px}
   #wordBtn{top:calc(env(safe-area-inset-top) + 80px);height:34px}
   #bottom{padding:6px 10px calc(env(safe-area-inset-bottom) + 8px);gap:8px}
-  #act,#inBar input,#inBar button{height:46px}
+  #act,#inBar input,#inBar button,#dBar input,#dBar button{height:46px}
   #readyBtn{bottom:calc(env(safe-area-inset-bottom) + 66px);min-height:40px}
   #votePick{bottom:calc(env(safe-area-inset-bottom) + 66px)}
   #votePick button{min-height:44px;padding:4px 6px}
@@ -222,6 +225,7 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
 <div id="bottom" class="hud">
   <button id="act" disabled>준비 중…</button>
   <div id="inBar"><input id="inp" maxlength="30" autocomplete="off" enterkeyhint="send"><button id="send">보내기</button></div>
+  <div id="dBar"><input id="dIn" maxlength="60" placeholder="토론에 말하기" autocomplete="off" enterkeyhint="send"><button id="dSend">말하기</button></div>
 </div>
 <div id="banner"><b></b><span></span></div>
 <button id="readyBtn" type="button">토론 끝내기 찬성<b>0/0</b></button>
@@ -284,7 +288,7 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
   <div class="cfHead"><span id="rNo">사건 기록</span><span>판결서</span></div>
   <div id="rStamp" aria-hidden="true"></div>
   <h2 id="rT"></h2><p id="rS"></p>
-  <dl class="who"><dt>라이어</dt><dd id="rL"></dd><dt>제시어</dt><dd id="rW"></dd><dt>라이어 추측</dt><dd id="rG"></dd></dl>
+  <dl class="who"><dt>지목된 사람</dt><dd id="rA"></dd><dt>라이어</dt><dd id="rL"></dd><dt>제시어</dt><dd id="rW"></dd><dt>라이어 추측</dt><dd id="rG"></dd></dl>
   <button class="big" id="again">한 판 더</button><button class="big sub" id="toLobby">대기실로</button>
 </div></div>
 <div class="ov" id="onl"><div class="panel">
@@ -1014,8 +1018,9 @@ function caseCard(no, winner) {
   $('#rNo').textContent = `사건 기록 제 ${no || 1} 호`;
   const st = $('#rStamp'); st.textContent = winner === 'liar' ? '라이어 승' : winner === 'citizens' ? '시민 승' : '중단'; st.className = winner === 'citizens' ? 'cit' : '';
 }
-function setAct(text, enabled, gold) { const a = $('#act'); a.style.display = ''; $('#inBar').style.display = 'none'; a.textContent = text; a.disabled = !enabled; a.classList.toggle('gold', !!gold); }
-function showInput(ph) { $('#act').style.display = 'none'; const b = $('#inBar'); b.style.display = 'flex'; const i = $('#inp'); i.value = ''; i.placeholder = ph; setTimeout(() => i.focus(), 50); }
+function setAct(text, enabled, gold) { const a = $('#act'); a.style.display = ''; $('#inBar').style.display = 'none'; $('#dBar').style.display = 'none'; a.textContent = text; a.disabled = !enabled; a.classList.toggle('gold', !!gold); }
+function openDBar() { if (!G.online || G.phase !== 'discuss') return openS('logS'); $('#act').style.display = 'none'; $('#inBar').style.display = 'none'; $('#dBar').style.display = 'flex'; setTimeout(() => $('#dIn').focus(), 50); }
+function showInput(ph) { $('#act').style.display = 'none'; $('#dBar').style.display = 'none'; const b = $('#inBar'); b.style.display = 'flex'; const i = $('#inp'); i.value = ''; i.placeholder = ph; setTimeout(() => i.focus(), 50); }
 let inputFn = null;
 
 function seg(id, fn) { const s = $(id); s.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; s.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); }); }
@@ -1459,8 +1464,8 @@ function finish(liarWin, why) {
   if (G.liar.c) camFocusSeat(G.liar.seat); else camFocusOff();
   MC.say('최종 결과를 공개합니다', liarWin ? '라이어 승리' : '시민 승리', { replace: true, dim: true, ms: 1500, key: 'p' + pRound + ':res' });
   later(1.6, () => {
-    $('#rT').textContent = (liarWin ? '라이어 승리' : '시민 승리') + (meWin ? ' · 이겼어요!' : ' · 졌어요');
-    $('#rT').className = meWin ? 'win' : 'lose'; $('#rS').textContent = why; caseCard(pRound, liarWin ? 'liar' : 'citizens');
+    $('#rT').textContent = meWin ? '승리' : '패배';
+    $('#rT').className = meWin ? 'win' : 'lose'; $('#rS').textContent = (liarWin ? '라이어 승리' : '시민 승리') + ' · ' + why; $('#rA').textContent = ''; caseCard(pRound, liarWin ? 'liar' : 'citizens');
     $('#rL').textContent = G.liar.me ? '나' : G.liar.name; $('#rW').textContent = `${G.word} (${G.cat})`; $('#rG').textContent = G.guess || '-';
     $('#res').classList.add('on'); $('#wordBtn').style.display = 'none';
   });
@@ -1510,7 +1515,10 @@ wb.addEventListener('pointerdown', () => { $('#wordCard').style.display = 'block
 const veil = $('#veil');
 function openS(id) { document.querySelectorAll('.sheet').forEach(s => s.classList.toggle('on', s.id === id)); veil.classList.add('on'); }
 function closeS() { document.querySelectorAll('.sheet').forEach(s => s.classList.remove('on')); veil.classList.remove('on'); }
-$('#logBtn').addEventListener('click', () => openS('logS'));
+$('#logBtn').addEventListener('click', () => (G.online && G.phase === 'discuss') ? openDBar() : openS('logS'));
+const dSend = () => { const i = $('#dIn'), v = i.value.trim(); if (!v) return; if (G.online) return onChat(v, i); };
+$('#dSend').addEventListener('click', dSend);
+$('#dIn').addEventListener('keydown', e => { if (e.key === 'Enter') dSend(); });
 $('#mn').addEventListener('click', () => openS('setS'));
 veil.addEventListener('click', closeS);
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeS));
@@ -1933,7 +1941,7 @@ function onApply(v) {
     if (ON.chatIds.has(c.id)) return; ON.chatIds.add(c.id);
     if (c.text === READY_TXT && c.seat != null && v.round && v.round.phase === 'discuss' && (v.round.order || []).includes(c.seat)) { if (!ON.ready) ON.ready = new Set(); ON.ready.add(c.seat); }
     if (c.seat == null) logMsg('s', '', c.text);
-    else { const p = bySeat(c.seat); logMsg('', c.seat === ON.me ? '나' : c.nick, c.text); if (p && !p.me) bubble(p, c.text); }
+    else { const p = bySeat(c.seat); logMsg('', c.seat === ON.me ? '나' : c.nick, c.text); if (p) bubble(p, c.text); }
   });
   onReadyCheck();
   const r = v.round;
@@ -1999,7 +2007,7 @@ function onApply(v) {
       showInput(r.me.isLiar ? '라이어예요! 들키지 않게 힌트를…' : `힌트 (예: ${G.cat}의 특징)`);
       inputFn = async val => {
         const t = val.trim(); if (!t) return toast('힌트를 적어 주세요.');
-        const res = await onDo(() => ON.net.hint(t)); if (res && res.success) setAct('힌트를 냈어요', false);
+        const res = await onDo(() => ON.net.hint(t)); if (res && res.success) { bubble(p, t); setAct('힌트를 냈어요', false); }
       };
     } else setAct(p ? `${p.name}님이 힌트를 쓰는 중…` : '기다리는 중…', false);
   }
@@ -2064,9 +2072,11 @@ function onResult(r) {
   const liar = res.liarHere ? bySeat(res.liarSeat) : null;
   if (liar && liar.c) { spotOn(liar.seat); aimAtSeat(liar.seat); camFocusSeat(liar.seat); setTalk(liar.c, true); liar.c.talkUntil = performance.now() + 4000; } else camFocusOff();
   const title = res.winner === 'liar' ? '라이어 승리' : res.winner === 'citizens' ? '시민 승리' : '판 중단';
-  $('#rT').textContent = title + (r.me.inRound && res.winner ? (meWin ? ' · 이겼어요!' : ' · 졌어요') : '');
+  const inRoundRes = r.me.inRound && res.winner;
+  $('#rT').textContent = inRoundRes ? (meWin ? '승리' : '패배') : title;
   $('#rT').className = meWin ? 'win' : 'lose'; caseCard(r.no, res.winner);
-  $('#rS').textContent = REASON[res.reason] || '';
+  $('#rS').textContent = (inRoundRes ? title + ' · ' : '') + (REASON[res.reason] || '');
+  $('#rA').textContent = r.accused != null ? `${nameOf(r.accused)} · ${res.liarHere && r.accused === res.liarSeat ? '라이어' : '시민'}` : '지목 없음';
   $('#rL').textContent = res.liarHere ? nameOf(res.liarSeat) : (res.liarNick ? res.liarNick + ' (나감)' : '(나간 사람)'); $('#rW').textContent = `${res.word} (${r.category})`; $('#rG').textContent = res.guess || '-';
   $('#again').textContent = ON.host ? '한 판 더' : '방으로';
   $('#toLobby').textContent = '방 보기';
@@ -2075,7 +2085,7 @@ function onResult(r) {
 }
 function onAct() {
   const r = ON.view && ON.view.round; if (!r) return;
-  if (G.phase === 'discuss') return openS('logS');
+  if (G.phase === 'discuss') return openDBar();
   if ((G.phase === 'vote' || G.phase === 'revote') && G.sel && !r.myVote && r.me.inRound) {
     const s = G.sel.sseat; onDo(() => ON.net.vote(s)).then(x => { if (x && x.success) setAct(`${G.sel ? G.sel.name : ''}님에게 투표했어요`, false); });
   }
