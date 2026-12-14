@@ -282,6 +282,7 @@ self.addEventListener('notificationclick', function (e) {
   e.waitUntil(allWindows().then(function (list) {
     for (var i = 0; i < list.length; i++) {
       var c = list[i];
+      if (c.frameType === 'nested' || c.url.indexOf(scope + 'liar/') === 0) continue;   /* LIAR-SW-01: 앱 안 게임 화면(iframe)은 건너뛰고 본 앱 창을 잡음 */
       if (c.url.indexOf(scope) === 0 && 'focus' in c) {
         if (data.pass) c.postMessage({ type: 'rs-pass', pass: data.pass, tap: true });
         if (data.py) c.postMessage({ type: 'rs-py' });   /* PYEON-PUSH-001: 열려 있는 앱에서 편승 시트 */
