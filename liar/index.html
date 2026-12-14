@@ -89,9 +89,15 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--moon);outline-o
 #banner.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #banner b{display:block;font:800 24px/1.2 "Nanum Myeongjo",serif}
 /* LIAR-A R34 사회자 안내: 화면 가운데 큰 글씨, 중요한 순간에는 배경을 어둡게 */
+#votePick{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:12;display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#votePick.on{display:grid}
+#votePick button{min-height:52px;border-radius:12px;border:1px solid rgba(201,165,90,.55);background:rgba(18,10,14,.92);color:#f3e2b0;font:700 15px/1.2 inherit;padding:6px 8px}
+#votePick button small{display:block;font-weight:500;font-size:11px;color:#c9b89a;margin-top:2px}
+#votePick button.on{background:#7a1622;border-color:#f3d98f;color:#fff}
 #mc{position:fixed;inset:0;z-index:32;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;opacity:0;transition:opacity .28s;padding:0 22px}
 #mc.on{opacity:1}
-#mc.dim{background:radial-gradient(ellipse at 50% 46%,rgba(8,5,6,.78) 0%,rgba(8,5,6,.5) 50%,rgba(8,5,6,.12) 100%)}
+#mc.dim,#mc{background:rgba(0,0,0,.9)}   /* LIAR-KK-01: 사회자가 말할 땐 화면 90% 검정(시네마틱) */
+#mc::before,#mc::after{content:"";position:absolute;left:0;right:0;height:11vh;background:#000}#mc::before{top:0}#mc::after{bottom:0}
 #mc i{font-style:normal;font-size:12px;letter-spacing:.35em;color:#c9a55a;margin-bottom:6px;min-height:1em}
 #mc b{display:block;font:800 30px/1.25 "Nanum Myeongjo",serif;color:#f3e2b0;text-shadow:0 2px 14px #000,0 0 26px rgba(214,170,90,.35);transform:translateY(8px) scale(.94);transition:transform .4s cubic-bezier(.2,.8,.2,1);word-break:keep-all}
 #mc.on b{transform:none}
@@ -106,6 +112,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--moon);outline-o
   <div id="inBar"><input id="inp" maxlength="30" autocomplete="off" enterkeyhint="send"><button id="send">보내기</button></div>
 </div>
 <div id="banner"><b></b><span></span></div>
+<div id="votePick" aria-label="투표할 사람 고르기"></div>
 <div id="mc" aria-live="polite"><i></i><b></b><span></span></div>   <!-- LIAR-A R34: 사회자 중앙 안내 -->
 
 <style>
@@ -137,7 +144,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--moon);outline-o
 <div class="ov on" id="lobby"><div class="panel">
   <h1 class="logo" style="font-size:30px">LIAR <b>:</b> THE LAST WORD</h1>
   <p>혼자 봇과 연습하거나, 동료와 온라인 방에서 함께해요.</p>
-  <div class="row"><span>인원(나 포함)</span><div class="seg" id="oN"><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button><button data-v="6" class="on">6</button></div></div>
+  <div class="row"><span>인원(나 포함)</span><div class="seg" id="oN"><button data-v="3">3</button><button data-v="4">4</button><button data-v="5" class="on">5</button></div></div>
+  <div class="row"><span>내 캐릭터</span><div class="seg wrap" id="oK"><button data-v="knight">기사</button><button data-v="barbarian">전사</button><button data-v="mage">마법사</button><button data-v="rogue">도적</button><button data-v="rogue_hooded">두건 도적</button><button data-v="ranger">궁수</button></div></div>
   <div class="row"><span>힌트 시간</span><div class="seg" id="oH"><button data-v="15">15초</button><button data-v="20" class="on">20초</button><button data-v="30">30초</button></div></div>
   <div class="row"><span>카테고리</span><div class="seg" id="oC"><button data-v="" class="on">전체</button><button data-v="철도">철도</button><button data-v="음식">음식</button><button data-v="동물">동물</button></div></div>
   <div class="row"><span>시험 속도</span><div class="seg" id="oF"><button data-v="1" class="on">보통</button><button data-v="4">빠르게</button></div></div>
@@ -165,12 +173,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--moon);outline-o
   <div id="onlIn" style="display:none">
     <p>방 코드 <b id="onCodeShow" style="font-size:24px;letter-spacing:4px;color:var(--gold)"></b></p>
     <ul id="onList" class="plist"></ul>
+    <div class="row" id="onKRow"><span>내 캐릭터</span><div class="seg wrap" id="onK"></div></div>
     <div class="row" id="onHintRow"><span>힌트 시간</span><div class="seg" id="onHint"><button data-v="15">15초</button><button data-v="20">20초</button><button data-v="30">30초</button></div></div>
     <button class="big" id="onStart">게임 시작</button>
     <p class="note" id="onWait"></p>
   </div>
   <button class="big sub" id="onBack">나가기</button>
-  <p class="note">최대 6명 · 3명부터 시작 · 토론 120초</p>
+  <p class="note">최대 5명 · 3명부터 시작 · 토론 120초</p>
 </div></div>
 <style>
 .fld{flex:1;max-width:60%;height:40px;border-radius:10px;border:1px solid var(--line);background:#0c080a;padding:0 10px;color:var(--ink)}
@@ -278,7 +287,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--moon);outline-o
 const $ = s => document.querySelector(s);
 const D = Math.PI / 180;
 const R = 1.65, TABLE_R = 1.5,   /* V1: 반원 배치에 맞춰 테이블을 조금 키움(1.2→1.5) */
-     SEAT_R = 2.1, SEAT_STEP = 22, SEAT_STAG = .32;   /* V1: 다른 사람 자리 반지름·간격(도)·엇갈림 */
+     SEAT_R = 2.1, SEAT_STEP = 33, SEAT_STAG = .32;   /* V1: 다른 사람 자리 반지름·간격(도)·엇갈림 */
 const TABLE_Y = 0.76, EYE = 1.15;
 const stage = $('#stage');
 let renderer;
@@ -286,11 +295,11 @@ try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'hi
 catch (e) { $('#lmsg').textContent = '이 기기에서는 3D 화면을 열 수 없어요(WebGL 미지원).'; throw e; }
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = .82;   /* LIAR-KK-01: 어두컴컴한 분위기 */
 stage.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x07060a);
-scene.fog = new THREE.Fog(0x0b0709, 6, 13);
+scene.fog = new THREE.Fog(0x050304, 5, 11);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 30);
 camera.rotation.order = 'YXZ';
 camera.position.set(0, EYE, R - 0.02);
@@ -380,6 +389,36 @@ const paintTex = (hue) => canvasTex(256, 320, (g, w, h) => {
   g.beginPath(); g.ellipse(w / 2, h * .9, w * .38, h * .3, 0, 0, 7); g.fill();
 });
 
+/* LIAR-KK-01: 액자 그림 — 열차(코드로 그린 그림, 실제 사진·상표 없음) */
+const trainTex = (kind) => canvasTex(256, 320, (g, w, h) => {
+  const sky = g.createLinearGradient(0, 0, 0, h);
+  if (kind === 0) { sky.addColorStop(0, '#0d1430'); sky.addColorStop(1, '#2a2440'); } else { sky.addColorStop(0, '#f2a45a'); sky.addColorStop(.55, '#b4485a'); sky.addColorStop(1, '#3a2034'); }
+  g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  if (kind === 0) {   // 밤, 눈 내리는 증기기관차
+    g.fillStyle = '#f4f1dc'; g.beginPath(); g.arc(w * .76, h * .16, 18, 0, 7); g.fill();
+    g.fillStyle = '#141a2a'; g.beginPath(); g.moveTo(0, h * .7); for (let x = 0; x <= w; x += 20) g.lineTo(x, h * .62 - Math.abs(Math.sin(x * .04)) * 30); g.lineTo(w, h * .7); g.fill();
+    g.fillStyle = '#e9e6dc'; g.fillRect(0, h * .78, w, h * .22);
+    g.strokeStyle = '#4a3a2a'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, h * .8); g.lineTo(w, h * .8); g.moveTo(0, h * .84); g.lineTo(w, h * .84); g.stroke();
+    for (let x = 4; x < w; x += 14) { g.fillStyle = '#5a4434'; g.fillRect(x, h * .795, 6, h * .05); }
+    const y = h * .79; g.fillStyle = '#1a1a1e';
+    g.fillRect(40, y - 52, 120, 40); g.fillRect(150, y - 78, 46, 66); g.fillRect(58, y - 78, 16, 28);
+    g.fillStyle = '#8e1f33'; g.fillRect(40, y - 18, 160, 6);
+    g.fillStyle = '#f7d27a'; g.fillRect(160, y - 70, 14, 12); g.beginPath(); g.arc(36, y - 34, 6, 0, 7); g.fill();
+    g.fillStyle = '#2b2b30'; [60, 92, 124, 176].forEach(x => { g.beginPath(); g.arc(x, y - 8, 13, 0, 7); g.fill(); });
+    g.fillStyle = 'rgba(220,220,230,.55)'; [[66, y - 92, 14], [80, y - 112, 20], [104, y - 128, 26], [136, y - 140, 30]].forEach(([x, yy, r]) => { g.beginPath(); g.arc(x, yy, r, 0, 7); g.fill(); });
+    for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(255,255,255,${rnd(.4, .9)})`; g.fillRect(rnd(0, w), rnd(0, h * .78), 2, 2); }
+  } else {   // 노을, 다리를 건너는 고속열차(특정 회사 디자인 아님)
+    g.fillStyle = '#ffe2a8'; g.beginPath(); g.arc(w * .3, h * .38, 30, 0, 7); g.fill();
+    g.fillStyle = '#2a1626'; g.fillRect(0, h * .66, w, h * .34);
+    g.fillStyle = '#4a2a36'; for (let x = 10; x < w; x += 62) { g.fillRect(x, h * .62, 10, h * .3); }
+    g.fillRect(0, h * .6, w, 8);
+    const y = h * .6; g.fillStyle = '#eef0f4'; g.beginPath(); g.moveTo(-10, y - 6); g.lineTo(170, y - 6); g.quadraticCurveTo(230, y - 10, 246, y - 6); g.quadraticCurveTo(220, y - 34, 170, y - 36); g.lineTo(-10, y - 36); g.fill();
+    g.fillStyle = '#2a3a5a'; g.fillRect(-10, y - 30, 196, 8); g.fillStyle = '#1d4a8a'; g.fillRect(-10, y - 14, 220, 4);
+    g.fillStyle = '#9fc4e8'; for (let x = 0; x < 170; x += 22) g.fillRect(x, y - 29, 14, 6);
+    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, y - 46); g.lineTo(w, y - 46); g.stroke();
+  }
+  g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 10; g.strokeRect(0, 0, w, h);
+});
 /* ---------- helpers ---------- */
 const M = (color, o) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: .8, metalness: 0 }, o || {}));
 function box(w, h, d, mat, x, y, z, parent) {
@@ -428,7 +467,7 @@ const fireLight = new THREE.PointLight(0xff7a30, 1.3, 7, 1.6); fireLight.positio
 /* paintings */
 [-1.9, 1.9].forEach((x, i) => {
   box(.92, 1.15, .06, trimMat, x, 2.15, -ROOM + .04);
-  const p = new THREE.Mesh(new THREE.PlaneGeometry(.78, 1.0), M(0xffffff, { map: paintTex(i ? 200 : 10) }));
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(.78, 1.0), M(0xffffff, { map: trainTex(i) }));
   p.position.set(x, 2.15, -ROOM + .08); scene.add(p);
 });
 /* window on +x wall */
@@ -489,6 +528,52 @@ for (let i = 0; i < 8; i++) {
 }
 const chLight = new THREE.PointLight(0xffd8a0, 1.25, 9, 1.5); chLight.position.y = 2.6; scene.add(chLight);
 const hemi = new THREE.HemisphereLight(0x8899bb, 0x2a1212, .38); scene.add(hemi);
+/* LIAR-KK-01: 탁상 소품(접시·잔·촛대·쿠키·두루마리·카드) — 얼굴을 가리지 않게 낮게 */
+{
+  const T = new THREE.Group(); scene.add(T); const y = TABLE_Y;
+  const gold = M(0xc9a14a, { metalness: .8, roughness: .3 }), silver = M(0xc8ccd4, { metalness: .8, roughness: .25 });
+  const add = (geo, mat, x, yy, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y + yy, z); T.add(m); return m; };
+  const wr = add(new THREE.TorusGeometry(.2, .045, 8, 30), M(0x174d30, { roughness: .9 }), 0, .03, 0); wr.rotation.x = Math.PI / 2;
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; add(new THREE.SphereGeometry(.022, 6, 5), new THREE.MeshBasicMaterial({ color: i % 3 ? 0xc81e32 : 0xffd27a }), Math.cos(a) * .2, .07, Math.sin(a) * .2); }
+  [[-.85, -.05], [.85, -.05]].forEach(([x, z]) => {
+    add(new THREE.CylinderGeometry(.07, .09, .03, 14), gold, x, .015, z); add(new THREE.CylinderGeometry(.018, .025, .1, 10), gold, x, .08, z);
+    add(new THREE.CylinderGeometry(.03, .03, .1, 10), M(0xf1e6d0), x, .18, z);
+    const f = add(new THREE.SphereGeometry(.018, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffc46b }), x, .25, z); f.scale.y = 2;
+  });
+  for (let i = 0; i < 5; i++) {
+    const a = (180 + (i - 2) * 33) * Math.PI / 180, r = 1.08, x = Math.sin(a) * r, z = Math.cos(a) * r;
+    add(new THREE.CylinderGeometry(.14, .11, .015, 20), M(0xf3ead8, { roughness: .4 }), x, .008, z);
+    const cm = i % 2 ? gold : silver;
+    add(new THREE.CylinderGeometry(.03, .022, .07, 12), cm, x + .17, .1, z * .95); add(new THREE.CylinderGeometry(.006, .006, .05, 6), cm, x + .17, .035, z * .95); add(new THREE.CylinderGeometry(.03, .03, .008, 12), cm, x + .17, .01, z * .95);
+  }
+  add(new THREE.CylinderGeometry(.18, .14, .02, 20), silver, .45, .01, -.2);
+  for (let i = 0; i < 5; i++) add(new THREE.CylinderGeometry(.04, .04, .015, 10), M(0xa8642c), .45 + Math.cos(i * 1.3) * .08, .03 + i * .004, -.2 + Math.sin(i * 1.3) * .08);
+  const sc = add(new THREE.CylinderGeometry(.03, .03, .26, 10), M(0xe9dcb8), .2, .03, .5); sc.rotation.z = Math.PI / 2;
+  for (let i = 0; i < 4; i++) { const cd = add(new THREE.BoxGeometry(.07, .003, .1), M(i % 2 ? 0xf4ead6 : 0x6b1424), -.15 + i * .03, .003 + i * .002, .45); cd.rotation.y = i * .35; }
+}
+/* LIAR-KK-01: 뒤쪽 양옆 크리스마스 트리(전구가 깜빡깜빡) */
+{
+  const X = new THREE.Group(); scene.add(X); const bulbs = [];
+  const tree = (x, z, s) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); X.add(g);
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(.2, .16, .22, 12), M(0x6b1424, { roughness: .5 })); pot.position.y = .11; g.add(pot);
+    [[.62, .75, .55], [.5, .65, .98], [.36, .55, 1.36], [.22, .42, 1.66]].forEach(([r, hh, y]) => { const c = new THREE.Mesh(new THREE.ConeGeometry(r, hh, 14), M(0x10402a, { roughness: .9 })); c.position.y = y; g.add(c); });
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(.09), new THREE.MeshBasicMaterial({ color: 0xffd97a })); star.position.y = 1.95; g.add(star);
+    const cols = [0xffc76b, 0xe2384b, 0x6bb8ff, 0x7ee08a];
+    for (let i = 0; i < 30; i++) {
+      const t = i / 30, y = .35 + t * 1.45, r = (1 - t) * .58 + .06, a = i * 2.4, col = cols[i % 4];
+      const b = new THREE.Mesh(new THREE.SphereGeometry(i % 4 ? .03 : .045, 8, 6), new THREE.MeshBasicMaterial({ color: col }));
+      b.position.set(Math.cos(a) * r, y, Math.sin(a) * r); g.add(b); bulbs.push({ m: b.material, c: new THREE.Color(col), grp: i % 3 });
+    }
+    const L = new THREE.PointLight(0xffb560, .5, 3, 2); L.position.set(0, 1.1, .5); g.add(L); bulbs.push({ L });
+  };
+  tree(-1.7, -3.85, 1.05); tree(1.7, -3.85, .95);
+  let step = 0;
+  setInterval(() => {   // 세 묶음이 번갈아 켜졌다 꺼졌다
+    step++;
+    bulbs.forEach(b => { if (b.L) { b.L.intensity = step % 2 ? .55 : .3; return; } const on = (b.grp + step) % 3 !== 0; b.m.color.copy(b.c).multiplyScalar(on ? 1 : .12); });
+  }, 520);
+}
 
 /* ---------- chairs ---------- */
 const chairWood = M(0x2a140b, { roughness: .55 }), cushion = M(0x6a1220, { roughness: .9 });
@@ -540,20 +625,29 @@ selRing.rotation.x = -Math.PI / 2; selRing.visible = false; scene.add(selRing);
 /* ---------- characters ---------- */
 const BOT_NAMES = ['민준', '서연', '도윤', '하은', '지호'];
 const BOT_SEEDS = [11, 23, 37, 41, 59].map(() => 1 + Math.floor(Math.random() * 2e9)), BOT_BODY = ['m', 'f', 'm', 'f', 'm'];   /* LIAR-V0: 연습판 봇도 열 때마다 무작위 */
-const SEAT_PLAN = { 3: [2, 4], 4: [2, 3, 4], 5: [1, 2, 4, 5], 6: [1, 2, 3, 4, 5] };
+const SEAT_PLAN = { 3: [1, 2], 4: [1, 2, 3], 5: [1, 2, 3, 4], 6: [1, 2, 3, 4, 5] };   /* LIAR-KK-01: 최대 5명(6은 서버 반영 전 안전용) */
+/* 쓰는 의자만 건너편 반원에 고르게 놓고, 안 쓰는 의자는 숨긴다(간격 1.5배: SEAT_STEP 33°) */
+function layoutSeats(plan) {
+  const m = plan.length;
+  for (let i = 1; i < seatG.length; i++) seatG[i].visible = plan.includes(i);
+  plan.forEach((s, j) => {
+    const a = (180 + (j - (m - 1) / 2) * SEAT_STEP) * D, rr = SEAT_R + (j % 2 ? SEAT_STAG : 0), g = seatG[s];
+    g.position.set(rr * Math.sin(a), 0, rr * Math.cos(a)); g.rotation.y = Math.atan2(-g.position.x, -g.position.z);
+  });
+}
 const loader = new THREE.GLTFLoader();
-let loaded = 0; const TOTAL = 9;
+let loaded = 0; const TOTAL = 8;
 const load = u => new Promise((ok, no) => loader.load(u, g => { loaded++; $('#lbar').style.width = (loaded / TOTAL * 100) + '%'; ok(g); }, null, no));
-const chars = [];
+const chars = []; let vpN = 0;
 function botChar(k, look) {
   const A = LiarAvatar.make(look, { seated: true });
   scene.add(A.accRoot);
-  const hits = []; A.root.traverse(o => { if (o.isMesh) { o.userData.ci = k; hits.push(o); } });
-  return { k, n: BOT_NAMES[k], A, holder: A.holder, head: A.head, hits, talkUntil: 0, look: new THREE.Vector3(), lookT: new THREE.Vector3(), nextLook: 0, seat: -1 };
+  const hits = []; A.root.traverse(o => { if (o.isMesh) { o.userData.ci = k; hits.push(o); } }); if (A.hitBox) { A.hitBox.userData.ci = k; hits.push(A.hitBox); }
+  return { k, n: BOT_NAMES[k % BOT_NAMES.length], kind: A.L.ch, A, holder: A.holder, head: A.head, hits, talkUntil: 0, look: new THREE.Vector3(), lookT: new THREE.Vector3(), nextLook: 0, seat: -1 };
 }
 async function buildChars() {
   await LiarAvatar.loadAssets(load);
-  BOT_NAMES.forEach((n, k) => chars.push(botChar(k, LiarAvatar.randomLook(BOT_SEEDS[k], BOT_BODY[k]))));
+  LiarAvatar.CHARS.forEach((ch, k) => chars.push(botChar(k, { v: 2, ch })));   /* 캐릭터 6종을 하나씩 */
 }
 function setTalk(c, on) { LiarAvatar.play(c.A, on ? 'Sitting_Talking_Loop' : 'Sitting_Idle_Loop'); }
 
@@ -698,7 +792,7 @@ el.addEventListener('wheel', e => { if (crOn) return; e.preventDefault(); setZoo
 
 /* ---------- game ---------- */
 const PR = window.LIAR_PRACTICE;
-const opt = { n: 6, hint: LiarRules.DEFAULT_TIMES.hint, cat: '', fast: 1 };
+const opt = { n: 5, ch: (() => { try { const v = localStorage.getItem('liar_ch'); return LiarAvatar.CHARS.includes(v) ? v : 'knight'; } catch (e) { return 'knight'; } })(), hint: LiarRules.DEFAULT_TIMES.hint, cat: '', fast: 1 };
 const G = { phase: 'lobby', players: [], recent: [] };
 let tEnd = 0, tDur = 1, bots = [];
 const jo = (w, a, b) => { const c = (w || '').charCodeAt(w.length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? w + a : w + b; };
@@ -715,7 +809,8 @@ function showInput(ph) { $('#act').style.display = 'none'; const b = $('#inBar')
 let inputFn = null;
 
 function seg(id, fn) { const s = $(id); s.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; s.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); }); }
-seg('#oN', v => opt.n = +v); seg('#oH', v => opt.hint = +v); seg('#oC', v => opt.cat = v); seg('#oF', v => opt.fast = +v);
+seg('#oN', v => opt.n = +v); seg('#oK', v => { opt.ch = v; try { localStorage.setItem('liar_ch', v); } catch (e) { } if (G.phase === 'lobby' && !G.online) lobbySeat(); });
+$('#oK').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === opt.ch)); seg('#oH', v => opt.hint = +v); seg('#oC', v => opt.cat = v); seg('#oF', v => opt.fast = +v);
 /* ---------- 소리·진동 (R23) ----------
    - 음원 파일 없이 Web Audio로 직접 합성한 오리지널 음악(무료, 외부 다운로드 없음).
    - 페이지를 여는 것만으로는 재생하지 않는다. 게임 시작·방 만들기·방 입장 같은 사용자 동작에서만 소리를 켠다.
@@ -969,14 +1064,22 @@ function tagState() {
 }
 
 let pRound = 0;
+/* 대기실 장식: 내가 고른 캐릭터를 뺀 4명을 앉혀 둔다 */
+function lobbySeat() {
+  chars.forEach(c => { if (c.holder.parent) c.holder.parent.remove(c.holder); c.seat = -1; c.A.accRoot.visible = false; });
+  const plan = SEAT_PLAN[5]; layoutSeats(plan); G.players = [];
+  chars.filter(c => c.kind !== opt.ch).slice(0, plan.length).forEach((c, i) => { const s = plan[i]; c.n = BOT_NAMES[i]; seatG[s].add(c.holder); c.seat = s; c.A.accRoot.visible = true; G.players.push({ name: c.n, seat: s, c }); });
+  if (typeof makeTags === 'function' && G.phase === 'lobby') tagsEl.innerHTML = '';
+}
 function startGame() {
   LiarAudio.unlock(); pRound++;   // 사용자가 누른 순간에만 소리를 켠다
   $('#lobby').classList.remove('on'); $('#res').classList.remove('on');
   clearLater(); $('#msgs').innerHTML = '';
   chars.forEach(c => { if (c.holder.parent) c.holder.parent.remove(c.holder); c.seat = -1; c.A.accRoot.visible = false; });
-  const seats = SEAT_PLAN[opt.n];
+  const seats = SEAT_PLAN[opt.n]; layoutSeats(seats);
   G.players = [{ name: '나', me: true, seat: 0 }];
-  seats.forEach((s, i) => { const c = chars[i]; seatG[s].add(c.holder); c.seat = s; c.A.accRoot.visible = true; G.players.push({ name: c.n, seat: s, c }); });
+  const bots = shuffle(chars.filter(c => c.kind !== opt.ch));   /* 내 캐릭터는 빼고, 서로 겹치지 않게 */
+  seats.forEach((s, i) => { const c = bots[i]; c.n = BOT_NAMES[i]; seatG[s].add(c.holder); c.seat = s; c.A.accRoot.visible = true; G.players.push({ name: c.n, seat: s, c }); });
   const pool = PR.words.filter(w => !opt.cat || w[1] === opt.cat);
   const fresh = pool.filter(w => !G.recent.includes(w[0]));
   const w = pickOne(fresh.length ? fresh : pool);
@@ -1250,8 +1353,8 @@ function frame(now) {
   flames.forEach((f, k) => { f.scale.y = .7 + .4 * Math.abs(Math.sin(tt * (5 + k) + k)); f.material.opacity = .6 + .3 * Math.sin(tt * 8 + k); });
   const dimK = G.phase === 'vote' || G.phase === 'revote' || G.phase === 'guess' || G.phase === 'count' ? .45 : 1;
   if (tagsBox) tagsBox.classList.toggle('vt', dimK < 1);   /* V1 R31: 투표·개표 중에는 말풍선을 반투명하게 */
-  chLight.intensity += (1.25 * dimK - chLight.intensity) * Math.min(1, dt * 3);
-  hemi.intensity += (.4 * (dimK * .7 + .3) - hemi.intensity) * Math.min(1, dt * 3);
+  chLight.intensity += (.5 * dimK - chLight.intensity) * Math.min(1, dt * 3);   /* LIAR-KK-01: 어둡게(촛불·벽난로·트리 빛이 주인공) */
+  hemi.intensity += (.17 * (dimK * .7 + .3) - hemi.intensity) * Math.min(1, dt * 3);
   /* characters */
   G.players.forEach(p => {
     const c = p.c; if (!c) return;
@@ -1278,11 +1381,26 @@ function frame(now) {
   const w = innerWidth, h = innerHeight;
   G.players.forEach(p => {
     const t = p.tag; if (!t || !p.c) return;
-    p.c.head.getWorldPosition(tmp); tmp.y += .26; tmp.project(camera);
+    p.c.head.getWorldPosition(tmp); tmp.y += .52; tmp.project(camera);   // KK: 큰 머리 위로
     if (tmp.z > 1 || tmp.x < -1.25 || tmp.x > 1.25) { t.style.display = 'none'; return; }
     t.style.display = ''; t.style.transform = `translate(${(tmp.x + 1) / 2 * w}px,${(1 - tmp.y) / 2 * h}px) translate(-50%,-100%)`;
     t._ax = (tmp.x + 1) / 2 * w; t._ay = (1 - tmp.y) / 2 * h;
   });
+  /* 이름표끼리 겹치면 위로 올림(LIAR-KK-01) */
+  { const LL = G.players.filter(p => p.tag && p.tag.style.display !== 'none').map(p => ({ t: p.tag, x: p.tag._ax, y: p.tag._ay, w: p.tag.offsetWidth, h: p.tag.offsetHeight })).sort((a, b) => a.x - b.x), PL = [];
+    LL.forEach(e => { let y = e.y; for (let k = 0; k < 6; k++) { const hit = PL.find(q => Math.abs(q.x - e.x) < (q.w + e.w) / 2 + 4 && y > q.y - q.h - 4 && y - e.h < q.y + 4); if (!hit) break; y = hit.y - hit.h - 4; }
+      if (y !== e.y) { e.t.style.transform = `translate(${e.x}px,${y}px) translate(-50%,-100%)`; e.t._ay = y; } e.y = y; PL.push(e); }); }
+  /* LIAR-KK-01: 투표 때 이름(캐릭터) 버튼으로도 고르기 */
+  if (++vpN % 8 === 0) {
+    const vp = $('#votePick'), me = G.players[0], ph = G.phase;
+    const show = (ph === 'vote' || ph === 'revote') && me && !me.voted && (!G.online || (ON.view && ON.view.round && ON.view.round.me.inRound));
+    vp.classList.toggle('on', !!show);
+    if (show) {
+      const list = G.players.filter(p => !p.me && (ph !== 'revote' || (G.cands || []).includes(p)) && (!G.online || live(p.sseat)));
+      const key = list.map(p => p.name + (G.sel === p ? '*' : '')).join('|');
+      if (vp._k !== key) { vp._k = key; vp.innerHTML = ''; list.forEach(p => { const b = document.createElement('button'); b.className = G.sel === p ? 'on' : ''; b.textContent = p.name; const sm = document.createElement('small'); sm.textContent = p.c && p.c.A ? LiarAvatar.NAMES[p.c.A.L.ch] || '' : ''; b.appendChild(sm); b.addEventListener('click', () => pick(p)); vp.appendChild(b); }); }
+    } else vp._k = '';
+  }
   bubLayout();
   tickVoteLines(now);
   if (selRing.visible) selRing.material.opacity = .55 + .3 * Math.sin(tt * 4);
@@ -1489,9 +1607,16 @@ async function onLeave() {
   if (ON.net) await ON.net.leave().catch(() => { });
   onClearChars(); G.online = false; G.players = []; tagsEl.innerHTML = ''; tEnd = 0;
   $('#onl').classList.remove('on'); $('#res').classList.remove('on'); $('#hold').classList.remove('on');
-  chars.forEach((c, i) => { const s = [1, 2, 3, 4, 5][i]; seatG[s].add(c.holder); c.seat = s; c.A.accRoot.visible = true; G.players.push({ name: c.n, seat: s, c }); });
-  toLobby();
+  toLobby(); lobbySeat();
 }
+$('#onK').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b || b.disabled || !ON.net) return; const ch = b.dataset.v;
+  const r = await onDo(() => ON.net.avatarSet({ v: 2, ch }));
+  if (r && r.success && !(r.look && r.look.ch === ch)) toast('서버 업데이트 전이라 아직 저장되지 않아요. 지금은 자리 순서로 정해져요.');
+  else if (r && r.success) try { localStorage.setItem('liar_ch', ch); } catch (er) { }
+});
+/* Fable K-02: 서버(KK 함수) 적용 전에는 온라인 캐릭터 고르기를 숨김 — 예전 서버가 외형을 덮어쓰지 않게. 서버 적용 후 true */
+const KK_SERVER = /[?&]kk=1\b/.test(location.search) || ON_LOCAL;
 function onShowRoom() { $('#res').classList.remove('on'); $('#onl').classList.add('on'); }
 function onAgain() { LiarAudio.unlock(); if (ON.host) onDo(() => ON.net.startRound()); else { onShowRoom(); toast('방장이 시작하면 다음 판이 열려요.'); } }
 function onSkip() { if (ON.host && G.phase === 'discuss') onDo(() => ON.net.skip()); else toast('방장만 토론을 끝낼 수 있어요.'); }
@@ -1500,34 +1625,30 @@ function onSkip() { if (ON.host && G.phase === 'discuss') onDo(() => ON.net.skip
 function onClearChars() { ON.myChars.forEach(c => { if (c.holder.parent) c.holder.parent.remove(c.holder); scene.remove(c.A.accRoot); LiarAvatar.dispose(c.A); }); ON.myChars = []; ON.avKey = ''; }
 /* LIAR-V0: 같은 입력 → 같은 결과(모든 참가자 화면 일치). 같은 판 안에서는 체형·머리·옷이 겹치지 않게 다시 뽑는다 */
 function onSeed(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return 1 + ((h >>> 0) % 2147483645); }
-function onRandLooks(rk, seats) {
-  const used = new Set();
-  return seats.map(seat => {
-    let L = null;
-    for (let t = 0; t < 12; t++) {
-      L = LiarAvatar.randomLook(onSeed(rk + ':' + seat + ':' + t));
-      const sig = L.body + L.hair + L.top + L.topColor;
-      if (!used.has(sig)) { used.add(sig); break; }
-    }
-    return L;
-  });
+/* LIAR-KK-01: 각자 고른 캐릭터(p.look.ch)를 쓰고, 겹치면 자리 번호가 빠른 사람이 가진다. 못 가진 사람은 남은 캐릭터를 같은 순서로 받는다 */
+function onRandLooks(rk, players) {
+  const used = new Set(), out = {}, rest = [];
+  players.slice().sort((a, b) => a.seat - b.seat).forEach(p => { const ch = p.look && p.look.ch; if (LiarAvatar.CHARS.includes(ch) && !used.has(ch)) { used.add(ch); out[p.seat] = ch; } else rest.push(p.seat); });
+  const free = LiarAvatar.order(onSeed(rk)).filter(c => !used.has(c));
+  rest.forEach((s, i) => { out[s] = free[i % free.length]; });
+  return out;
 }
 function onLayout(v) {
   const me = v.me.seat;
   const others = v.players.filter(p => p.seat !== me).sort((a, b) => ((a.seat - me + 6) % 6) - ((b.seat - me + 6) % 6));
-  const plan = SEAT_PLAN[Math.max(3, Math.min(6, others.length + 1))];
+  const plan = SEAT_PLAN[Math.max(3, Math.min(6, others.length + 1))]; layoutSeats(plan);
   /* LIAR-V0: 서버에 저장된 외형(p.look)은 쓰지 않고, 방 코드·판 번호·자리 번호로 모두의 화면에서 같은 무작위 캐릭터를 만든다 */
   const rk = (v.room && v.room.code || '') + ':' + ((v.round && v.round.no) || 0);
-  const key = rk + '|' + others.map(p => p.seat).join(',');
+  const chOf = onRandLooks(v.room && v.room.code || '', v.players); ON.chOf = chOf;
+  const key = rk + '|' + others.map(p => p.seat + chOf[p.seat]).join(',');
   if (key !== ON.avKey) {
     onClearChars();
     /* V0 수정: 겹침 다시 뽑기는 순서에 따라 결과가 달라지므로, 모든 화면이 같은 순서(방 전체 자리 번호 오름차순)로 뽑는다 */
-    const allSeats = v.players.map(p => p.seat).sort((a, b) => a - b), all = onRandLooks(rk, allSeats);
-    const looks = others.map(p => all[allSeats.indexOf(p.seat)]);
+    const looks = others.map(p => ({ v: 2, ch: chOf[p.seat] }));
     others.forEach((p, i) => {
       const look = looks[i];
       const A = LiarAvatar.make(look, { seated: true }); scene.add(A.accRoot);
-      const k = 100 + i, hits = []; A.root.traverse(o => { if (o.isMesh) { o.userData.ci = k; hits.push(o); } });
+      const k = 100 + i, hits = []; A.root.traverse(o => { if (o.isMesh) { o.userData.ci = k; hits.push(o); } }); if (A.hitBox) { A.hitBox.userData.ci = k; hits.push(A.hitBox); }
       const c = { k, n: p.nick, A, holder: A.holder, head: A.head, hits, talkUntil: 0, look: new THREE.Vector3(), lookT: new THREE.Vector3(), nextLook: 0, seat: plan[i] };
       seatG[plan[i]].add(c.holder); ON.myChars.push(c);
     });
@@ -1546,10 +1667,14 @@ function onRoomPanel(v) {
   const ul = $('#onList'); ul.innerHTML = '';
   v.players.forEach(p => {
     const li = document.createElement('li'), d = document.createElement('i'), s = document.createElement('span'), m = document.createElement('em');
-    d.className = p.online ? 'on' : ''; s.textContent = p.seat + '. ' + p.nick + (p.seat === v.me.seat ? ' (나)' : '');
+    d.className = p.online ? 'on' : ''; s.textContent = p.seat + '. ' + p.nick + (p.seat === v.me.seat ? ' (나)' : '') + (ON.chOf && ON.chOf[p.seat] ? ' · ' + LiarAvatar.NAMES[ON.chOf[p.seat]] : '');
     m.textContent = p.seat === v.room.hostSeat ? '방장' : '';
     li.append(d, s, m); ul.appendChild(li);
   });
+  /* 캐릭터 고르기: 다른 사람이 쓰는 캐릭터는 못 고름 */
+  const mine = ON.chOf && ON.chOf[v.me.seat], taken = new Set(v.players.filter(p => p.seat !== v.me.seat).map(p => ON.chOf && ON.chOf[p.seat]));
+  $('#onK').innerHTML = LiarAvatar.CHARS.map(c => `<button data-v="${c}" class="${c === mine ? 'on' : ''}" ${taken.has(c) ? 'disabled' : ''}>${LiarAvatar.NAMES[c]}</button>`).join('');
+  $('#onKRow').style.display = !KK_SERVER || (v.round && v.round.phase !== 'done') ? 'none' : '';
   const hint = String(v.room.settings.hint);
   $('#onHint').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.v === hint); b.disabled = !ON.host; });
   $('#onStart').style.display = ON.host ? '' : 'none';
@@ -1726,7 +1851,7 @@ if (ON_LOCAL && !window.LIAR_AUTH) { window.__ON = ON; window.__pick = s => pick
 document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) { last = performance.now(); fpsT = last; fpsN = 0; requestAnimationFrame(frame); } });
 buildChars().then(() => {
   $('#load').style.opacity = 0; setTimeout(() => $('#load').remove(), 700);
-  [1, 2, 3, 4, 5].forEach((s, i) => { seatG[s].add(chars[i].holder); chars[i].seat = s; G.players.push({ name: chars[i].n, seat: s, c: chars[i] }); });
+  lobbySeat();
   requestAnimationFrame(t => { last = t; fpsT = t; frame(t); });
   if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && !window.LIAR_AUTH) { window.__G = G; window.__AUD = LiarAudio;
   /* V1 시험용(로컬·앱 밖에서만): 카메라·말풍선 상태 읽기 */
