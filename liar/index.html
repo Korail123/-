@@ -88,6 +88,17 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--moon);outline-o
 #banner{position:fixed;z-index:14;left:50%;top:40%;transform:translate(-50%,-50%) scale(.9);opacity:0;padding:16px 22px;border-radius:18px;background:#0f0a0ce8;border:1px solid var(--line);text-align:center;pointer-events:none;transition:.3s;max-width:88vw}
 #banner.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #banner b{display:block;font:800 24px/1.2 "Nanum Myeongjo",serif}
+/* LIAR-A R34 사회자 안내: 화면 가운데 큰 글씨, 중요한 순간에는 배경을 어둡게 */
+#mc{position:fixed;inset:0;z-index:32;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;opacity:0;transition:opacity .28s;padding:0 22px}
+#mc.on{opacity:1}
+#mc.dim{background:radial-gradient(ellipse at 50% 46%,rgba(8,5,6,.78) 0%,rgba(8,5,6,.5) 50%,rgba(8,5,6,.12) 100%)}
+#mc i{font-style:normal;font-size:12px;letter-spacing:.35em;color:#c9a55a;margin-bottom:6px;min-height:1em}
+#mc b{display:block;font:800 30px/1.25 "Nanum Myeongjo",serif;color:#f3e2b0;text-shadow:0 2px 14px #000,0 0 26px rgba(214,170,90,.35);transform:translateY(8px) scale(.94);transition:transform .4s cubic-bezier(.2,.8,.2,1);word-break:keep-all}
+#mc.on b{transform:none}
+#mc.big b{font-size:46px;letter-spacing:.04em}
+#mc b::after{content:"";display:block;width:64px;height:2px;margin:10px auto 0;background:linear-gradient(90deg,transparent,#c9a55a,transparent)}
+#mc span{margin-top:8px;font-size:15px;color:#efe6d8;text-shadow:0 1px 6px #000;max-width:320px;word-break:keep-all}
+@media (max-width:380px){#mc b{font-size:26px}#mc.big b{font-size:40px}}
 #banner span{display:block;margin-top:6px;color:var(--dim);font-size:14px}
 </style>
 <div id="bottom" class="hud">
@@ -95,6 +106,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--moon);outline-o
   <div id="inBar"><input id="inp" maxlength="30" autocomplete="off" enterkeyhint="send"><button id="send">보내기</button></div>
 </div>
 <div id="banner"><b></b><span></span></div>
+<div id="mc" aria-live="polite"><i></i><b></b><span></span></div>   <!-- LIAR-A R34: 사회자 중앙 안내 -->
 
 <style>
 .ov{position:fixed;inset:0;z-index:40;display:none;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 40%,#2a0c12dd,#07060af2 70%)}
@@ -498,6 +510,29 @@ for (let i = 0; i < 6; i++) {
   [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]].forEach(([x, z]) => box(.045, .45, .045, chairWood, x, .225, z, g));
   const b = new THREE.Mesh(new THREE.CircleGeometry(.4, 20), blobMat); b.rotation.x = -Math.PI / 2; b.position.y = .012; g.add(b);
 }
+/* ---------- LIAR-A R29 투표 결과선 · R38 판결 카메라 ---------- */
+const vLines = new THREE.Group(); scene.add(vLines);
+function seatPt(s, y) { const g = seatG[s].position; return new THREE.Vector3(g.x * .9, y, g.z * .9); }
+function clearVoteLines() { vLines.children.slice().forEach(m => { vLines.remove(m); m.geometry.dispose(); m.material.dispose(); }); }
+function addVoteLine(from, to, k, delay, hue) {
+  const mid = from.clone().add(to).multiplyScalar(.5); mid.y += .45 + (k % 4) * .14;
+  const col = new THREE.Color().setHSL(hue == null ? .12 : hue, .75, .62);
+  const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(from, mid, to), 28, .016, 6, false),
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
+  m.renderOrder = 20; m.userData.t0 = performance.now() + (delay || 0); m.geometry.setDrawRange(0, 0); vLines.add(m);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
+  tip.position.copy(to); tip.renderOrder = 21; tip.userData.t0 = m.userData.t0 + 380; tip.userData.tip = 1; vLines.add(tip);
+}
+function tickVoteLines(now) {
+  vLines.children.forEach(m => {
+    const t = Math.max(0, Math.min(1, (now - m.userData.t0) / 420));
+    m.material.opacity = t * .92;
+    if (!m.userData.tip && m.geometry.index) m.geometry.setDrawRange(0, Math.floor(m.geometry.index.count * t / 3) * 3);
+  });
+}
+let focusV = null; const camLook = new THREE.Vector3(); let focusZ = 0;
+function camFocusSeat(s) { const p = G.players.find(x => x.seat === s && x.c); if (!p) { focusV = null; return; } const v = new THREE.Vector3(); p.c.head.getWorldPosition(v); v.y -= .15; focusV = v; }
+function camFocusOff() { focusV = null; }
 const spot = new THREE.SpotLight(0xffe0b0, 0, 6, .32, .5, 1.2); spot.position.set(0, 3.2, 0); scene.add(spot); scene.add(spot.target);
 const selRing = new THREE.Mesh(new THREE.RingGeometry(.22, .27, 40), new THREE.MeshBasicMaterial({ color: 0xc8283a, transparent: true, opacity: .85, depthWrite: false }));
 selRing.rotation.x = -Math.PI / 2; selRing.visible = false; scene.add(selRing);
@@ -526,7 +561,29 @@ function setTalk(c, on) { LiarAvatar.play(c.A, on ? 'Sitting_Talking_Loop' : 'Si
 const tagsEl = $('#tags'), toastEl = $('#toast'), banner = $('#banner');
 let toastT, bannerT;
 function toast(t) { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 2300); }
-function showBanner(a, b, ms) { banner.querySelector('b').textContent = a; banner.querySelector('span').textContent = b || ''; banner.classList.add('on'); clearTimeout(bannerT); bannerT = setTimeout(() => banner.classList.remove('on'), ms || 2200); }
+/* ---------- LIAR-A R34 사회자 중앙 안내: 순서대로 하나씩, 같은 안내는 한 번만(폴링 중복 방지) ---------- */
+const MC = (() => {
+  const el = document.getElementById('mc'), q = [], log = []; let busy = false, seen = new Set(), tm = 0;
+  function next() {
+    if (!q.length) { busy = false; el.className = ''; return; }
+    busy = true; const m = q.shift();
+    el.querySelector('i').textContent = m.k || ''; el.querySelector('b').textContent = m.t; el.querySelector('span').textContent = m.s || '';
+    el.className = ''; void el.offsetWidth; el.className = 'on' + (m.dim ? ' dim' : '') + (m.big ? ' big' : '');
+    tm = setTimeout(() => { el.classList.remove('on'); tm = setTimeout(next, 280); }, m.ms || 1600);
+  }
+  function say(t, s, o) {
+    o = o || {};
+    if (o.key) { if (seen.has(o.key)) return false; seen.add(o.key); if (seen.size > 400) seen = new Set([o.key]); }
+    log.push(t + (s ? ' / ' + s : '')); if (log.length > 80) log.shift();
+    if (o.replace) { q.length = 0; if (busy) { clearTimeout(tm); el.classList.remove('on'); busy = false; } }   /* 새 단계 안내가 오면 밀린 옛 안내는 버림 */
+    q.push(Object.assign({ t, s }, o)); if (q.length > 5) q.splice(0, q.length - 5);
+    if (!busy) next(); return true;
+  }
+  function clear() { q.length = 0; clearTimeout(tm); busy = false; el.className = ''; }
+  return { say, clear, log };
+})();
+function showBanner(a, b, ms) { MC.say(a, b, { ms: ms || 2000, dim: true }); }   /* 예전 작은 안내판 호출을 사회자 안내로 연결 */
+function showBannerOld(a, b, ms) { banner.querySelector('b').textContent = a; banner.querySelector('span').textContent = b || ''; banner.classList.add('on'); clearTimeout(bannerT); bannerT = setTimeout(() => banner.classList.remove('on'), ms || 2200); }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function logMsg(cls, who, text) {
   const d = document.createElement('div'); d.className = 'm ' + cls;
@@ -545,20 +602,29 @@ function bubble(p, text) {
    화면에 보이는 말풍선(최대 6개)을 왼쪽부터 놓고, 앞에 놓인 것과 겹치면 위로 올린다. 위치 계산만 하고 새 요소는 만들지 않는다. */
 const BUB_GAP = 6;
 function bubLayout() {
-  const L = [];
-  G.players.forEach(p => { const t = p.tag; if (!t || t.style.display === 'none') return; const b = t.querySelector('.bub'); if (!b) return; L.push({ t, b, w: b.offsetWidth, h: b.offsetHeight, x: t._ax || 0, base: (t._ay || 0) - t.offsetHeight - BUB_GAP }); });
+  /* V1-b: 말풍선끼리 + 다른 사람 이름표와도 겹치지 않게 위로 올리고, 화면 좌우 밖으로 나가지 않게 안쪽으로 민다 */
+  const L = [], obs = [], W = innerWidth;
+  G.players.forEach(p => { const t = p.tag; if (!t || t.style.display === 'none') return; const th = t.offsetHeight, tw = t.offsetWidth, ax = t._ax || 0, ay = t._ay || 0;
+    obs.push({ t, l: ax - tw / 2, r: ax + tw / 2, top: ay - th, bot: ay });
+    const b = t.querySelector('.bub'); if (b) L.push({ t, b, w: b.offsetWidth, h: b.offsetHeight, x: ax, base: ay - th - BUB_GAP }); });
   if (!L.length) return;
   L.sort((a, c) => a.x - c.x);
   const placed = [];
   L.forEach(e => {
+    const dx = Math.max(6 - (e.x - e.w / 2), Math.min(0, (W - 6) - (e.x + e.w / 2)));   // 화면 밖으로 나가지 않게
+    const l = e.x + dx - e.w / 2, r = l + e.w;
     let bottom = e.base;
-    for (let k = 0; k < 6; k++) {
-      const hit = placed.find(q => Math.abs(q.x - e.x) < (q.w + e.w) / 2 + 4 && bottom > q.bottom - q.h - 4 && bottom - e.h < q.bottom + 4);
-      if (!hit) break; bottom = hit.bottom - hit.h - 6;
+    for (let k = 0; k < 10; k++) {
+      const top = bottom - e.h;
+      const hit = placed.find(q => l < q.r + 4 && q.l < r + 4 && top < q.bottom + 4 && q.bottom - q.h < bottom + 4)
+        || obs.find(o => o.t !== e.t && l < o.r + 2 && o.l < r + 2 && top < o.bot + 2 && o.top < bottom + 2);
+      if (!hit) break;
+      bottom = (hit.h != null ? hit.bottom - hit.h : hit.top) - 6;
     }
-    e.bottom = bottom; placed.push(e);
+    e.bottom = bottom; e.l = l; e.r = r; placed.push(e);
     const off = Math.max(0, Math.round(e.base - bottom));
     const mb = (BUB_GAP + off) + 'px'; if (e.b.style.marginBottom !== mb) e.b.style.marginBottom = mb;
+    const tr = Math.round(dx) + 'px 0px'; if (e.b.style.translate !== tr) e.b.style.translate = tr;
   });
 }
 const tagsBox = document.getElementById('tags');
@@ -570,6 +636,16 @@ let camDir = 1, zoomF = 0;            // zoomF: 화각 보정(도), 두 손가�
 try { if (localStorage.getItem('liar_cam_v1') === '-1') camDir = -1; } catch (e) { }
 const ptrs = new Map(); let pinch = null;
 const CAM_FIXED = true, CAM_POS = new THREE.Vector3(0, 2.7, 3.7), CAM_AT = new THREE.Vector3(0, .95, -.8);   /* V1: 카메라 고정(나를 뺀 모두가 한 화면에) */
+/* V1-c: 기본은 가운데를 보고, 인원이 많아 양 끝이 화면 밖이면 그만큼만 좌우로 끌어 볼 수 있다(손을 떼고 5초 뒤 가운데로 천천히 돌아옴) */
+let panYaw = 0, panMax = 0, panIdle = 0, panCalcT = 0;
+const _pv = new THREE.Vector3(), _pd = new THREE.Vector3();
+function updatePanMax(now) {
+  if (now - panCalcT < 250) return; panCalcT = now;
+  const half = Math.atan(Math.tan((camera.fov - focusZ) * D / 2) * camera.aspect);
+  let mx = 0; G.players.forEach(p => { if (!p.c) return; const g = seatG[p.seat].position;
+    [-.38, .38].forEach(o => { const vx = g.x + o - CAM_POS.x, vz = g.z - CAM_POS.z; mx = Math.max(mx, Math.abs(Math.atan2(vx, -vz))); }); });
+  panMax = Math.max(0, mx - half + 3 * D); if (Math.abs(panYaw) > panMax) panYaw = Math.sign(panYaw) * panMax;
+}
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function aimAtSeat(s) {
   if (CAM_FIXED || down || pinch) return;   /* V1: 고정 카메라에서는 시선을 돌리지 않음(조명만 비춤) */
@@ -588,7 +664,12 @@ el.addEventListener('pointermove', e => {
   if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pinch && ptrs.size >= 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); setZoom(pinch.z - (d - pinch.d) * .06); return; }
   if (!down) return;
-  if (CAM_FIXED) { down.moved = Math.max(down.moved, Math.hypot(e.clientX - down.x, e.clientY - down.y)); return; }   // 고정 카메라: 끌어도 회전 안 함(눌러서 고르기만)
+  if (CAM_FIXED) {   /* V1-c: 좌우로만, 허용 범위(panMax) 안에서 */
+    down.moved = Math.max(down.moved, Math.hypot(e.clientX - down.x, e.clientY - down.y));
+    const ddx = e.clientX - down.lx; down.lx = e.clientX; down.ly = e.clientY; down.lt = performance.now();
+    if (down.moved < 8 || panMax <= 0) return;
+    panYaw = clamp(panYaw + ddx * (Math.PI / 2) / Math.max(320, innerWidth) * camDir, -panMax, panMax); panIdle = performance.now(); return;
+  }   // 고정 카메라: 끌어도 회전 안 함(눌러서 고르기만)
   const dx = e.clientX - down.lx, dy = e.clientY - down.ly, now = performance.now();
   down.moved = Math.max(down.moved, Math.hypot(e.clientX - down.x, e.clientY - down.y));
   if (down.moved < 8) return;
@@ -910,6 +991,9 @@ function startGame() {
   $('#wcWord').textContent = me.liar ? '당신은 라이어' : G.word;
   $('#wordCard').classList.toggle('liar', me.liar);
   $('#hb').classList.toggle('liar', me.liar);
+  clearVoteLines(); camFocusOff(); MC.clear();
+  MC.say(`제 ${pRound} 판`, `주제 · ${G.cat}`, { k: 'ROUND', big: true, dim: true, ms: 1900, key: 'p' + pRound + ':st' });
+  MC.say('제시어를 확인하세요', '라이어는 주제만 알 수 있어요', { ms: 1500 });
   G.phase = 'reveal'; setPhase('제시어 확인', '꾹 눌러서 혼자만 보세요'); setTimer(10);
   LiarAudio.phase('reveal', 'p' + pRound); LiarAudio.sfx('round', 'p' + pRound);
   setAct('제시어를 확인하세요', false); $('#hold').classList.add('on');
@@ -929,6 +1013,7 @@ function nextTurn() {
   if (p.me) { LiarAudio.sfx('turn', `p${pRound}:t${G.turn}`); LiarAudio.vib('turn', `p${pRound}:t${G.turn}`); }
   setPhase(`힌트 ${G.turn + 1}/${G.order.length} · ${p.me ? '내' : p.name + '님'} 차례`, '제시어를 직접 말하면 안 돼요');
   setTimer(opt.hint); tagState();
+  MC.say(p.me ? '당신의 차례입니다' : `${p.name}님의 차례`, `힌트 ${G.turn + 1} / ${G.order.length}`, { ms: 1150, key: `p${pRound}:t${G.turn}` });
   if (p.c) { spotOn(p.seat); aimAtSeat(p.seat); } else spot.intensity = 0;
   if (p.me) {
     showInput(G.players[0].liar ? '라이어예요! 들키지 않게 힌트를…' : `힌트 (예: ${G.cat}의 특징)`);
@@ -956,7 +1041,7 @@ function discuss() {
   G.phase = 'discuss'; spot.intensity = 0; inputFn = null; LiarAudio.phase('discuss', 'p' + pRound + ':d');
   setPhase('자유 토론', '라이어가 누구인지 이야기해 보세요'); setTimer(LiarRules.DEFAULT_TIMES.discuss); tagState();
   setAct('토론에 말하기', true, true);
-  showBanner('자유 토론', '오른쪽 위 말풍선이나 아래 버튼으로 대화해요');
+  MC.say('토론을 시작합니다', '라이어가 누구인지 이야기해 보세요', { replace: true, dim: true, ms: 1700, key: 'p' + pRound + ':d' });
   const loop = () => {
     if (G.phase !== 'discuss') return;
     const b = pickOne(G.players.filter(p => p.c));
@@ -977,7 +1062,9 @@ function votePhase(re) {
   G.players.forEach(p => { p.voted = null; });
   setPhase(re ? '재투표' : '투표', re ? '동률 후보 중에서 다시 골라요' : '라이어라고 생각하는 사람을 눌러요');
   setTimer(20); tagState(); setAct('사람을 눌러 고르세요', false);
-  if (re) showBanner('동률이에요', '후보 중에서 한 번 더 투표해요');
+  clearVoteLines();
+  if (re) MC.say('동률입니다', '후보 중에서 한 번 더 투표해요', { replace: true, dim: true, ms: 1800, key: 'p' + pRound + ':rv' });
+  else MC.say('투표를 시작합니다', '라이어라고 생각하는 사람을 누르세요', { replace: true, dim: true, ms: 1700, key: 'p' + pRound + ':v' });
   G.players.filter(p => p.c).forEach(b => later(rnd(2, 9), () => {
     let pool = (re ? G.cands : G.players).filter(x => x !== b);
     let t = !b.liar && pool.includes(G.liar) && Math.random() < .55 ? G.liar : pickOne(pool.filter(x => x !== G.liar).concat(b.liar ? [] : [G.liar]));
@@ -1008,6 +1095,7 @@ function revealVotes() {
   const cnt = new Map(); G.players.forEach(p => { if (p.voted) cnt.set(p.voted, (cnt.get(p.voted) || 0) + 1); });
   G.players.forEach(p => { if (p.tag) { const v = p.tag.querySelector('.vc'); v.style.display = 'none'; } });
   let i = 0;
+  clearVoteLines(); G.players.forEach((p, k) => { if (p.voted) addVoteLine(seatPt(p.seat, p.me ? 1.0 : 1.2), seatPt(p.voted.seat, 1.32), k, 350 * k, k / G.players.length); });   /* R29: 투표 공개(사용자 결정) */
   G.players.forEach(p => { if (!p.voted) return; const t = p.voted; setTimeout(() => {
     if (t.tag) { const v = t.tag.querySelector('.vc'); const n = +(v.dataset.n || 0) + 1; v.dataset.n = n; v.textContent = n; v.style.display = 'grid'; v.classList.remove('pop'); void v.offsetWidth; v.classList.add('pop'); }
     logMsg('s', '', `${p.me ? '나' : p.name} → ${t.me ? '나' : t.name}`);
@@ -1020,9 +1108,11 @@ function revealVotes() {
     if (r.reason === 'no_votes') return finish(true, '아무도 투표하지 않아 라이어를 지목하지 못했어요.');
     if (r.reason === 'tie_again') return finish(true, '재투표도 동률이라 라이어를 지목하지 못했어요.');
     const acc = G.players[r.accused]; if (acc.tag) acc.tag.classList.add('shake');
-    if (acc.c) { spotOn(acc.seat); aimAtSeat(acc.seat); }
-    if (r.next === 'liar_win') return later(1.2, () => finish(true, `${acc.me ? '나는' : jo(acc.name, '은', '는')} 라이어가 아니었어요.`));
-    later(1.2, guessPhase);
+    if (acc.c) { spotOn(acc.seat); aimAtSeat(acc.seat); camFocusSeat(acc.seat); }
+    MC.say('지목된 사람은…', '', { replace: true, dim: true, ms: 1300, key: 'p' + pRound + ':acc1' });
+    MC.say(acc.me ? '당신' : acc.name + '님', '', { big: true, dim: true, ms: 1700, key: 'p' + pRound + ':acc2' });
+    if (r.next === 'liar_win') return later(3.2, () => finish(true, `${acc.me ? '나는' : jo(acc.name, '은', '는')} 라이어가 아니었어요.`));
+    later(3.2, guessPhase);   /* LIAR-A: 판결 연출(지목된 사람은… → 이름)이 끝난 뒤 */
   });
 }
 function guessPhase() {
@@ -1053,6 +1143,8 @@ function finish(liarWin, why) {
   const meWin = G.players[0].liar === liarWin;
   LiarAudio.sfx(meWin ? 'win' : 'lose', 'p' + pRound + ':r'); LiarAudio.vib('result', 'p' + pRound + ':r');
   setPhase(liarWin ? '라이어 승리' : '시민 승리', why); setAct('결과 보기', true, true);
+  if (G.liar.c) camFocusSeat(G.liar.seat); else camFocusOff();
+  MC.say('최종 결과를 공개합니다', liarWin ? '라이어 승리' : '시민 승리', { replace: true, dim: true, ms: 1500, key: 'p' + pRound + ':res' });
   later(1.6, () => {
     $('#rT').textContent = (liarWin ? '라이어 승리' : '시민 승리') + (meWin ? ' · 이겼어요!' : ' · 졌어요');
     $('#rT').className = meWin ? 'win' : 'lose'; $('#rS').textContent = why;
@@ -1066,7 +1158,7 @@ function spotOn(s) { const g = seatG[s]; spot.target.position.set(g.position.x *
 $('#start').addEventListener('click', startGame);
 $('#again').addEventListener('click', () => G.online ? onAgain() : startGame());
 $('#toLobby').addEventListener('click', () => G.online ? onShowRoom() : toLobby());
-function toLobby() { clearLater(); LiarAudio.stopAll(); G.phase = 'lobby'; spot.intensity = 0; $('#res').classList.remove('on'); $('#lobby').classList.add('on'); $('#wordBtn').style.display = 'none'; $('#hold').classList.remove('on'); setPhase('대기실', '연습 판을 준비하세요'); setAct('준비 중…', false); tagsEl.innerHTML = ''; }
+function toLobby() { clearLater(); LiarAudio.stopAll(); MC.clear(); clearVoteLines(); camFocusOff(); G.phase = 'lobby'; spot.intensity = 0; $('#res').classList.remove('on'); $('#lobby').classList.add('on'); $('#wordBtn').style.display = 'none'; $('#hold').classList.remove('on'); setPhase('대기실', '연습 판을 준비하세요'); setAct('준비 중…', false); tagsEl.innerHTML = ''; }
 $('#act').addEventListener('click', () => {
   if (G.online) return onAct();
   if (G.phase === 'discuss') return openS('logS');
@@ -1126,10 +1218,11 @@ function timeUp() {
 }
 
 /* ---------- resize / loop ---------- */
+var baseFov = 74;
 function resize() {
   const w = innerWidth, h = innerHeight, land = w > h;
   renderer.setPixelRatio(pr); renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.fov = (CAM_FIXED ? (land ? 50 : 74) : (land ? 55 : 60)) + (typeof zoomF === 'number' ? zoomF : 0); camera.updateProjectionMatrix();
+  camera.aspect = w / h; baseFov = (CAM_FIXED ? (land ? 50 : 64) : (land ? 55 : 60)); camera.fov = baseFov + (typeof zoomF === 'number' ? zoomF : 0) + (typeof focusZ === 'number' ? focusZ : 0); camera.updateProjectionMatrix();
   $('#info').textContent = `${w}×${h} · 배율 ${pr.toFixed(2)}`;
 }
 addEventListener('resize', resize); resize();
@@ -1142,7 +1235,15 @@ function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; const tt = now / 1000;
   if (anim) { const k = Math.min(1, (now - anim.t0) / anim.d), e = ease(k); yaw = anim.y0 + (anim.y1 - anim.y0) * e; pitch = anim.p0 + (anim.p1 - anim.p0) * e; if (k >= 1) anim = null; }
   else if (!down && (Math.abs(vYaw) > 1e-5 || Math.abs(vPitch) > 1e-5)) { yaw = clamp(yaw + vYaw, -YMAX, YMAX); pitch = clamp(pitch + vPitch, PMIN, PMAX); vYaw *= .82; vPitch *= .82; }
-  if (CAM_FIXED) { camera.position.copy(CAM_POS); camera.lookAt(CAM_AT); } else { camera.rotation.set(pitch, yaw, 0); camera.position.set(0, EYE, R - 0.02); } if (crOn) crFrame(dt); camera.getWorldPosition(camW);
+  if (CAM_FIXED) {   /* LIAR-A R38: 판결 때는 지목된 사람 쪽으로 천천히 다가가 보고, 끝나면 원래 자리로 */
+    if (camLook.lengthSq() === 0) camLook.copy(CAM_AT);
+    updatePanMax(now);
+    if (!down && !pinch && panYaw !== 0 && now - panIdle > 5000) { panYaw *= 1 - Math.min(1, dt * 1.2); if (Math.abs(panYaw) < .002) panYaw = 0; }
+    _pd.copy(CAM_AT).sub(CAM_POS).applyAxisAngle(UP, panYaw); _pv.copy(CAM_POS).add(_pd);
+    camLook.lerp(focusV || _pv, Math.min(1, dt * (down ? 12 : 2.2)));
+    const fz = focusV ? -14 : 0; if (Math.abs(focusZ - fz) > .05) { focusZ += (fz - focusZ) * Math.min(1, dt * 2.2); camera.fov = baseFov + zoomF + focusZ; camera.updateProjectionMatrix(); }
+    camera.position.copy(CAM_POS); camera.lookAt(camLook);
+  } else { camera.rotation.set(pitch, yaw, 0); camera.position.set(0, EYE, R - 0.02); } if (crOn) crFrame(dt); camera.getWorldPosition(camW);
   const flick = .88 + .12 * Math.sin(tt * 11) * Math.sin(tt * 7.3 + 1);
   candleLight.intensity = .7 * flick; fireLight.intensity = 1.1 * (.8 + .2 * Math.sin(tt * 9 + Math.sin(tt * 3)));
   flame.scale.set(1, 2.2 * flick, 1);
@@ -1183,6 +1284,7 @@ function frame(now) {
     t._ax = (tmp.x + 1) / 2 * w; t._ay = (1 - tmp.y) / 2 * h;
   });
   bubLayout();
+  tickVoteLines(now);
   if (selRing.visible) selRing.material.opacity = .55 + .3 * Math.sin(tt * 4);
   /* timer */
   if (tEnd) {
@@ -1382,6 +1484,7 @@ $('#onStart').addEventListener('click', () => { LiarAudio.unlock(); onDo(() => O
 $('#onBack').addEventListener('click', () => G.online ? onLeave() : ($('#onl').classList.remove('on'), $('#lobby').classList.add('on')));
 seg('#onHint', v => { if (ON.host) onDo(() => ON.net.settings({ hint: +v })); });
 async function onLeave() {
+  clearTimeout(ON.resT); ON.resPending = 0;   /* Fable F-2 */
   LiarAudio.stopAll();
   if (ON.net) await ON.net.leave().catch(() => { });
   onClearChars(); G.online = false; G.players = []; tagsEl.innerHTML = ''; tEnd = 0;
@@ -1471,14 +1574,14 @@ function onApply(v) {
     LiarAudio.phase(r ? 'done' : 'lobby', r ? `o${r.no}:done` : 'lobby');
     tEnd = 0; $('#hold').classList.remove('on'); $('#wordBtn').style.display = 'none'; spot.intensity = 0;
     if (r && r.phase === 'done' && ON.resShown !== r.no) { ON.resShown = r.no; onResult(r); $('#onl').classList.remove('on'); }
-    else if (inLobby || !$('#res').classList.contains('on')) { $('#onl').classList.add('on'); }
+    else if ((inLobby || !$('#res').classList.contains('on')) && (!r || ON.resPending !== r.no)) { $('#onl').classList.add('on'); }
     G.phase = r ? 'result' : 'lobby'; setPhase('대기실', '온라인 방'); setAct('대기 중…', false);
     onRoomPanel(v); return;
   }
   $('#onl').classList.remove('on'); $('#res').classList.remove('on');
   /* 새 라운드 */
   if (r.no !== ON.roundNo) {
-    ON.roundNo = r.no; ON.tallyShown = '';
+    ON.roundNo = r.no; ON.tallyShown = ''; clearTimeout(ON.resT); ON.resPending = 0;
     LiarAudio.sfx('round', `o${v.room.id}:${r.no}`);
     G.cat = r.category; G.word = r.me.inRound ? r.me.word : '(관전 중)'; G.alias = [];
     G.players.forEach(p => { p.hint = ''; p.voted = null; p.liar = false; });
@@ -1488,6 +1591,9 @@ function onApply(v) {
     $('#wcWord').textContent = spect ? '관전 중' : r.me.isLiar ? '당신은 라이어' : G.word;
     $('#wordCard').classList.toggle('liar', r.me.isLiar); $('#hb').classList.toggle('liar', r.me.isLiar);
     logMsg('s', '', `${r.no}라운드 · 카테고리 ${G.cat} · ${r.order.length}명`);
+    clearVoteLines(); camFocusOff(); MC.clear();   /* LIAR-A: 새 판 연출(주제는 모두에게 공개된 정보) */
+    MC.say(`제 ${r.no} 판`, `주제 · ${G.cat}`, { k: 'ROUND', big: true, dim: true, ms: 1900, key: `o${v.room.id}:${r.no}:st` });
+    if (r.me.inRound) MC.say('제시어를 확인하세요', '라이어는 주제만 알 수 있어요', { ms: 1500, key: `o${v.room.id}:${r.no}:st2` });
     yaw = 0; pitch = P0; anim = null;
   }
   /* 힌트 */
@@ -1518,6 +1624,7 @@ function onApply(v) {
     inputFn = null;
     const p = G.order[G.turn];
     setPhase(`힌트 ${G.turn + 1}/${G.order.length} · ${p ? (p.me ? '내' : p.name + '님') : ''} 차례`, '제시어를 직접 말하면 안 돼요');
+    if (p) MC.say(p.me ? '당신의 차례입니다' : `${p.name}님의 차례`, `힌트 ${G.turn + 1} / ${G.order.length}`, { ms: 1150, key: `o${v.room.id}:${r.no}:t${G.turn}` });
     if (p && p.c) { spotOn(p.seat); aimAtSeat(p.seat); } else spot.intensity = 0;
     if (p && p.me) {
       showInput(r.me.isLiar ? '라이어예요! 들키지 않게 힌트를…' : `힌트 (예: ${G.cat}의 특징)`);
@@ -1530,12 +1637,13 @@ function onApply(v) {
   if (r.phase === 'discuss' && changed) {
     inputFn = null; spot.intensity = 0;
     setPhase('자유 토론', ON.host ? '방장은 메뉴에서 토론을 일찍 끝낼 수 있어요' : '라이어가 누구인지 이야기해 보세요');
-    setAct('토론에 말하기', true, true); showBanner('자유 토론', '아래 버튼으로 대화해요');
+    setAct('토론에 말하기', true, true); MC.say('토론을 시작합니다', '라이어가 누구인지 이야기해 보세요', { replace: true, dim: true, ms: 1700, key: `o${v.room.id}:${r.no}:d` });
   }
   if (r.phase === 'vote' || r.phase === 'revote') {
     if (changed) {
       inputFn = null; G.sel = null; selRing.visible = false; G.players[0].voted = r.myVote ? bySeat(r.myVote) : null;
-      if (r.phase === 'revote') showBanner('동률이에요', '후보 중에서 한 번 더 투표해요');
+      if (r.phase === 'revote') MC.say('동률입니다', '후보 중에서 한 번 더 투표해요', { replace: true, dim: true, ms: 1800, key: `o${v.room.id}:${r.no}:rv` });
+      else MC.say('투표를 시작합니다', '라이어라고 생각하는 사람을 누르세요', { replace: true, dim: true, ms: 1700, key: `o${v.room.id}:${r.no}:v` });
       onTally(r);
     }
     setPhase(r.phase === 'revote' ? '재투표' : '투표', `${r.votedCount || 0}/${r.order.length}명 투표 · 사람을 눌러 골라요`);
@@ -1545,7 +1653,8 @@ function onApply(v) {
   }
   if (r.phase === 'guess' && changed) {
     inputFn = null; onTally(r);
-    const acc = live(r.accused); if (acc && acc.c) { spotOn(acc.seat); aimAtSeat(acc.seat); }
+    const acc = live(r.accused); if (acc && acc.c) { spotOn(acc.seat); aimAtSeat(acc.seat); camFocusSeat(acc.seat); }
+    onAccusedMC(r, acc);
     setPhase('라이어 최종 추측', '라이어가 정답을 맞히면 라이어 승리');
     showBanner('라이어를 찾았어요!', `${acc ? (acc.me ? '당신이' : acc.name + '님이') : ''} 마지막으로 제시어를 맞혀요`, 2600);
     if (r.me.isLiar) {
@@ -1557,21 +1666,34 @@ function onApply(v) {
 }
 /* 마감된 투표의 좌석별 득표 수를 머리 위에 보여 준다(누가 누구를 찍었는지는 서버도 보내지 않음) */
 function onTally(r) {
-  const key = JSON.stringify(r.tally || {}); if (key === ON.tallyShown) return; ON.tallyShown = key;
+  const key = JSON.stringify([r.tally || {}, r.gone || [], r.ballots || null]); if (key === ON.tallyShown) return; ON.tallyShown = key;   /* Fable F-1: 자리가 바뀌면 선을 다시 그림 */
   G.players.forEach(p => { if (p.tag) p.tag.querySelector('.vc').style.display = 'none'; });
   const stages = Object.keys(r.tally || {}).sort(); if (!stages.length) return;
   const t = r.tally[stages[stages.length - 1]];
+  clearVoteLines();
+  const bl = r.ballots && r.ballots[stages[stages.length - 1]];
+  if (Array.isArray(bl)) bl.forEach(([fs, ts], k) => { const a = live(fs), b = live(ts); if (a && b) addVoteLine(seatPt(a.seat, a.me ? 1.0 : 1.2), seatPt(b.seat, 1.32), k, 350 * k, k / 6); });
+  else { let k = 0; Object.keys(t).forEach(s => { const b = live(+s); if (!b) return; for (let j = 0; j < t[s]; j++, k++) addVoteLine(new THREE.Vector3(0, TABLE_Y + .06, 0), seatPt(b.seat, 1.32), k, 300 * k, .12); }); }
   Object.keys(t).forEach(s => {
     const p = live(+s); logMsg('s', '', `${p ? nameOf(+s) : '(나간 사람)'} ${t[s]}표`);
     if (p && p.tag) { const vc = p.tag.querySelector('.vc'); vc.textContent = t[s]; vc.style.display = 'grid'; vc.classList.remove('pop'); void vc.offsetWidth; vc.classList.add('pop'); }
   });
 }
+/* LIAR-A R38 판결 연출: 서버가 정한 지목 대상만 보여 준다 */
+function onAccusedMC(r, acc) {
+  if (r.accused == null) return false; const k = `o${ON.view.room.id}:${r.no}:acc`;
+  const fresh = MC.say('지목된 사람은…', '', { replace: true, dim: true, ms: 1300, key: k + '1' });
+  MC.say(acc ? (acc.me ? '당신' : acc.name + '님') : nameOf(r.accused), '', { big: true, dim: true, ms: 1700, key: k + '2' });
+  return fresh;
+}
 function onResult(r) {
   onTally(r); inputFn = null;
+  const accNew = onAccusedMC(r, r.accused != null ? live(r.accused) : null);
+  MC.say('최종 결과를 공개합니다', r.result && r.result.winner === 'liar' ? '라이어 승리' : r.result && r.result.winner === 'citizens' ? '시민 승리' : '', { dim: true, ms: 1500, key: `o${ON.view.room.id}:${r.no}:res` });
   const res = r.result, meWin = r.me.inRound && (r.me.isLiar === (res.winner === 'liar'));
   { const k = `o${ON.view.room.id}:${r.no}:res`; if (r.me.inRound && res.winner) { LiarAudio.sfx(meWin ? 'win' : 'lose', k); LiarAudio.vib('result', k); } }
   const liar = res.liarHere ? bySeat(res.liarSeat) : null;
-  if (liar && liar.c) { spotOn(liar.seat); aimAtSeat(liar.seat); setTalk(liar.c, true); liar.c.talkUntil = performance.now() + 4000; }
+  if (liar && liar.c) { spotOn(liar.seat); aimAtSeat(liar.seat); camFocusSeat(liar.seat); setTalk(liar.c, true); liar.c.talkUntil = performance.now() + 4000; } else camFocusOff();
   const title = res.winner === 'liar' ? '라이어 승리' : res.winner === 'citizens' ? '시민 승리' : '판 중단';
   $('#rT').textContent = title + (r.me.inRound && res.winner ? (meWin ? ' · 이겼어요!' : ' · 졌어요') : '');
   $('#rT').className = meWin ? 'win' : 'lose';
@@ -1579,7 +1701,8 @@ function onResult(r) {
   $('#rL').textContent = res.liarHere ? nameOf(res.liarSeat) : (res.liarNick ? res.liarNick + ' (나감)' : '(나간 사람)'); $('#rW').textContent = `${res.word} (${r.category})`; $('#rG').textContent = res.guess || '-';
   $('#again').textContent = ON.host ? '한 판 더' : '방으로';
   $('#toLobby').textContent = '방 보기';
-  setTimeout(() => $('#res').classList.add('on'), 1200);
+  clearTimeout(ON.resT); ON.resPending = r.no;   /* Fable F-2·F-3: 지연 중 새 판이 시작되면 옛 결과 카드를 띄우지 않음 */
+  ON.resT = setTimeout(() => { ON.resPending = 0; const cr = ON.view && ON.view.round; if (G.online && cr && cr.no === r.no && cr.phase === 'done') $('#res').classList.add('on'); }, accNew ? 4600 : 2000);
 }
 function onAct() {
   const r = ON.view && ON.view.round; if (!r) return;
@@ -1607,8 +1730,8 @@ buildChars().then(() => {
   requestAnimationFrame(t => { last = t; fpsT = t; frame(t); });
   if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && !window.LIAR_AUTH) { window.__G = G; window.__AUD = LiarAudio;
   /* V1 시험용(로컬·앱 밖에서만): 카메라·말풍선 상태 읽기 */
-  window.__V1 = { scene, renderer, get yaw() { return yaw; }, get pitch() { return pitch; }, get P0() { return P0; }, get camDir() { return camDir; }, get fov() { return camera.fov; }, reset() { anim = null; yaw = 0; pitch = P0; vYaw = vPitch = 0; }, setZoom, get camPos() { return camera.position.toArray(); },
-    inView() { const v = new THREE.Vector3(); let worst = 0, n = 0; G.players.forEach(p => { if (!p.c) return; n++; const hd = new THREE.Vector3(); p.c.head.getWorldPosition(hd); const g = seatG[p.seat].position; [[hd.x, hd.y + .15, hd.z], [g.x, .45, g.z]].forEach(([x, y, z]) => [-.28, .28].forEach(dx => { v.set(x + dx, y, z).project(camera); worst = Math.max(worst, Math.abs(v.x), Math.abs(v.y)); })); }); return { n, worst }; }, bubble, closeS, el: renderer.domElement }; }   // 시험용 노출은 로컬에서만
+  window.__V1 = { scene, renderer, get mc() { return MC.log.slice(); }, get vlines() { return vLines.children.length; }, get focus() { return !!focusV; }, get pan() { return panYaw; }, get panMax() { return panMax; }, get yaw() { return yaw; }, get pitch() { return pitch; }, get P0() { return P0; }, get camDir() { return camDir; }, get fov() { return camera.fov; }, reset() { anim = null; yaw = 0; pitch = P0; vYaw = vPitch = 0; }, setZoom, get camPos() { return camera.position.toArray(); },
+    inView() { const v = new THREE.Vector3(); let worst = 0, n = 0; const per = []; G.players.forEach(p => { if (!p.c) return; n++; let w = 0; const hd = new THREE.Vector3(); p.c.head.getWorldPosition(hd); const g = seatG[p.seat].position; [[hd.x, hd.y + .15, hd.z], [g.x, .45, g.z]].forEach(([x, y, z]) => [-.28, .28].forEach(dx => { v.set(x + dx, y, z).project(camera); w = Math.max(w, Math.abs(v.x), Math.abs(v.y)); })); per.push(w); worst = Math.max(worst, w); }); return { n, worst, per }; }, setPan(y) { panYaw = clamp(y, -panMax, panMax); panIdle = performance.now(); _pd.copy(CAM_AT).sub(CAM_POS).applyAxisAngle(UP, panYaw); camLook.copy(CAM_POS).add(_pd); }, bubble, closeS, el: renderer.domElement }; }   // 시험용 노출은 로컬에서만
   window.__ready = 1;
 }).catch(e => { $('#lmsg').textContent = '캐릭터를 불러오지 못했어요. 새로고침해 주세요.'; console.error(e); });
 }
