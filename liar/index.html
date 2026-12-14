@@ -153,7 +153,7 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
 @media (max-width:380px){
   #onl .tiles button{min-height:56px;font-size:14px}
   #onl .layBar button,#onl .seg button{min-height:44px}
-  #onl .joinRow button{min-height:50px}
+  #onl .joinRow button{min-height:50px;height:50px}
 }
 @media (prefers-reduced-motion:reduce){
   #onTicker i,#timer.hot #tnum,#onl .lkOn{animation:none;transition:none}
@@ -294,7 +294,7 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
 <div class="ov" id="onl"><div class="panel">
   <h2 id="onlTitle" style="margin:0 0 6px">온라인 방</h2>
   <div id="onlOut">
-    <div class="hero"><h1 class="logo">LIAR <b>:</b> 라이어 게임</h1><p>등불 아래 다섯 자리. 그중 한 사람은 주제만 쥐고 앉아 있다.</p></div>
+    <div class="hero"><h1 class="logo">LIAR <b>:</b> 라이어 게임</h1><p>한 사람만 주제를 모르는 게임이에요.</p></div>
     <div id="onlDev" style="display:none"><p class="note">시험용 로그인(로컬 시험 서버 전용)</p>
       <div class="row"><span>사번</span><input id="devEmp" class="fld" inputmode="numeric" maxlength="12"></div></div>
     <div class="row"><span>닉네임</span><input id="onNick" class="fld" maxlength="10" placeholder="1~10자"></div>
@@ -315,7 +315,7 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
   <button class="big sub" id="onBack">나가기</button>
   <button class="big sub" id="onToApp" style="display:none">철도비서로 돌아가기</button>
   <div id="onTicker" aria-live="off"><i>●</i><span></span></div>
-  <p class="note">최대 5명 · 3명부터 시작 · 토론 120초</p>
+  <p class="note">3~5명이 함께 해요.</p>
 </div></div>
 <style>
 .fld{flex:1;max-width:60%;height:40px;border-radius:10px;border:1px solid var(--line);background:#0c080a;padding:0 10px;color:var(--ink)}
@@ -1805,11 +1805,22 @@ async function onDo(fn) {
 /* 대기실 화면 */
 function onOpen() {
   if (!onCfg()) return toast('온라인 서버 설정이 없어요.');
-  $('#lobby').classList.remove('on'); $('#onl').classList.add('on');
+  $('#lobby').classList.remove('on'); autoEnter();   /* 입장 화면 없이 바로 대기실로 들어감 */
   $('#onlDev').style.display = window.LIAR_AUTH || !ON_LOCAL ? 'none' : '';
   try { $('#onNick').value = localStorage.getItem('liar_nick') || ''; } catch (e) { }
   $('#onlOut').style.display = ''; $('#onlIn').style.display = 'none';
   $('#onBack').style.display = 'none'; $('#onToApp').style.display = window.LIAR_CLOSE ? '' : 'none';   /* KK-03: 첫 화면이 대기실이라 연습은 여기서 */
+}
+/* 라이어 키자마자 바로 대기실: 저장된 닉네임(없으면 자동 닉네임)으로 빠른 참가, 실패하면 입장 화면으로 되돌림 */
+async function autoEnter() {
+  const n = onNet(); if (!n) { $('#onl').classList.add('on'); return; }
+  let nick = ''; try { nick = (localStorage.getItem('liar_nick') || '').trim(); } catch (e) { }
+  if (!nick) nick = '손님' + (100 + Math.floor(Math.random() * 900));
+  $('#onNick').value = nick; try { localStorage.setItem('liar_nick', nick); } catch (e) { }
+  let r = await onDo(() => n.quick(nick));
+  if (r && r.errorCode === 'NO_CANDIDATE') r = await onDo(() => n.createRoom(nick, { hint: [15, 20, 30].includes(opt.hint) ? opt.hint : 20 }));
+  if (r && r.success) { $('#onl').classList.remove('on'); await onEnter(r); return; }
+  $('#onl').classList.add('on');   /* 실패하면 입장 화면으로 되돌려 다시 시도할 수 있게 */
 }
 function onNick() { const n = $('#onNick').value.trim(); try { localStorage.setItem('liar_nick', n); } catch (e) { } return n; }
 async function onEnter(r) {
@@ -1845,10 +1856,13 @@ async function onLeave() {
   if (window.LIAR_AUTH) onOpen();   // 방을 나가면 다시 온라인 대기실로
 }
 $('#onK').addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b || b.disabled || !ON.net) return; const ch = b.dataset.v;
+  const b = e.target.closest('button'); if (!b || b.disabled || !ON.net) return; const ch = b.dataset.v, prev = opt.ch;
+  const paint = c => { opt.ch = c; try { localStorage.setItem('liar_ch', c); } catch (er) { } $('#oK').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.v === c)); };
+  paint(ch);   /* 선택을 먼저 화면에 반영하고, 서버가 실패하면 되돌림 */
   const r = await onDo(() => ON.net.avatarSet({ v: 2, ch }));
-  if (r && r.success && !(r.look && r.look.ch === ch)) toast('서버 업데이트 전이라 아직 저장되지 않아요. 지금은 자리 순서로 정해져요.');
-  else if (r && r.success) { opt.ch = ch; try { localStorage.setItem('liar_ch', ch); } catch (er) { } $('#oK').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.v === ch)); }
+  if (r && r.success && r.look && r.look.ch === ch) return;
+  paint(prev);
+  if (r && r.success) toast('서버 업데이트 전이라 아직 저장되지 않아요. 지금은 자리 순서로 정해져요.');
 });
 /* Fable K-02: 서버(KK 함수) 적용 전에는 온라인 캐릭터 고르기를 숨김 — 예전 서버가 외형을 덮어쓰지 않게. 서버 적용 후 true */
 const KK_SERVER = true;   // 2026-12-14 운영 서버 반영 완료(사용자 승인)
