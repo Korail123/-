@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QX+sCqoBSvE2magBvsB57edQ/v/Ar6NeSqKuW98WG3E=' 'sha256-lQYFthj88mWlctYwxkZo4rLA88PRYIu7Cpf8Xjx+aZk='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QX+sCqoBSvE2magBvsB57edQ/v/Ar6NeSqKuW98WG3E=' 'sha256-vvYYugrj1hI8Zp61hAzBFmC5W7XqCXB03BR8XjLeMqo='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>사다리타기 · 철도비서</title>
 <style>
 :root{--bg:#eef4ff;--fg:#0f172a;--sub:#475569;--panel:#ffffff;--line:#bfdbfe;--accent:#2563eb;--accent2:#38bdf8;--gold:#fbbf24;--r:20px;color-scheme:light dark}
@@ -174,7 +174,7 @@ var LadderLogic = (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var SVGNS = 'http://www.w3.org/2000/svg';
-  var MIN_P = 2, MAX_P = 8, MAX_NAME = 12, COL = 48, ROW = 26, REVEAL_MS = 1800;
+  var MIN_P = 2, MAX_P = 8, MAX_NAME = 12, COL = 48, ROW = 26, REVEAL_MS = 3600;
   var CURTAIN_TOP = 0.34, CURTAIN_BOTTOM = 0.66;
   var rand = function () { var a = new Uint32Array(1); window.crypto.getRandomValues(a); return a[0]; };
   var DEFAULT_RESULT = '꽝', COFFEE = '커피 쏘기';
@@ -272,6 +272,11 @@ var LadderLogic = (function () {
     sheen.appendChild(el('stop', { offset: '0', 'stop-color': '#ffffff', 'stop-opacity': '0.18' }));
     sheen.appendChild(el('stop', { offset: '1', 'stop-color': '#000000', 'stop-opacity': '0.3' }));
     defs.appendChild(sheen);
+    var glow = el('radialGradient', { id: 'glow' });
+    glow.appendChild(el('stop', { offset: '0', 'stop-color': '#fffbeb', 'stop-opacity': '0.95' }));
+    glow.appendChild(el('stop', { offset: '0.45', 'stop-color': '#fde68a', 'stop-opacity': '0.5' }));
+    glow.appendChild(el('stop', { offset: '1', 'stop-color': '#fde68a', 'stop-opacity': '0' }));
+    defs.appendChild(glow);
     svg.appendChild(defs);
 
     /* 사다리 본체 (커튼 아래에 그려진다) */
@@ -291,6 +296,8 @@ var LadderLogic = (function () {
     cur.appendChild(el('rect', { x: 0, y: y0 - 4, width: W, height: 8, rx: 4, fill: '#fbbf24' }));
     cur.appendChild(el('rect', { x: 0, y: y1 - 3, width: W, height: 6, rx: 3, fill: '#fbbf24', 'fill-opacity': '0.7' }));
     svg.appendChild(cur);
+    L.glowLayer = el('g', {});
+    svg.appendChild(L.glowLayer);
 
     var bot = $('bottomRes'); bot.textContent = ''; bot.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
     for (var d = 0; d < n; d++) { var b = document.createElement('div'); b.textContent = '?'; bot.appendChild(b); }
@@ -332,23 +339,18 @@ var LadderLogic = (function () {
     p.style.strokeDasharray = String(len);
     p.style.strokeDashoffset = String(len);
     p.style.transition = 'stroke-dashoffset ' + REVEAL_MS + 'ms linear';
+    requestAnimationFrame(function () { p.style.strokeDashoffset = '0'; });
 
-    /* X-ray: 같은 경로를 따라 커튼 마스크를 넓게 뚫는다 (흰 커튼 → 검은 구간) */
-    var xr = el('path', { d: d, fill: 'none', stroke: '#000000', 'stroke-width': 40, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-    xr.style.strokeDasharray = String(len);
-    xr.style.strokeDashoffset = String(len);
-    xr.style.transition = 'stroke-dashoffset ' + REVEAL_MS + 'ms linear';
-    L.maskLayer.appendChild(xr);
-    requestAnimationFrame(function () {
-      p.style.strokeDashoffset = '0';
-      xr.style.strokeDashoffset = '0';
-    });
-
-    /* 이동하는 빛의 점 (커튼 구간에서는 뚫린 틈 안에서만 보인다) */
-    var dot = el('circle', { r: 5, class: 'dot' });
-    dot.style.fill = isWin ? '#fbbf24' : pc;
-    var mv = el('animateMotion', { dur: (REVEAL_MS / 1000) + 's', fill: 'freeze', path: d });
-    dot.appendChild(mv); L.walkLayer.appendChild(dot);
+    /* 프로젝터: 커튼은 그대로 두고, 빛이 지나는 자리만 마스크에 구멍을 낸다.
+       구멍 아래의 사다리와 경로가 빛 안에서만 보인다. 빛은 위에서 아래로 천천히 내려간다. */
+    var hole = el('circle', { r: 30, fill: '#000000' });
+    var mvHole = el('animateMotion', { dur: (REVEAL_MS / 1000) + 's', fill: 'freeze', path: d, begin: 'indefinite' });
+    hole.appendChild(mvHole); L.maskLayer.appendChild(hole);
+    var beam = el('circle', { r: 34, fill: 'url(#glow)' });
+    var mvBeam = el('animateMotion', { dur: (REVEAL_MS / 1000) + 's', fill: 'freeze', path: d, begin: 'indefinite' });
+    beam.appendChild(mvBeam); L.glowLayer.appendChild(beam);
+    mvHole.beginElement(); mvBeam.beginElement();
+    setTimeout(function () { if (beam.parentNode) beam.parentNode.removeChild(beam); }, REVEAL_MS + 50);
 
     L.revealed[start] = true;
     var card = $('picks').children[start];
