@@ -6,6 +6,9 @@
   const FILES = { knight: 'Knight', barbarian: 'Barbarian', mage: 'Mage', rogue: 'Rogue', rogue_hooded: 'Rogue_Hooded', ranger: 'Ranger' };
   const NAMES = { knight: '기사', barbarian: '전사', mage: '마법사', rogue: '도적', rogue_hooded: '두건 도적', ranger: '궁수' };
   const ANIM = { Sitting_Idle_Loop: 'Sit_Chair_Idle', Sitting_Talking_Loop: 'Sit_Chair_Idle', Idle_Loop: 'Idle_A' };
+  /* 캐릭터마다 의자 옆에 세워 둘 자기 무기(KayKit 소품, CC0) */
+  const GEAR = { knight: ['sword_1handed', 'shield_badge_color'], barbarian: ['axe_2handed', 'shield_round_barbarian'], mage: ['staff'], rogue: ['dagger'], rogue_hooded: ['crossbow_1handed'], ranger: ['bow_withString', 'quiver'] };
+  const PROPS = ['mug_full', 'spellbook_open', 'sword_1handed', 'shield_badge_color', 'axe_2handed', 'shield_round_barbarian', 'staff', 'dagger', 'crossbow_1handed', 'bow_withString', 'quiver'];
   const HEIGHT = 1.5;    // 화면에서의 키(m) — 2등신 캐릭터라 머리가 큼
 
   const valid = c => CHARS.includes(c);
@@ -30,6 +33,8 @@
     ASSETS = { ch: {}, anims: {} };
     CHARS.forEach((c, i) => { ASSETS.ch[c] = got[i]; });
     got.slice(CHARS.length).forEach(g => g.animations.forEach(a => { ASSETS.anims[a.name] = a; }));
+    ASSETS.props = {};   // 소품은 못 불러와도 게임은 그대로(장식만 빠짐)
+    await Promise.all(PROPS.map(n => load('assets/kk/props/' + n + '.glb').then(g => { ASSETS.props[n] = g.scene; }).catch(() => { })));
     return ASSETS;
   }
 
@@ -50,6 +55,14 @@
     /* 누르기 쉬운 넓은 투명 판정 상자(그리지 않음) */
     const hitBox = new THREE.Mesh(new THREE.BoxGeometry(.8, 1.35, .7), new THREE.MeshBasicMaterial({ visible: false }));
     hitBox.position.set(0, .75, opts.seated ? .2 : 0); holder.add(hitBox);
+    /* 소품: 의자 양옆에 기대 세운 무기 + 탁자 위 술잔(마법사는 펼친 책도) */
+    const prop = (n, s) => { const P = ASSETS.props && ASSETS.props[n]; if (!P) return null; const m = P.clone(true); m.scale.setScalar(k * (s || 1)); m.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); holder.add(m); return m; };
+    const floorIt = m => { m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(m); m.position.y -= b.min.y - (m.userData.y0 || 0); };
+    if (opts.seated) {
+      (GEAR[L.ch] || []).forEach((n, i) => { const m = prop(n); if (!m) return; const sd = i ? -1 : 1; m.position.set(sd * .4, 0, .05); m.rotation.set(0, sd * .4, -sd * .22); floorIt(m); });
+      const ty = opts.tableY || .76, mug = prop('mug_full', .9); if (mug) { mug.position.set(.2, ty, .86); mug.rotation.y = -.5; mug.userData.y0 = ty; floorIt(mug); }
+      if (L.ch === 'mage') { const bk = prop('spellbook_open', .8); if (bk) { bk.position.set(-.22, ty, .86); bk.rotation.y = .4; bk.userData.y0 = ty; floorIt(bk); } }
+    }
     const C = { L, holder, root, head: head || root, accRoot, hitBox, acc: {}, talk: 0, t: Math.random() * 10 };
     C.mixer = new THREE.AnimationMixer(root); C.acts = {};
     Object.keys(ASSETS.anims).forEach(nm => { C.acts[nm] = C.mixer.clipAction(ASSETS.anims[nm]); });

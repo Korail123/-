@@ -98,6 +98,21 @@ body.myTurn #inBar input{border:2px solid #f3d98f;box-shadow:0 0 0 3px rgba(243,
 body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:none;box-shadow:inset 0 0 0 4px rgba(243,217,143,.7),inset 0 0 60px rgba(243,217,143,.35);animation:myTurnP 1.1s ease-in-out infinite}
 @keyframes myTurnP{50%{opacity:.55}}
 @media (prefers-reduced-motion:reduce){body.myTurn #inBar input,body.myTurn::after{animation:none}}
+/* LIAR-KK-03: 첫 화면(온라인 대기실 입구) — 3D 방이 비치도록 반투명, 큰 주 버튼 하나 + 타일 둘 + 아래 팁 띠 */
+#onl .hero{text-align:center;margin:2px 0 14px}
+#onl .hero .logo{font-size:30px;margin:0 0 6px}
+#onl .hero p{margin:0;color:#d9c9a8;font-size:14px}
+#onl:has(#onlOut:not([style*="none"])) #onlTitle{display:none}
+.heroBtn{display:flex;align-items:center;justify-content:space-between;min-height:62px;font-size:20px;padding:0 20px;background:linear-gradient(180deg,#a3192c,#6b0f1c);border:1px solid #d9b25f;box-shadow:0 6px 20px rgba(160,20,40,.35)}
+.heroBtn i{font-style:normal;font-size:30px;color:#f3d98f}
+.joinRow{display:flex;gap:8px;margin:10px 0}.joinRow .fld{flex:1;min-width:0;height:50px;text-align:center;letter-spacing:4px;font-size:18px}.joinRow button{width:auto;padding:0 18px;margin:0}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 8px}
+.tiles button{min-height:74px;border-radius:14px;border:1px solid rgba(217,178,95,.45);background:rgba(20,12,16,.85);color:#efe2c8;font-weight:700;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.tiles b{font-size:20px}
+#onTicker{display:flex;gap:8px;align-items:center;margin-top:12px;padding:8px 10px;border-top:1px solid rgba(217,178,95,.25);font-size:12px;color:#c9b89a;overflow:hidden;white-space:nowrap}
+#onTicker i{font-style:normal;color:#e2384b;animation:myTurnP 1.4s infinite}
+#onTicker span{transition:opacity .4s}
+#rules{z-index:80}#rules .rulesL{padding-left:18px;margin:0 0 10px;line-height:1.55;font-size:14px}#rules .rulesL li{margin-bottom:8px}
 #votePick{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:12;display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #votePick.on{display:grid}
 #votePick button{min-height:52px;border-radius:12px;border:1px solid rgba(201,165,90,.55);background:rgba(18,10,14,.92);color:#f3e2b0;font:700 15px/1.2 inherit;padding:6px 8px}
@@ -122,6 +137,18 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
 </div>
 <div id="banner"><b></b><span></span></div>
 <button id="readyBtn" type="button">토론 끝내기 찬성<b>0/0</b></button>
+<div class="ov" id="rules"><div class="panel">
+  <h2 style="margin:0 0 8px">게임 방법</h2>
+  <ol class="rulesL">
+    <li><b>제시어 확인</b> — 모두 같은 단어를 받고, 라이어 한 명만 주제만 봅니다. 화면을 꾹 눌러 혼자 확인하세요.</li>
+    <li><b>힌트</b> — 차례대로 한 줄씩 설명합니다. 너무 쉬우면 라이어가 알아채고, 너무 모호하면 내가 의심받아요.</li>
+    <li><b>자유 토론 120초</b> — 수상한 사람을 따져 보세요. 모두 ‘토론 끝내기 찬성’을 누르면 바로 투표로 넘어가요.</li>
+    <li><b>비밀 투표</b> — 라이어라고 생각하는 사람을 고릅니다. 동점이면 한 번 더.</li>
+    <li><b>마지막 기회</b> — 지목된 사람이 라이어면 제시어를 맞혀 역전할 수 있어요.</li>
+  </ol>
+  <p class="note">3~5명 · 방장만 시작 · 게임 중 들어오면 다음 판부터 참가</p>
+  <button class="big" id="rulesClose">알겠어요</button>
+</div></div>
 <div id="votePick" aria-label="투표할 사람 고르기"></div>
 <div id="mc" aria-live="polite"><i></i><b></b><span></span></div>   <!-- LIAR-A R34: 사회자 중앙 안내 -->
 
@@ -171,14 +198,15 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
   <button class="big" id="again">한 판 더</button><button class="big sub" id="toLobby">대기실로</button>
 </div></div>
 <div class="ov" id="onl"><div class="panel">
-  <h2 style="margin:0 0 6px">온라인 방</h2>
+  <h2 id="onlTitle" style="margin:0 0 6px">온라인 방</h2>
   <div id="onlOut">
+    <div class="hero"><h1 class="logo">LIAR <b>:</b> 라이어 게임</h1><p>등불 아래 다섯 자리. 그중 한 사람은 주제만 쥐고 앉아 있다.</p></div>
     <div id="onlDev" style="display:none"><p class="note">시험용 로그인(로컬 시험 서버 전용)</p>
       <div class="row"><span>사번</span><input id="devEmp" class="fld" inputmode="numeric" maxlength="12"></div></div>
     <div class="row"><span>닉네임</span><input id="onNick" class="fld" maxlength="10" placeholder="1~10자"></div>
-    <button class="big" id="onCreate">방 만들기</button>
-    <div class="row"><span>방 코드</span><input id="onCode" class="fld" maxlength="5" autocapitalize="characters" placeholder="5자리"></div>
-    <button class="big sub" id="onJoin">들어가기</button>
+    <button class="big heroBtn" id="onCreate"><span>방 만들기</span><i>›</i></button>
+    <div class="joinRow"><input id="onCode" class="fld" maxlength="5" autocapitalize="characters" placeholder="방 코드 5자리"><button class="big sub" id="onJoin">들어가기</button></div>
+    <div class="tiles"><button id="onPractice"><b>⚔</b>혼자 연습</button><button id="onRulesBtn"><b>📜</b>게임 방법</button></div>
   </div>
   <div id="onlIn" style="display:none">
     <p>방 코드 <b id="onCodeShow" style="font-size:24px;letter-spacing:4px;color:var(--gold)"></b></p>
@@ -189,6 +217,8 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
     <p class="note" id="onWait"></p>
   </div>
   <button class="big sub" id="onBack">나가기</button>
+  <button class="big sub" id="onToApp" style="display:none">철도비서로 돌아가기</button>
+  <div id="onTicker" aria-live="off"><i>●</i><span></span></div>
   <p class="note">최대 5명 · 3명부터 시작 · 토론 120초</p>
 </div></div>
 <style>
@@ -538,6 +568,10 @@ for (let i = 0; i < 8; i++) {
 }
 const chLight = new THREE.PointLight(0xffd8a0, 1.25, 9, 1.5); chLight.position.y = 2.6; scene.add(chLight);
 const hemi = new THREE.HemisphereLight(0x8899bb, 0x2a1212, .38); scene.add(hemi);
+/* LIAR-KK-03: 천장에서 탁자로 쏘는 조명 하나 — 탁자와 앉은 사람만 밝고 나머지는 어둡게(몰입·긴장) */
+const topSpot = new THREE.SpotLight(0xffdcb0, 5.5, 9, .66, .6, 1.1); topSpot.position.set(0, H - .05, -.4); topSpot.target.position.set(0, .7, -.9); scene.add(topSpot); scene.add(topSpot.target);
+const topCone = new THREE.Mesh(new THREE.ConeGeometry(1.9, H - .2, 40, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: .035, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+topCone.position.set(0, (H - .2) / 2 + .1, -.7); scene.add(topCone);   // 빛기둥이 은은하게 보이게
 /* LIAR-KK-01: 탁상 소품(접시·잔·촛대·쿠키·두루마리·카드) — 얼굴을 가리지 않게 낮게 */
 {
   const T = new THREE.Group(); scene.add(T); const y = TABLE_Y;
@@ -561,6 +595,9 @@ const hemi = new THREE.HemisphereLight(0x8899bb, 0x2a1212, .38); scene.add(hemi)
   const sc = add(new THREE.CylinderGeometry(.03, .03, .26, 10), M(0xe9dcb8), .2, .03, .5); sc.rotation.z = Math.PI / 2;
   for (let i = 0; i < 4; i++) { const cd = add(new THREE.BoxGeometry(.07, .003, .1), M(i % 2 ? 0xf4ead6 : 0x6b1424), -.15 + i * .03, .003 + i * .002, .45); cd.rotation.y = i * .35; }
 }
+/* LIAR-KK-03: 빛 번짐(가산 혼합 스프라이트) — 실제 조명 없이 촛불·전구가 은은하게 빛나 보이게 */
+const glowTex = canvasTex(64, 64, (g, w, h) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+function glow(color, size) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.setScalar(size); return sp; }
 /* LIAR-KK-01: 뒤쪽 양옆 크리스마스 트리(전구가 깜빡깜빡) */
 {
   const X = new THREE.Group(); scene.add(X); const bulbs = [];
@@ -573,16 +610,62 @@ const hemi = new THREE.HemisphereLight(0x8899bb, 0x2a1212, .38); scene.add(hemi)
     for (let i = 0; i < 30; i++) {
       const t = i / 30, y = .35 + t * 1.45, r = (1 - t) * .58 + .06, a = i * 2.4, col = cols[i % 4];
       const b = new THREE.Mesh(new THREE.SphereGeometry(i % 4 ? .03 : .045, 8, 6), new THREE.MeshBasicMaterial({ color: col }));
-      b.position.set(Math.cos(a) * r, y, Math.sin(a) * r); g.add(b); bulbs.push({ m: b.material, c: new THREE.Color(col), grp: i % 3 });
+      b.position.set(Math.cos(a) * r, y, Math.sin(a) * r); g.add(b); const gl = glow(col, .22); gl.position.copy(b.position); g.add(gl); bulbs.push({ m: b.material, c: new THREE.Color(col), grp: i % 3, gl });
     }
-    const L = new THREE.PointLight(0xffb560, .5, 3, 2); L.position.set(0, 1.1, .5); g.add(L); bulbs.push({ L });
+    const L = new THREE.PointLight(0xffb560, .25, 2.4, 2); L.position.set(0, 1.1, .5); g.add(L); bulbs.push({ L });
   };
   tree(-1.7, -3.85, 1.05); tree(1.7, -3.85, .95);
   let step = 0;
   setInterval(() => {   // 세 묶음이 번갈아 켜졌다 꺼졌다
     step++;
-    bulbs.forEach(b => { if (b.L) { b.L.intensity = step % 2 ? .55 : .3; return; } const on = (b.grp + step) % 3 !== 0; b.m.color.copy(b.c).multiplyScalar(on ? 1 : .12); });
+    bulbs.forEach(b => { if (b.L) { b.L.intensity = step % 2 ? .25 : .12; return; } const on = (b.grp + step) % 3 !== 0; b.m.color.copy(b.c).multiplyScalar(on ? 1 : .12); if (b.gl) b.gl.material.opacity = on ? .9 : .05; });
   }, 520);
+}
+/* LIAR-KK-03: 인테리어 다듬기 — 촛불·샹들리에 빛 번짐, 벽 줄전구, 벽난로 양말·촛대, 벽 촛대, 천장 들보, 떠다니는 먼지, 캐릭터 뒤 테두리 빛 */
+{
+  const fl = glow(0xffb347, .5); fl.position.copy(flame.position); scene.add(fl);
+  chG.children.forEach(o => { if (o.material === bulbMat) { const g = glow(0xffd9a0, .32); g.position.copy(o.position); chG.add(g); } });
+  const wood = M(0x2a160c, { roughness: .7 });
+  [-3, -1, 1, 3].forEach(z => box(ROOM * 2, .2, .26, wood, 0, H - .1, z));   // 천장 들보
+  // 벽난로 위: 양말 3개 + 촛불 4개
+  const stockRed = M(0x9a1b2a, { roughness: .9 }), cuff = M(0xf2ede4, { roughness: 1 });
+  [-.7, 0, .7].forEach((x, i) => {
+    const g = new THREE.Group(); g.position.set(x, 1.12, -ROOM + .66); scene.add(g);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(.14, .3, .07), i === 1 ? M(0x1d5a3f, { roughness: .9 }) : stockRed); g.add(leg);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(.2, .1, .07), leg.material); foot.position.set(.04, -.15, 0); g.add(foot);
+    const c = new THREE.Mesh(new THREE.BoxGeometry(.17, .08, .09), cuff); c.position.y = .16; g.add(c);
+  });
+  [-1, -.45, .45, 1].forEach(x => {
+    box(.05, .14 + Math.abs(x) * .06, .05, M(0xf1e6d0), x, 1.44 + Math.abs(x) * .03, -ROOM + .4);
+    const f = glow(0xffb347, .28); f.position.set(x, 1.55 + Math.abs(x) * .06, -ROOM + .4); scene.add(f);
+  });
+  // 벽 촛대(양옆 벽)
+  [-1, 1].forEach(sd => {
+    const x = sd * (ROOM - .06);
+    box(.06, .3, .06, M(0xb08d45, { metalness: .8, roughness: .3 }), x, 1.85, -2.6);
+    box(.05, .12, .05, M(0xf1e6d0), x - sd * .06, 2.03, -2.6);
+    const f = glow(0xffb347, .45); f.position.set(x - sd * .06, 2.14, -2.6); scene.add(f);
+  });
+  // 뒤 벽 위쪽 줄전구(천천히 색이 흘러감)
+  const sl = [], cols = [0xffc76b, 0xe2384b, 0x6bb8ff, 0x7ee08a];
+  for (let i = 0; i <= 34; i++) {
+    const t = i / 34, x = -ROOM + .3 + t * (ROOM * 2 - .6), y = H - .32 - Math.sin(t * Math.PI * 3) ** 2 * .22;
+    const b = new THREE.Mesh(new THREE.SphereGeometry(.028, 6, 5), new THREE.MeshBasicMaterial({ color: cols[i % 4] })); b.position.set(x, y, -ROOM + .08); scene.add(b);
+    const g = glow(cols[i % 4], .2); g.position.copy(b.position); scene.add(g); sl.push({ b, g, c: new THREE.Color(cols[i % 4]), i });
+  }
+  // 떠다니는 먼지(따뜻한 빛 점 140개)
+  const N = 140, pg = new THREE.BufferGeometry(), pp = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { pp[i * 3] = rnd(-3, 3); pp[i * 3 + 1] = rnd(.8, 3); pp[i * 3 + 2] = rnd(-4.2, 1); }
+  pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
+  const dust = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xffd9a0, size: .018, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false })); scene.add(dust);
+  // 캐릭터 뒤 테두리 빛(차가운 달빛) — 어두운 배경에서 윤곽이 보이게
+  const rim = new THREE.DirectionalLight(0x7f96e0, .2); rim.position.set(0, 2.2, -6); rim.target.position.set(0, 1.3, -1.5); scene.add(rim); scene.add(rim.target);
+  let t0 = 0;
+  setInterval(() => {
+    t0++;
+    sl.forEach(o => { const k = .35 + .65 * Math.max(0, Math.sin((o.i - t0) * .5)); o.b.material.color.copy(o.c).multiplyScalar(k); o.g.material.opacity = .15 + .75 * k; });
+    const a = pg.attributes.position.array; for (let i = 1; i < a.length; i += 3) { a[i] += .004; a[i - 1] += Math.sin(t0 * .05 + i) * .002; if (a[i] > 3) a[i] = .8; } pg.attributes.position.needsUpdate = true;
+  }, 90);
 }
 
 /* ---------- chairs ---------- */
@@ -646,7 +729,7 @@ function layoutSeats(plan) {
   });
 }
 const loader = new THREE.GLTFLoader();
-let loaded = 0; const TOTAL = 8;
+let loaded = 0; const TOTAL = 19;
 const load = u => new Promise((ok, no) => loader.load(u, g => { loaded++; $('#lbar').style.width = (loaded / TOTAL * 100) + '%'; ok(g); }, null, no));
 const chars = []; let vpN = 0;
 /* LIAR-KK-02: 토론 끝내기 찬성 — 모두 누르면 남은 시간 없이 바로 투표 */
@@ -666,7 +749,7 @@ function readyPress() {
   }));
 }
 function botChar(k, look) {
-  const A = LiarAvatar.make(look, { seated: true });
+  const A = LiarAvatar.make(look, { seated: true, tableY: TABLE_Y });
   scene.add(A.accRoot);
   const hits = []; A.root.traverse(o => { if (o.isMesh) { o.userData.ci = k; hits.push(o); } }); if (A.hitBox) { A.hitBox.userData.ci = k; hits.push(A.hitBox); }
   return { k, n: BOT_NAMES[k % BOT_NAMES.length], kind: A.L.ch, A, holder: A.holder, head: A.head, hits, talkUntil: 0, look: new THREE.Vector3(), lookT: new THREE.Vector3(), nextLook: 0, seat: -1 };
@@ -1375,13 +1458,14 @@ function frame(now) {
     camera.position.copy(CAM_POS); camera.lookAt(camLook);
   } else { camera.rotation.set(pitch, yaw, 0); camera.position.set(0, EYE, R - 0.02); } if (crOn) crFrame(dt); camera.getWorldPosition(camW);
   const flick = .88 + .12 * Math.sin(tt * 11) * Math.sin(tt * 7.3 + 1);
-  candleLight.intensity = .7 * flick; fireLight.intensity = 1.1 * (.8 + .2 * Math.sin(tt * 9 + Math.sin(tt * 3)));
+  candleLight.intensity = .7 * flick; fireLight.intensity = .5 * (.8 + .2 * Math.sin(tt * 9 + Math.sin(tt * 3)));
   flame.scale.set(1, 2.2 * flick, 1);
   flames.forEach((f, k) => { f.scale.y = .7 + .4 * Math.abs(Math.sin(tt * (5 + k) + k)); f.material.opacity = .6 + .3 * Math.sin(tt * 8 + k); });
   const dimK = G.phase === 'vote' || G.phase === 'revote' || G.phase === 'guess' || G.phase === 'count' ? .45 : 1;
   if (tagsBox) tagsBox.classList.toggle('vt', dimK < 1);   /* V1 R31: 투표·개표 중에는 말풍선을 반투명하게 */
-  chLight.intensity += (.5 * dimK - chLight.intensity) * Math.min(1, dt * 3);   /* LIAR-KK-01: 어둡게(촛불·벽난로·트리 빛이 주인공) */
-  hemi.intensity += (.17 * (dimK * .7 + .3) - hemi.intensity) * Math.min(1, dt * 3);
+  chLight.intensity += (.1 * dimK - chLight.intensity) * Math.min(1, dt * 3);   /* KK-03: 방 전체 조명은 아주 약하게, 탁자 위 조명이 주인공 */
+  topSpot.intensity += (5.5 * (dimK * .8 + .2) - topSpot.intensity) * Math.min(1, dt * 3);   /* LIAR-KK-01: 어둡게(촛불·벽난로·트리 빛이 주인공) */
+  hemi.intensity += (.06 * (dimK * .7 + .3) - hemi.intensity) * Math.min(1, dt * 3);
   /* characters */
   G.players.forEach(p => {
     const c = p.c; if (!c) return;
@@ -1614,11 +1698,12 @@ function onOpen() {
   $('#onlDev').style.display = window.LIAR_AUTH || !ON_LOCAL ? 'none' : '';
   try { $('#onNick').value = localStorage.getItem('liar_nick') || ''; } catch (e) { }
   $('#onlOut').style.display = ''; $('#onlIn').style.display = 'none';
+  $('#onBack').style.display = 'none'; $('#onToApp').style.display = window.LIAR_CLOSE ? '' : 'none';   /* KK-03: 첫 화면이 대기실이라 연습은 여기서 */
 }
 function onNick() { const n = $('#onNick').value.trim(); try { localStorage.setItem('liar_nick', n); } catch (e) { } return n; }
 async function onEnter(r) {
   if (!r || !r.success) return;
-  G.online = true; opt.fast = 1;
+  G.online = true; opt.fast = 1; $('#onBack').textContent = '방 나가기'; $('#onBack').style.display = ''; $('#onToApp').style.display = 'none';
   ON.chatIds.clear(); $('#msgs').innerHTML = ''; ON.roundNo = 0; ON.phase = ''; ON.resShown = 0;
   chars.forEach(c => { if (c.holder.parent) c.holder.parent.remove(c.holder); c.seat = -1; c.A.accRoot.visible = false; });
   /* LIAR-V0: 캐릭터는 무작위라 내 외형을 서버에 저장하지 않음(요청 1회 감소). 서버 함수·저장값은 지우지 않음.
@@ -1638,6 +1723,7 @@ async function onLeave() {
   onClearChars(); G.online = false; G.players = []; tagsEl.innerHTML = ''; tEnd = 0;
   $('#onl').classList.remove('on'); $('#res').classList.remove('on'); $('#hold').classList.remove('on');
   toLobby(); lobbySeat();
+  if (window.LIAR_AUTH) onOpen();   // 방을 나가면 다시 온라인 대기실로
 }
 $('#onK').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled || !ON.net) return; const ch = b.dataset.v;
@@ -1646,7 +1732,7 @@ $('#onK').addEventListener('click', async e => {
   else if (r && r.success) try { localStorage.setItem('liar_ch', ch); } catch (er) { }
 });
 /* Fable K-02: 서버(KK 함수) 적용 전에는 온라인 캐릭터 고르기를 숨김 — 예전 서버가 외형을 덮어쓰지 않게. 서버 적용 후 true */
-const KK_SERVER = /[?&]kk=1\b/.test(location.search) || ON_LOCAL;
+const KK_SERVER = true;   // 2026-12-14 운영 서버 반영 완료(사용자 승인)
 /* LIAR-KK-02: 토론 끝내기 찬성은 채팅 한 줄로 알림(서버 변경 없음). 라운드 사람이 모두 찬성하면 방장 화면이 토론을 끝냄 */
 const READY_TXT = '✋ 토론 끝내기에 찬성해요';
 function onReady() { onDo(() => ON.net.chat(READY_TXT)).then(r => { if (r && r.success) { if (!ON.ready) ON.ready = new Set(); ON.ready.add(ON.me); readyUpdate(); onReadyCheck(); } }); }
@@ -1685,7 +1771,7 @@ function onLayout(v) {
     const looks = others.map(p => ({ v: 2, ch: chOf[p.seat] }));
     others.forEach((p, i) => {
       const look = looks[i];
-      const A = LiarAvatar.make(look, { seated: true }); scene.add(A.accRoot);
+      const A = LiarAvatar.make(look, { seated: true, tableY: TABLE_Y }); scene.add(A.accRoot);
       const k = 100 + i, hits = []; A.root.traverse(o => { if (o.isMesh) { o.userData.ci = k; hits.push(o); } }); if (A.hitBox) { A.hitBox.userData.ci = k; hits.push(A.hitBox); }
       const c = { k, n: p.nick, A, holder: A.holder, head: A.head, hits, talkUntil: 0, look: new THREE.Vector3(), lookT: new THREE.Vector3(), nextLook: 0, seat: plan[i] };
       seatG[plan[i]].add(c.holder); ON.myChars.push(c);
@@ -1887,6 +1973,16 @@ async function onChat(v, input) {
 }
 if (onCfg()) $('#toOnl').style.display = '';
 if (window.LIAR_CLOSE) { $('#toApp').style.display = ''; $('#toApp').addEventListener('click', async () => { LiarAudio.stopAll(); if (G.online && ON.net) { try { await ON.net.leave(); } catch (e) { } } window.LIAR_CLOSE(); }); }
+$('#onToApp').addEventListener('click', () => $('#toApp').click());
+$('#onPractice').addEventListener('click', () => { $('#onl').classList.remove('on'); $('#lobby').classList.add('on'); });
+$('#onRulesBtn').addEventListener('click', () => $('#rules').classList.add('on'));
+$('#rulesClose').addEventListener('click', () => $('#rules').classList.remove('on'));
+/* 아래 팁 띠(자체 문구) */
+{ const TIPS = ['라이어는 주제만 압니다. 남의 힌트에서 제시어를 찾아내세요.', '너무 쉬운 힌트는 라이어에게 정답을 알려 줘요.', '모두 ‘토론 끝내기 찬성’을 누르면 바로 투표!', '지목돼도 제시어를 맞히면 라이어의 역전승', '같은 방에서는 같은 캐릭터를 고를 수 없어요', '방 코드를 친구에게 알려 주면 함께할 수 있어요'];
+  let ti = 0; const sp = $('#onTicker span'); sp.textContent = TIPS[0];
+  setInterval(() => { if (!$('#onl').classList.contains('on')) return; sp.style.opacity = 0; setTimeout(() => { ti = (ti + 1) % TIPS.length; sp.textContent = TIPS[ti]; sp.style.opacity = 1; }, 400); }, 4500); }
+/* LIAR-KK-03: 철도비서 안에서 열면 연습 설정 대신 온라인 대기실(방 만들기·코드로 들어가기)로 바로 들어옴 */
+if (window.LIAR_AUTH && onCfg()) onOpen();
 if (ON_LOCAL && !window.LIAR_AUTH) { window.__ON = ON; window.__pick = s => pick(bySeat(s)); }   // 로컬 자동 시험 전용
 
 document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) { last = performance.now(); fpsT = last; fpsN = 0; requestAnimationFrame(frame); } });
