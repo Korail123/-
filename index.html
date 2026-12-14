@@ -5258,6 +5258,24 @@ var ov = document.getElementById('liar-ov'); if (!ov || liarCloseTimer) return; 
 try { var b = ov.querySelector('iframe').contentWindow.document.getElementById('toApp'); if (b && b.style.display !== 'none') { liarCloseTimer = setTimeout(closeLiarGame, 1500); b.click(); return; } } catch (e) {}
 closeLiarGame();
 }
+/* RMB-CASINO-001: 루미큐브 카지노도 라이어게임과 같은 방식(같은 출처 rummikub/ 폴더 iframe). 게임 쪽은 getCurrentUser·SUPABASE_URL·SUPABASE_KEY만 읽고(app_rmb 호출), 토큰을 저장하지 않는다. */
+function openRummikubGame() {
+if (document.getElementById('rmb-ov')) return;
+var ov = document.createElement('div'); ov.id = 'rmb-ov'; ov.className = 'active';
+ov.style.cssText = 'position:fixed;inset:0;z-index:9000;background:#070b1a';
+var f = document.createElement('iframe'); f.src = 'rummikub/index.html'; f.title = '루미큐브 카지노';
+f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0';
+ov.appendChild(f); document.body.appendChild(ov);
+try { if (window.rsPopupFront) window.rsPopupFront(ov); } catch (e) {}
+}
+var rmbCloseTimer = 0;
+function closeRummikubGame() { if (rmbCloseTimer) { clearTimeout(rmbCloseTimer); rmbCloseTimer = 0; } var ov = document.getElementById('rmb-ov'); if (ov) ov.remove(); }
+/* 뒤로가기: 게임의 '돌아가기'와 같게(대기 중인 방은 나가고, 진행 중인 온라인 판은 자리 유지). 응답이 없으면 1.5초 뒤 그냥 닫음 */
+function requestCloseRummikubGame() {
+var ov = document.getElementById('rmb-ov'); if (!ov || rmbCloseTimer) return;
+try { var b = ov.querySelector('iframe').contentWindow.document.getElementById('toApp'); if (b && !b.hidden) { rmbCloseTimer = setTimeout(closeRummikubGame, 1500); b.click(); return; } } catch (e) {}
+closeRummikubGame();
+}
 function getCurrentUser() {
 try {
 var raw = (window.rsBgMode ? null : SS.getItem(USER_KEY)) || LS.getItem(USER_KEY);   /* AUTH-KEEP-001-R3: 감시 화면은 공용 저장소만 — 앞 화면 로그아웃 · 다른 사번 로그인을 그대로 따름 */
@@ -15679,6 +15697,7 @@ var ae = document.activeElement;
 if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)) return false;
 if (document.querySelector('.dia-modal.active')) return false;
 if (document.getElementById('liar-ov')) return false;   /* LIAR-GAME-001: 게임 중에는 자동 새로고침하지 않음(업데이트 안내만) */
+if (document.getElementById('rmb-ov')) return false;   /* RMB-CASINO-001: 루미큐브 중에도 같음 */
 return true;
 }
 function rsDoReload() {
@@ -20504,7 +20523,8 @@ var overlays = [
 ['suggestion-panel', closeSuggestionPanel],
 ['dia-panel', closeDiaSelector],
 ['backup-panel', closeBackupPanel],
-['liar-ov', requestCloseLiarGame]   /* LIAR-GAME-001: 게임 위에 뜬 다른 창이 먼저 닫히도록 맨 끝 */
+['liar-ov', requestCloseLiarGame],   /* LIAR-GAME-001: 게임 위에 뜬 다른 창이 먼저 닫히도록 맨 끝 */
+['rmb-ov', requestCloseRummikubGame]   /* RMB-CASINO-001 */
 ];
 for (var i = 0; i < overlays.length; i++) {
 var el = document.getElementById(overlays[i][0]);
@@ -42469,6 +42489,8 @@ html.wbg-night:not(#sb1):not(#sb2):not(#sb3):not(#sb4):not(#sb5):not(#sb6):not(#
 #mgLobbyView .game.bomb .btn{background:linear-gradient(180deg,#f97316,#c2410c)}
 #mgLobbyView .game.ladder .btn{background:linear-gradient(180deg,#3b82f6,#1d4ed8)}
 #mgLobbyView .game.liar .btn{background:linear-gradient(180deg,#b8893a,#7c5a22)}
+#mgLobbyView .game.rmb .btn{background:linear-gradient(180deg,#1f7a5c,#0f4a3c)}
+#mgLobbyView .game.rmb .art{background:radial-gradient(120% 90% at 50% 0%,#2a2350 0%,#070b1a 70%)}
 #mgLobbyView .game.station .btn{background:linear-gradient(180deg,#22c55e,#15803d)}
 #mgLobbyView .game.station .art{background:radial-gradient(120% 90% at 50% 0%,#14532d 0%,#06120b 70%)}
 #mgLobbyView .back{display:inline-flex;align-items:center;min-height:44px;color:var(--fg);font-size:15px}
@@ -42557,6 +42579,26 @@ html.wbg-night:not(#sb1):not(#sb2):not(#sb3):not(#sb4):not(#sb5):not(#sb6):not(#
       <h2>🚉 역명 맞추기</h2>
       <p>양옆 역을 보고 가운데 역을 5초 안에 맞히는 1인 게임입니다. 철도비서 로그인이 필요합니다.</p>
       <button type="button" class="btn" data-mg-go="station">게임 시작</button>
+    </div>
+  </article>
+
+  <article class="game rmb">
+    <div class="art">
+      <svg viewBox="0 0 360 150" aria-hidden="true">
+        <ellipse cx="180" cy="112" rx="150" ry="30" fill="#0f4a3c" stroke="#e2b553" stroke-width="3"/>
+        <g font-family="system-ui,sans-serif" font-weight="900" font-size="26" text-anchor="middle">
+          <rect x="96" y="44" width="34" height="46" rx="6" fill="#fbf3df"/><text x="113" y="76" fill="#d6263b">7</text>
+          <rect x="136" y="44" width="34" height="46" rx="6" fill="#fbf3df"/><text x="153" y="76" fill="#1f6fe0">7</text>
+          <rect x="176" y="44" width="34" height="46" rx="6" fill="#fbf3df"/><text x="193" y="76" fill="#d97b00">7</text>
+          <rect x="216" y="38" width="34" height="46" rx="6" fill="#f4dc9e" transform="rotate(8 233 61)"/><text x="235" y="72" fill="#b3182d" font-size="22" transform="rotate(8 233 61)">☺</text>
+        </g>
+        <circle cx="70" cy="108" r="10" fill="#b3182d"/><circle cx="290" cy="108" r="10" fill="#e2b553"/>
+      </svg>
+    </div>
+    <div class="meta">
+      <h2>🀄 루미큐브 카지노</h2>
+      <p>숫자 타일로 연속·같은 숫자 조합을 만들어 손패를 먼저 비우세요. AI와 혼자 하거나 온라인으로 2~4명이 함께합니다.</p>
+      <button type="button" class="btn" onclick="openRummikubGame()">게임 시작</button>
     </div>
   </article>
 
