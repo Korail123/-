@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JsZcW/s4Mf2iL9KTnNUT+t4RyTa9VOIiE7s9zjo0WAs=' 'sha256-3cZxC1h1rHc/zJAQNX3jNRjjdmOYzCGTDMTR4zSb38k='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>폭탄 돌리기 · 철도비서</title>
+<style>
+:root{--bg:#f1f5fb;--fg:#0f172a;--sub:#475569;--panel:#ffffff;--line:#cbd5e1;--accent:#ea580c;--accent2:#fb923c;--danger:#dc2626;--gold:#fbbf24;--cyan:#22d3ee;--r:20px;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#070d1c;--fg:#e2e8f0;--sub:#94a3b8;--panel:#0f1a31;--line:#334155;--accent:#f97316;--accent2:#fdba74}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+body{min-height:100vh;min-height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{max-width:460px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand h1{font-size:22px;margin:0;letter-spacing:-.02em}
+.brand p{margin:2px 0 0;font-size:13px;color:var(--sub)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px}
+.hint{font-size:14px;color:var(--sub);text-align:center;line-height:1.5}
+.names{display:flex;flex-direction:column;gap:8px}
+.pcard{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:6px 10px;animation:enter .22s ease both}
+.badge{flex:0 0 auto;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff;font-weight:800;font-size:14px}
+.pcard input[type=text]{flex:1;min-width:0;min-height:44px;font-size:17px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--fg)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.count{font-size:13px;font-weight:700;text-align:center;color:var(--sub)}
+.toggle{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-size:16px}
+.toggle input{width:22px;height:22px;accent-color:var(--accent)}
+button{min-height:44px;min-width:44px;border-radius:14px;border:0;background:var(--accent);color:#fff;font-size:16px;padding:0 16px;font-weight:800;touch-action:manipulation;cursor:pointer;transition:transform .12s ease,opacity .12s ease}
+button:active{transform:scale(.97)}
+button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+button.primary{width:100%;min-height:52px;font-size:18px;box-shadow:0 6px 18px rgba(234,88,12,.35)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.warn{color:var(--danger);font-weight:700;font-size:14px;text-align:center}
+/* 플레이 무대: 항상 어두운 아레나 */
+.stage{position:relative;overflow:hidden;border-radius:24px;background:radial-gradient(120% 80% at 50% 0%,#1e293b 0%,#0b1224 60%,#050914 100%);color:#f8fafc;min-height:520px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px 16px;border:1px solid #1e3a5f}
+.stage.boom{animation:shake .5s ease-in-out;background:radial-gradient(120% 80% at 50% 40%,#7f1d1d 0%,#2a0a0a 60%,#050914 100%)}
+.cdnum{position:relative;height:96px;width:100%;display:grid;place-items:center;font-size:84px;font-weight:900;line-height:1;color:var(--gold);text-shadow:0 0 24px rgba(251,191,36,.55);pointer-events:none}
+.bombwrap{position:relative;width:240px;height:240px;display:grid;place-items:center;perspective:700px}
+#bomb{width:170px;height:170px;animation:pulse 2.4s ease-in-out infinite;overflow:visible;position:relative;z-index:1}
+#bomb .spark{animation:flicker .9s steps(2,end) infinite}
+#bomb.hand{animation:none;transform:scale(1.1);transition:transform .25s ease}
+#bomb.boom{animation:none;transform:scale(1.22);transition:transform .15s ease}
+.ring{position:absolute;inset:0;border-radius:50%;border:3px solid var(--accent2);opacity:0;pointer-events:none}
+.ring.go{animation:ring .45s ease-out}
+.parts{position:absolute;left:50%;top:50%;width:0;height:0}
+.spark-p{position:absolute;width:8px;height:8px;margin:-4px;border-radius:50%;background:var(--gold);animation:burst .65s ease-out forwards}
+.holdernum{font-size:14px;letter-spacing:.2em;color:var(--accent2);font-weight:800;min-height:18px}
+.holder{font-size:30px;font-weight:900;text-align:center;word-break:keep-all;min-height:40px}
+.holder.swap{animation:swap .3s ease both}
+.stage .hint{color:#cbd5e1}
+.stage .holder.dim{opacity:.7}
+@keyframes pulse{0%,100%{transform:scale(1);filter:drop-shadow(0 0 10px rgba(249,115,22,.4))}50%{transform:scale(1.04);filter:drop-shadow(0 0 22px rgba(249,115,22,.7))}}
+@keyframes flicker{0%{opacity:1}50%{opacity:.45}100%{opacity:1}}
+@keyframes ring{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.6);opacity:0}}
+@keyframes burst{0%{transform:rotate(var(--a)) translateX(0);opacity:1}100%{transform:rotate(var(--a)) translateX(150px);opacity:0}}
+@keyframes shake{0%,100%{transform:translate(0,0)}20%{transform:translate(-4px,2px)}40%{transform:translate(4px,-2px)}60%{transform:translate(-3px,1px)}80%{transform:translate(3px,-1px)}}
+@keyframes enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes swap{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+.panel.boom{background:radial-gradient(120% 80% at 50% 30%,#991b1b 0%,#450a0a 70%);color:#fff;border-color:#ef4444;min-height:380px;justify-content:center;align-items:center;text-align:center;padding:28px 18px}
+.panel.boom .holder{font-size:34px;line-height:1.2}
+.panel.boom button.ghost{color:#fff;border-color:#fca5a5}
+.panel.boom .hint{color:#fee2e2}
+.panel.boom .holder{animation:pop .35s ease both}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.cdnum.tick{animation:tick .35s ease both}
+@keyframes tick{from{opacity:0;transform:scale(1.35)}to{opacity:1;transform:scale(1)}}
+.bomb3d{display:grid;place-items:center;transform-style:preserve-3d;animation:sway 7s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotateY(-14deg) rotateX(4deg)}50%{transform:rotateY(14deg) rotateX(-3deg)}}
+.floor{position:absolute;bottom:2px;left:50%;width:150px;height:18px;margin-left:-75px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.65),rgba(0,0,0,0));z-index:0}
+.flash{position:absolute;left:-90px;top:-90px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,#fff7ed 0%,#fdba74 35%,rgba(253,186,116,0) 70%);animation:flash .4s ease-out forwards}
+@keyframes flash{0%{transform:scale(.2);opacity:1}100%{transform:scale(1.6);opacity:0}}
+.puff{position:absolute;left:0;top:0;width:var(--s);height:var(--s);margin:calc(var(--s) * -0.5) 0 0 calc(var(--s) * -0.5);border-radius:50%;background:radial-gradient(circle,rgba(128,128,134,.9) 0%,rgba(64,64,70,.75) 50%,rgba(30,30,34,0) 72%);filter:blur(5px);opacity:0;animation:puff 2.4s ease-out forwards}
+@keyframes puff{0%{opacity:0;transform:translate(var(--x),var(--y)) scale(.4)}20%{opacity:.9}100%{opacity:0;transform:translate(calc(var(--x) * 1.4),-170px) scale(2.2)}}
+.ring.go{border-width:4px}
+</style>
+</head>
+<body>
+<main>
+  <header class="brand">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="23" r="14" fill="#f97316"/><rect x="17" y="5" width="6" height="7" rx="2" fill="#94a3b8"/><path d="M23 7 Q28 1 33 5" stroke="#fbbf24" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>
+    <div><h1>폭탄 돌리기</h1><p>2~8명 · 자동으로 넘어가는 폭탄</p></div>
+  </header>
+
+  <section id="setup" class="panel" aria-labelledby="setupTitle">
+    <div id="setupTitle" class="hint">이름을 비우면 기본 이름을 씁니다.</div>
+    <div id="names" class="names"></div>
+    <div class="row">
+      <button type="button" class="ghost" id="addP">+ 참가자</button>
+      <button type="button" class="ghost" id="delP">- 참가자</button>
+    </div>
+    <div id="countLabel" class="count"></div>
+    <label class="toggle">소리 <input type="checkbox" id="optSound"></label>
+    <label class="toggle">진동 <input type="checkbox" id="optVib"></label>
+    <label class="toggle">다중 라운드(폭발한 사람 탈락) <input type="checkbox" id="optMulti"></label>
+    <div id="cryptoWarn" class="warn" hidden>이 기기에서는 안전한 난수를 쓸 수 없어 게임을 시작할 수 없습니다.</div>
+    <button type="button" id="start" class="primary">시작</button>
+  </section>
+
+  <section id="play" class="stage" hidden aria-live="polite">
+    <div id="cd" class="cdnum" hidden></div>
+    <div class="bombwrap">
+      <div class="floor" aria-hidden="true"></div>
+      <div class="ring" id="ring"></div>
+      <div class="bomb3d">
+        <svg id="bomb" viewBox="0 0 200 200" aria-hidden="true">
+          <defs>
+            <radialGradient id="bBody" cx="34%" cy="28%" r="80%"><stop offset="0" stop-color="#6b7280"/><stop offset=".45" stop-color="#1f2937"/><stop offset="1" stop-color="#030712"/></radialGradient>
+            <linearGradient id="bNeck" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9ca3af"/><stop offset=".5" stop-color="#e5e7eb"/><stop offset="1" stop-color="#4b5563"/></linearGradient>
+            <radialGradient id="bSpark" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff7ed"/><stop offset=".4" stop-color="#fdba74"/><stop offset="1" stop-color="#f97316" stop-opacity="0"/></radialGradient>
+          </defs>
+          <rect x="86" y="46" width="28" height="24" rx="5" fill="url(#bNeck)"/>
+          <rect x="79" y="38" width="42" height="10" rx="4" fill="#4b5563"/>
+          <circle cx="100" cy="118" r="70" fill="url(#bBody)" stroke="#374151" stroke-width="2"/>
+          <ellipse cx="72" cy="92" rx="22" ry="12" fill="#ffffff" opacity=".2" transform="rotate(-30 72 92)"/>
+          <path d="M114 40 C 140 14, 168 26, 160 56" fill="none" stroke="#a16207" stroke-width="5" stroke-linecap="round"/>
+          <path d="M114 40 C 140 14, 168 26, 160 56" fill="none" stroke="#fde68a" stroke-width="1.6" stroke-dasharray="4 6" opacity=".8"/>
+          <circle class="spark" cx="160" cy="56" r="16" fill="url(#bSpark)"/>
+          <circle cx="160" cy="56" r="4" fill="#fff7ed"/>
+        </svg>
+      </div>
+      <div class="parts" id="parts"></div>
+    </div>
+    <div class="holdernum" id="holderNum"></div>
+    <div class="holder" id="holder"></div>
+    <div class="hint">폭탄은 자동으로 넘어갑니다. 누가 들고 있는지 잘 보세요.</div>
+  </section>
+
+  <section id="result" class="panel" hidden aria-live="assertive">
+    <div class="holder" id="resultText"></div>
+    <div class="hint" id="resultDetail"></div>
+    <div class="row" style="justify-content:center">
+      <button type="button" id="next" hidden>다음 라운드</button>
+      <button type="button" id="again" hidden>다시 하기</button>
+      <button type="button" class="ghost" id="back">설정으로</button>
+    </div>
+  </section>
+
+  <div class="hint"><a href="../" style="color:inherit">← 미니게임 목록</a></div>
+</main>
+
+<script id="logic">
+/* 순수 로직. DOM을 쓰지 않는다. 결과는 여기서 시작 시 한 번에 확정한다. */
+var BombLogic = (function () {
+  var MIN_MS = 5000, STEP_MS = 100, SLOTS = 551;        /* 전체 폭발 시간 5.0~60.0초, 0.1초 단위 */
+  var HOLD_MIN_MS = 500, HOLD_STEP_MS = 100, HOLD_SLOTS = 16; /* 개인 보유 시간 0.5~2.0초, 0.1초 단위 */
+  /* rand(): 0 ~ 2^32-1 정수. 운영에서는 crypto.getRandomValues. */
+  function uniformInt(n, rand) {
+    var limit = Math.floor(4294967296 / n) * n;         /* 거부 샘플링: 모듈로 편향 제거 */
+    for (;;) { var v = rand(); if (v < limit) return v % n; }
+  }
+  function drawTimerMs(rand) { return MIN_MS + STEP_MS * uniformInt(SLOTS, rand); }
+  function drawHoldMs(rand) { return HOLD_MIN_MS + HOLD_STEP_MS * uniformInt(HOLD_SLOTS, rand); }
+  function randomStarter(aliveIdx, rand) { return aliveIdx[uniformInt(aliveIdx.length, rand)]; }
+
+  /* 한 라운드의 전 과정을 미리 확정한다.
+     aliveIdx: 생존 참가자 인덱스(입력 순서). 반환값:
+       T: 전체 폭발 시각(ms), starter: 시작자,
+       passes: [{t, holder}] 전달 시각표 (첫 항목은 t=0),
+       loser: 폭발 시점의 보유자.
+     개인 보유 시간은 모든 참가자에게 같은 분포로 뽑는다.
+     보유 시간이 끝나는 시각이 폭발 시각과 같으면 폭발을 우선한다. */
+  function buildSchedule(aliveIdx, rand) {
+    var T = drawTimerMs(rand);
+    var starter = randomStarter(aliveIdx, rand);
+    var m = aliveIdx.length;
+    var pos = aliveIdx.indexOf(starter);
+    var t = 0, passes = [{ t: 0, holder: aliveIdx[pos] }];
+    for (;;) {
+      var end = t + drawHoldMs(rand);
+      if (end >= T) break;                               /* 폭발 우선 */
+      t = end;
+      pos = (pos + 1) % m;                               /* 생존자 순환 */
+      passes.push({ t: t, holder: aliveIdx[pos] });
+    }
+    return { T: T, starter: starter, passes: passes, loser: aliveIdx[pos] };
+  }
+  /* 경과 시간(ms)에 해당하는 보유자 (표시용). 결과와 무관하게 시각표에서만 읽는다. */
+  function holderAt(schedule, elapsedMs) {
+    var h = schedule.passes[0].holder;
+    for (var i = 0; i < schedule.passes.length; i++) {
+      if (schedule.passes[i].t <= elapsedMs) h = schedule.passes[i].holder; else break;
+    }
+    return h;
+  }
+  return { MIN_MS: MIN_MS, STEP_MS: STEP_MS, SLOTS: SLOTS, HOLD_MIN_MS: HOLD_MIN_MS,
+           HOLD_STEP_MS: HOLD_STEP_MS, HOLD_SLOTS: HOLD_SLOTS, uniformInt: uniformInt,
+           drawTimerMs: drawTimerMs, drawHoldMs: drawHoldMs, randomStarter: randomStarter,
+           buildSchedule: buildSchedule, holderAt: holderAt };
+})();
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var MIN_P = 2, MAX_P = 8, MAX_NAME = 12;
+  var hasCrypto = !!(window.crypto && window.crypto.getRandomValues);
+  var rand = function () { var a = new Uint32Array(1); window.crypto.getRandomValues(a); return a[0]; };
+
+  var names = ['', ''];
+  var G = null;
+  var audioCtx = null;
+
+  function show(which) { ['setup', 'play', 'result'].forEach(function (k) { $(k).hidden = (k !== which); }); }
+
+  function renderNames() {
+    var box = $('names'); box.textContent = '';
+    names.forEach(function (v, i) {
+      var card = document.createElement('div'); card.className = 'pcard';
+      var badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = String(i + 1);
+      var inp = document.createElement('input');
+      inp.type = 'text'; inp.maxLength = MAX_NAME; inp.value = v; inp.placeholder = '참가자 ' + (i + 1);
+      inp.setAttribute('aria-label', '참가자 ' + (i + 1) + ' 이름');
+      inp.addEventListener('input', function () { names[i] = inp.value; });
+      card.appendChild(badge); card.appendChild(inp); box.appendChild(card);
+    });
+    $('addP').disabled = names.length >= MAX_P;
+    $('delP').disabled = names.length <= MIN_P;
+    $('countLabel').textContent = '현재 ' + names.length + '명 (2~8명)';
+  }
+
+  function beep(freq, sec) {
+    if (!G || !G.opts.sound) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = freq; g.gain.value = 0.05;
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + sec);
+    } catch (e) { /* 소리는 선택 기능 */ }
+  }
+  function vib(p) {
+    if (G && G.opts.vib && navigator.vibrate) { try { navigator.vibrate(p); } catch (e) { } }
+  }
+  function stopTimer() { if (G && G.timerId) { clearInterval(G.timerId); G.timerId = 0; } }
+  function clearParts() { $('parts').textContent = ''; }
+  /* 폭발 파편: 각도는 인덱스로 결정 (난수 미사용) */
+  function burst(n) {
+    var box = $('parts'); clearParts();
+    var f = document.createElement('span'); f.className = 'flash'; box.appendChild(f);
+    for (var i = 0; i < n; i++) {
+      var s = document.createElement('span'); s.className = 'spark-p';
+      s.style.setProperty('--a', (i * 360 / n) + 'deg');
+      box.appendChild(s);
+    }
+    /* 연기: 고정 배치(인덱스 기반), 6개 덩어리가 시차를 두고 위로 피어오름 */
+    for (var k = 0; k < 6; k++) {
+      var p = document.createElement('span'); p.className = 'puff';
+      p.style.setProperty('--x', ((k - 2.5) * 26) + 'px');
+      p.style.setProperty('--y', (-10 - (k % 3) * 14) + 'px');
+      p.style.setProperty('--s', (64 + (k % 3) * 22) + 'px');
+      p.style.animationDelay = (k * 0.09) + 's';
+      box.appendChild(p);
+    }
+    var r = $('ring'); r.classList.remove('go'); void r.offsetWidth; r.classList.add('go');
+  }
+
+  function startGame() {
+    if (!hasCrypto) { $('cryptoWarn').hidden = false; return; }
+    G = { players: [], alive: [], roundId: 0, round: null, elim: [], opts: {
+      sound: $('optSound').checked, vib: $('optVib').checked, multi: $('optMulti').checked }, timerId: 0, lastHolder: -1, counting: false };
+    G.players = names.map(function (v, i) { return v.trim() || ('참가자 ' + (i + 1)); });
+    G.alive = G.players.map(function () { return true; });
+    beep(440, 0.08);
+    beginRound();
+  }
+
+  /* 3-2-1 카운트다운. 카운트다운 동안에는 게임 시간을 쓰지 않는다. */
+  function setCd(t) {
+    var cd = $('cd'); cd.textContent = t;
+    cd.classList.remove('tick'); void cd.offsetWidth; cd.classList.add('tick');
+  }
+
+  function beginRound() {
+    if (!G || G.counting) return;
+    G.counting = true; stopTimer();
+    var token = G;
+    show('play');
+    $('play').classList.remove('boom'); $('bomb').classList.remove('boom'); clearParts();
+    $('holder').textContent = ''; $('holderNum').textContent = '';
+    var steps = ['3', '2', '1'], i = 0, cd = $('cd');
+    cd.hidden = false; setCd(steps[0]);
+    setTimeout(function step() {
+      if (G !== token) return;
+      i += 1;
+      if (i < steps.length) { setCd(steps[i]); setTimeout(step, 900); return; }
+      cd.hidden = true; G.counting = false; startRound();
+    }, 900);
+  }
+
+  function startRound() {
+    stopTimer();
+    var aliveIdx = [];
+    G.alive.forEach(function (a, i) { if (a) aliveIdx.push(i); });
+    G.roundId += 1;
+    var my = G.roundId;
+    /* 결과 확정: 시각표와 패배자를 시작 시 한 번에 정한다. */
+    G.round = { id: my, start: performance.now(), schedule: BombLogic.buildSchedule(aliveIdx, rand), done: false };
+    G.lastHolder = -1;
+    G.state = 'RUNNING';
+    show('play');
+    G.timerId = setInterval(function () { if (G && G.round && G.round.id === my) sync(); }, 100);
+    sync();
+  }
+
+  /* 화면은 시각표를 읽기만 한다. 애니메이션 지연은 결과에 영향이 없다. */
+  function sync() {
+    if (!G || !G.round || G.round.done || G.state !== 'RUNNING') return;
+    var r = G.round, elapsed = performance.now() - r.start;
+    if (elapsed >= r.schedule.T) { finishRound(); return; }
+    var h = BombLogic.holderAt(r.schedule, elapsed);
+    if (h !== G.lastHolder) { setHolder(h, G.lastHolder !== -1); }
+  }
+
+  function setHolder(h, passed) {
+    G.lastHolder = h;
+    var nm = $('holder');
+    nm.textContent = G.players[h];
+    nm.classList.remove('swap'); void nm.offsetWidth; nm.classList.add('swap');
+    $('holderNum').textContent = 'No. ' + (h + 1);
+    var b = $('bomb'); b.classList.add('hand');
+    setTimeout(function () { b.classList.remove('hand'); }, 300);
+    if (passed) { var ring = $('ring'); ring.classList.remove('go'); void ring.offsetWidth; ring.classList.add('go'); }
+    beep(660, 0.05); vib(15);
+  }
+
+  function finishRound() {
+    var r = G.round;
+    if (r.done) return;
+    r.done = true;
+    stopTimer();
+    var loser = r.schedule.loser;
+    G.state = 'EXPLODED';
+    beep(150, 0.4); vib([60, 40, 120]);
+    $('play').classList.add('boom'); $('bomb').classList.add('boom'); burst(14);
+    $('holderNum').textContent = '💥'; $('holder').textContent = G.players[loser];
+    if (G.opts.multi) { G.alive[loser] = false; G.elim.push(loser); }
+    G.lastLoser = loser;
+    var remaining = G.alive.filter(Boolean).length;
+    if (G.opts.multi && remaining >= 2) {
+      G.state = 'BETWEEN';
+    } else {
+      G.state = 'RESULT';
+      G.finalLoser = loser;
+      G.winner = G.opts.multi ? G.alive.indexOf(true) : -1;
+    }
+    var token = G;
+    /* 폭발 연출 후 결과 카드 등장 (표시 지연만, 결과는 이미 확정) */
+    setTimeout(function () { if (G === token) render(); }, 700);
+  }
+
+  function render() {
+    if (!G) return;
+    var box = $('result');
+    if (G.state === 'BETWEEN') {
+      box.classList.add('boom'); show('result');
+      $('resultText').textContent = '💥 ' + G.players[G.lastLoser] + ' 탈락';
+      $('resultDetail').textContent = '남은 ' + G.alive.filter(Boolean).length + '명이 다음 라운드를 진행합니다.';
+      $('next').hidden = false; $('again').hidden = true;
+      return;
+    }
+    if (G.state === 'RESULT') {
+      box.classList.add('boom'); show('result');
+      $('next').hidden = true; $('again').hidden = false;
+      if (G.opts.multi) {
+        $('resultText').textContent = '💥 최종 패배: ' + G.players[G.finalLoser];
+        $('resultDetail').textContent = '우승: ' + G.players[G.winner] + ' · 탈락 순서: ' +
+          G.elim.map(function (i) { return G.players[i]; }).join(' → ');
+      } else {
+        $('resultText').textContent = '💥 ' + G.players[G.finalLoser] + ' 폭발';
+        $('resultDetail').textContent = '폭탄을 들고 있던 사람이 집니다.';
+      }
+    }
+  }
+
+  $('addP').addEventListener('click', function () { if (names.length < MAX_P) { names.push(''); renderNames(); } });
+  $('delP').addEventListener('click', function () { if (names.length > MIN_P) { names.pop(); renderNames(); } });
+  $('start').addEventListener('click', startGame);
+  $('next').addEventListener('click', function () { if (G && G.state === 'BETWEEN') beginRound(); });
+  $('again').addEventListener('click', function () {
+    if (!G) return;
+    G.alive = G.players.map(function () { return true; }); G.elim = [];
+    beginRound();
+  });
+  $('back').addEventListener('click', function () {
+    stopTimer(); G = null;
+    $('result').classList.remove('boom'); $('play').classList.remove('boom'); clearParts();
+    show('setup');
+  });
+  /* 화면 복귀 시 시각표에 맞춰 즉시 동기화 (백그라운드 중 지난 시각도 반영) */
+  document.addEventListener('visibilitychange', function () { sync(); });
+  window.addEventListener('pageshow', function () { sync(); });
+
+  renderNames();
+  show('setup');
+})();
+</script>
+</body>
+</html>
