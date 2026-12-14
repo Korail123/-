@@ -1875,19 +1875,29 @@ function onOpen() {
   $('#lobby').classList.remove('on'); autoEnter();   /* 입장 화면 없이 바로 대기실로 들어감 */
   $('#onlDev').style.display = window.LIAR_AUTH || !ON_LOCAL ? 'none' : '';
   try { $('#onNick').value = localStorage.getItem('liar_nick') || ''; } catch (e) { }
-  $('#onlOut').style.display = ''; $('#onlIn').style.display = 'none';
+  $('#onlOut').style.display = 'none';   /* 입장 화면은 쓰지 않음: 들어가면 바로 대기실 */
   $('#onBack').style.display = 'none'; $('#onToApp').style.display = window.LIAR_CLOSE ? '' : 'none';   /* KK-03: 첫 화면이 대기실이라 연습은 여기서 */
 }
 /* 라이어 키자마자 바로 대기실: 저장된 닉네임(없으면 자동 닉네임)으로 빠른 참가, 실패하면 입장 화면으로 되돌림 */
 async function autoEnter() {
-  const n = onNet(); if (!n) { $('#onl').classList.add('on'); return; }
-  let nick = ''; try { nick = (localStorage.getItem('liar_nick') || '').trim(); } catch (e) { }
-  if (!nick) nick = '손님' + (100 + Math.floor(Math.random() * 900));
-  $('#onNick').value = nick; try { localStorage.setItem('liar_nick', nick); } catch (e) { }
-  let r = await onDo(() => n.quick(nick));
-  if (r && r.errorCode === 'NO_CANDIDATE') r = await onDo(() => n.createRoom(nick, { hint: [15, 25, 40].includes(opt.hint) ? opt.hint : 25 }));
-  if (r && r.success) { $('#onl').classList.remove('on'); await onEnter(r); return; }
-  $('#onl').classList.add('on');   /* 실패하면 입장 화면으로 되돌려 다시 시도할 수 있게 */
+  const n = onNet(); if (!n) { toast('온라인 서버 설정이 없어요.'); return; }
+  if (ON.entering || G.online) return; ON.entering = true;
+  try {
+    let nick = ''; try { nick = (localStorage.getItem('liar_nick') || '').trim(); } catch (e) { }
+    if (!nick) nick = '손님' + (100 + Math.floor(Math.random() * 900));
+    for (let i = 0; i < 20 && !G.online; i++) {
+      $('#onNick').value = nick; try { localStorage.setItem('liar_nick', nick); } catch (e) { }
+      let r = await onDo(() => n.quick(nick));
+      if (r && r.errorCode === 'NO_CANDIDATE') r = await onDo(() => n.createRoom(nick, { hint: [15, 25, 40].includes(opt.hint) ? opt.hint : 25 }));
+      if (r && r.success) { await onEnter(r); return; }
+      const code = r && r.errorCode;
+      if (code === 'AUTH') return;   /* 로그인 안내는 onAuth가 띄움 */
+      if (code === 'NICK_TAKEN') { nick = nick.replace(/\d{3}$/, '').slice(0, 9) + (100 + Math.floor(Math.random() * 900)); continue; }
+      if (i === 0) toast('대기실에 들어가는 중…');
+      await new Promise(res => setTimeout(res, Math.min(Math.max((r && r.retryMs) || 1500, 800), 5000)));   /* 3초 대기·과다 요청 제한이면 기다렸다 다시 */
+    }
+    if (!G.online) toast('대기실에 들어가지 못했어요. 잠시 뒤 다시 열어 주세요.');
+  } finally { ON.entering = false; }
 }
 function onNick() { const n = $('#onNick').value.trim(); try { localStorage.setItem('liar_nick', n); } catch (e) { } return n; }
 async function onEnter(r) {
@@ -1924,13 +1934,16 @@ async function onLeave() {
   toLobby(); lobbySeat();
   if (window.LIAR_AUTH) onOpen();   // 방을 나가면 다시 온라인 대기실로
 }
+function onPendLook(v) { if (!ON.pendCh || !v || !v.players || !v.me) return; const p = v.players.find(x => x.seat === v.me.seat); if (p) p.look = { v: 2, ch: ON.pendCh }; }
 $('#onK').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled || !ON.net) return; const ch = b.dataset.v, prev = opt.ch;
   const paint = c => { opt.ch = c; try { localStorage.setItem('liar_ch', c); } catch (er) { } $('#oK').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.v === c)); };
-  paint(ch);   /* 선택을 먼저 화면에 반영하고, 서버가 실패하면 되돌림 */
+  const redraw = () => { onPendLook(ON.view); if (ON.view && ON.view.room) onRoomPanel(ON.view); };
+  paint(ch); ON.pendCh = ch; redraw();   /* 선택을 바로 대기실에 그리고, 서버가 실패하면 되돌림 */
   const r = await onDo(() => ON.net.avatarSet({ v: 2, ch }));
-  if (r && r.success && r.look && r.look.ch === ch) return;
-  paint(prev);
+  ON.pendCh = null;
+  if (r && r.success && r.look && r.look.ch === ch) { ON.pendCh = ch; setTimeout(() => { if (ON.pendCh === ch) ON.pendCh = null; }, 3000); return; }
+  paint(prev); if (ON.view && ON.view.players) { const me = ON.view.players.find(x => ON.view.me && x.seat === ON.view.me.seat); if (me) me.look = { v: 2, ch: prev }; } redraw();
   if (r && r.success) toast('서버 업데이트 전이라 아직 저장되지 않아요. 지금은 자리 순서로 정해져요.');
 });
 /* Fable K-02: 서버(KK 함수) 적용 전에는 온라인 캐릭터 고르기를 숨김 — 예전 서버가 외형을 덮어쓰지 않게. 서버 적용 후 true */
@@ -1988,6 +2001,7 @@ const live = s => { const r = ON.view && ON.view.round; return r && (r.gone || [
 const nameOf = s => { const p = bySeat(s); return p ? (p.me ? '나' : p.name) : s + '번'; };
 
 function onRoomPanel(v) {
+  ON.chOf = onRandLooks(v.room && v.room.code || '', v.players);   /* 고른 캐릭터를 대기실에 바로 반영 */
   $('#onlOut').style.display = 'none'; $('#onlIn').style.display = '';
   $('#onCodeShow').textContent = v.room.code;
   const ul = $('#onList'); ul.innerHTML = '';
@@ -2016,6 +2030,7 @@ function onRoomPanel(v) {
 }
 
 function onApply(v) {
+  onPendLook(v);   /* 고른 캐릭터가 서버에 저장되기 전 상태 조회가 옛 캐릭터로 되돌리지 않게 */
   if (!G.online || !v.room) return;
   ON.view = v; ON.me = v.me.seat; ON.host = v.me.host;
   onLayout(v);
@@ -2196,7 +2211,7 @@ $('#rulesClose').addEventListener('click', () => $('#rules').classList.remove('o
   setInterval(() => { if (!$('#onl').classList.contains('on')) return; sp.style.opacity = 0; setTimeout(() => { ti = (ti + 1) % TIPS.length; sp.textContent = TIPS[ti]; sp.style.opacity = 1; }, 400); }, 4500); }
 /* LIAR-KK-03: 철도비서 안에서 열면 연습 설정 대신 온라인 대기실(방 만들기·코드로 들어가기)로 바로 들어옴 */
 if (window.LIAR_AUTH && onCfg()) onOpen();
-if (ON_LOCAL && !window.LIAR_AUTH) { window.__ON = ON; window.__pick = s => pick(bySeat(s)); }   // 로컬 자동 시험 전용
+if (ON_LOCAL && !window.LIAR_AUTH) { window.__ON = ON; window.__pick = s => pick(bySeat(s)); window.__room = onRoomPanel; window.__pend = onPendLook; window.__auto = autoEnter; }   // 로컬 자동 시험 전용
 
 /* LIAR-GAMECENTER/G3: 빠른 참가. 서버 quick 연산이 운영에 올라가기 전까지 false (버튼 숨김). */
 const QUICK_JOIN = true;
