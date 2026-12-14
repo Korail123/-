@@ -88,7 +88,7 @@
     disposeObj(C.root);
   }
   /* 얼굴 그림: 캐릭터 모델을 작은 화면에 한 번씩 그려 이미지로 저장(목록·카드·투표 버튼용) */
-  const THUMB = {};
+  const THUMB = {}, FULL = {};   /* FULL: 전신 그림(캐릭터 고르기용) */
   function makeThumbs() {
     try {
       const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(128, 128); r.setPixelRatio(1); r.outputEncoding = THREE.sRGBEncoding;
@@ -97,11 +97,20 @@
       CHARS.forEach(ch => {
         const A = make({ ch }, {}); sc.add(A.holder); A.mixer.update(.4); A.root.updateMatrixWorld(true); A.head.getWorldPosition(v);
         cam.position.set(v.x + .12, v.y + .22, v.z + 1.25); cam.lookAt(v.x, v.y + .2, v.z); r.render(sc, cam);
-        THUMB[ch] = r.domElement.toDataURL('image/png'); sc.remove(A.holder); dispose(A);
+        THUMB[ch] = r.domElement.toDataURL('image/png');
+        try {
+          const bx = new THREE.Box3().setFromObject(A.root), ctr = bx.getCenter(new THREE.Vector3()), sz = bx.getSize(new THREE.Vector3()), asp = 0.72, t = Math.tan(THREE.MathUtils.degToRad(14));
+          const dist = Math.max(sz.y * 0.56 / t, sz.x * 0.56 / (t * asp)) + sz.z / 2;
+          r.setSize(144, 200); cam.aspect = asp; cam.updateProjectionMatrix();
+          cam.position.set(ctr.x + dist * 0.12, ctr.y + sz.y * 0.05, ctr.z + dist); cam.lookAt(ctr.x, ctr.y, ctr.z); r.render(sc, cam);
+          FULL[ch] = r.domElement.toDataURL('image/png');
+          r.setSize(128, 128); cam.aspect = 1; cam.updateProjectionMatrix();
+        } catch (e) { }
+        sc.remove(A.holder); dispose(A);
       });
       r.dispose(); if (r.forceContextLoss) r.forceContextLoss();
     } catch (e) { }
     return THUMB;
   }
-  window.LiarAvatar = { CHARS, NAMES, THUMB, makeThumbs, clean, defaults, randomLook, order, loadAssets, make, apply, after, tick, play, dispose, PAL: {}, PRESETS: {} };
+  window.LiarAvatar = { CHARS, NAMES, THUMB, FULL, makeThumbs, clean, defaults, randomLook, order, loadAssets, make, apply, after, tick, play, dispose, PAL: {}, PRESETS: {} };
 })();

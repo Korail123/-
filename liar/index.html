@@ -442,6 +442,7 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
 /* 가운데 원: 칸 폭을 넘지 않게 */
 #onlIn .seatGrid::before,#onlIn #onMemo{width:100%!important;max-width:108px;height:auto!important;aspect-ratio:1/1;box-sizing:border-box}
 #onlIn #onMemo{font-size:12px!important}#onlIn #onMemo b{font-size:20px!important}
+#onlIn #onKRow .seg button img.full{width:76px!important;height:104px!important;border-radius:12px!important;object-fit:contain;background:radial-gradient(ellipse at 50% 70%,#4a3020,#1a100a)}
 </style>
 <div id="cr">
   <div id="crTop"><button class="tb" id="crClose">닫기</button><h2>캐릭터 만들기</h2><button class="tb" id="crReset">초기화</button><button class="tb save" id="crSave">저장</button></div>
@@ -483,6 +484,7 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
     window.LIAR_NET = { url: P.SUPABASE_URL, anonKey: P.SUPABASE_KEY };
     window.LIAR_AUTH = function () { try { var u = P.getCurrentUser() || {}; return u.employeeId && u.token ? { employeeId: String(u.employeeId), token: String(u.token) } : null; } catch (e) { return null; } };
     window.LIAR_NAME = function () { try { var u = P.getCurrentUser() || {}; return u.employeeId && u.token ? String(u.name || '').trim() : ''; } catch (e) { return ''; } };   /* 닉네임 = 철도비서 사원명 */
+    window.LIAR_TO_MG = function () { try { if (typeof P.openMiniGame === 'function') P.openMiniGame(); if (typeof P.closeLiarGame === 'function') P.closeLiarGame(); } catch (e) { } };   /* 방 나가기 → 철도비서 미니게임 */
     window.LIAR_CLOSE = function () { try { if (typeof P.closeLiarGame === 'function') P.closeLiarGame(); } catch (e) { } };
   } catch (e) { }
 })();</script>
@@ -1932,7 +1934,12 @@ async function onSyncChar(v) {
 }
 $('#onJoin').addEventListener('click', async () => { LiarAudio.unlock(); const n = onNet(); if (!n) return; await onEnter(await onDo(() => n.joinRoom($('#onCode').value.trim(), onNick()))); });
 $('#onStart').addEventListener('click', () => { LiarAudio.unlock(); onDo(() => ON.net.startRound()); });
-$('#onBack').addEventListener('click', () => G.online ? onLeave() : ($('#onl').classList.remove('on'), $('#lobby').classList.add('on')));
+async function onExitToMg() {   /* 방에서 나간 뒤 철도비서 미니게임 화면으로 */
+  if (ON.exiting) return; ON.exiting = true; clearTimeout(ON.resT); LiarAudio.stopAll();
+  try { if (ON.net) await Promise.race([ON.net.leave(), new Promise(r => setTimeout(r, 2500))]); } catch (e) { }
+  window.LIAR_TO_MG();
+}
+$('#onBack').addEventListener('click', () => G.online ? (window.LIAR_TO_MG ? onExitToMg() : onLeave()) : ($('#onl').classList.remove('on'), $('#lobby').classList.add('on')));
 seg('#onHint', v => { if (ON.host) onDo(() => ON.net.settings({ hint: +v })); });
 seg('#onRounds', v => { if (ON.host) onDo(() => ON.net.settings({ rounds: +v })); });
 seg('#onDisc', v => { if (ON.host) onDo(() => ON.net.settings({ discuss: +v })); });
@@ -2030,7 +2037,7 @@ function onRoomPanel(v) {
     const n = v.players.length; $('#onMemo').innerHTML = ''; const b = document.createElement('b'); b.textContent = `${n} / 5명`; $('#onMemo').append(b, document.createElement('br'), document.createTextNode(n < 3 ? '3명부터 시작' : '시작할 수 있어요')); }
   /* 캐릭터 고르기: 다른 사람이 쓰는 캐릭터는 못 고름 */
   const mine = ON.chOf && ON.chOf[v.me.seat], taken = new Set(v.players.filter(p => p.seat !== v.me.seat).map(p => ON.chOf && ON.chOf[p.seat]));
-  $('#onK').innerHTML = LiarAvatar.CHARS.map(c => `<button data-v="${c}" class="${c === mine ? 'on' : ''}" ${taken.has(c) ? 'disabled' : ''}>${LiarAvatar.THUMB[c] ? `<img alt="" src="${LiarAvatar.THUMB[c]}">` : ''}${LiarAvatar.NAMES[c]}</button>`).join('');
+  $('#onK').innerHTML = LiarAvatar.CHARS.map(c => `<button data-v="${c}" class="${c === mine ? 'on' : ''}" ${taken.has(c) ? 'disabled' : ''}>${(LiarAvatar.FULL[c] || LiarAvatar.THUMB[c]) ? `<img alt="" class="${LiarAvatar.FULL[c] ? 'full' : ''}" src="${LiarAvatar.FULL[c] || LiarAvatar.THUMB[c]}">` : ''}${LiarAvatar.NAMES[c]}</button>`).join('');
   $('#onKRow').style.display = !KK_SERVER || (v.round && v.round.phase !== 'done') ? 'none' : '';
   const hint = String(v.room.settings.hint);
   $('#onHint').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.v === hint); b.disabled = !ON.host; });
