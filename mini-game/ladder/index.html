@@ -3,65 +3,95 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kydU84/8ySzh+uJdSq4JGv+d5qG5RbWFJAbrMEvFHvU=' 'sha256-s8gTqvaWWhqPwjn2nv6ZMgD+qTNyckOQ+gjebItnDp8='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kydU84/8ySzh+uJdSq4JGv+d5qG5RbWFJAbrMEvFHvU=' 'sha256-gptaXrppXFa9Ek2l673Tm1Z6nuwTxv4MxmMOPlvIUn8='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>사다리타기 · 철도비서</title>
 <style>
-:root{--bg:#fff;--fg:#0f172a;--line:#1e3a8a;--accent:#2563eb;--sky:#38bdf8;--card:#f5f9ff;--win:#f59e0b;--r:16px;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#0b1220;--fg:#e2e8f0;--line:#93c5fd;--accent:#3b82f6;--card:#111a2e;--win:#fbbf24}}
+:root{--bg:#eef4ff;--fg:#0f172a;--sub:#475569;--panel:#ffffff;--line:#bfdbfe;--accent:#2563eb;--accent2:#38bdf8;--gold:#fbbf24;--r:20px;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#070d1c;--fg:#e2e8f0;--sub:#94a3b8;--panel:#0f1a31;--line:#1e3a8a;--accent:#3b82f6;--accent2:#67e8f9}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
 body{min-height:100vh;min-height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-main{max-width:460px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px}
-h1{font-size:20px;margin:4px 0}
-.card{background:var(--card);border:2px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:10px}
-button{min-height:44px;min-width:44px;border-radius:12px;border:2px solid var(--line);background:var(--accent);color:#fff;font-size:15px;padding:0 10px;font-weight:700;touch-action:manipulation;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-button.ghost{background:transparent;color:var(--fg)}
-button:disabled{opacity:.45;cursor:default}
-button.win{background:var(--win);color:#111;border-color:var(--win)}
-button:focus-visible,input:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
-input[type=text]{width:100%;min-height:44px;font-size:16px;padding:8px 10px;border-radius:12px;border:2px solid var(--line);background:transparent;color:var(--fg)}
+main{max-width:460px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand h1{font-size:22px;margin:0;letter-spacing:-.02em}
+.brand p{margin:2px 0 0;font-size:13px;color:var(--sub)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px}
+.hint{font-size:14px;color:var(--sub);text-align:center;line-height:1.5}
+.pcard{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:8px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:6px 8px;animation:enter .22s ease both}
+.badge{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff;font-weight:800;font-size:13px}
+.arrow{color:var(--sub);font-weight:800}
+.pcard input[type=text]{width:100%;min-width:0;min-height:44px;font-size:16px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--fg)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.pairs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.hint{font-size:14px;opacity:.85}
+button{min-height:44px;min-width:44px;border-radius:14px;border:0;background:var(--accent);color:#fff;font-size:15px;padding:0 14px;font-weight:800;touch-action:manipulation;cursor:pointer;transition:transform .12s ease,opacity .12s ease;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button:active{transform:scale(.97)}
+button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+button.primary{width:100%;min-height:52px;font-size:18px;box-shadow:0 6px 18px rgba(37,99,235,.35)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+.warn{color:#dc2626;font-weight:700;font-size:14px;text-align:center}
+/* 무대: 항상 어두운 아레나 */
+.stage{position:relative;overflow:hidden;border-radius:24px;background:radial-gradient(120% 70% at 50% 0%,#1e3a8a 0%,#0b1224 55%,#050914 100%);color:#f8fafc;padding:16px 12px;display:flex;flex-direction:column;gap:12px;border:1px solid #1e3a8a}
+.stage .row{justify-content:space-between}
+.stage .ghost{color:#e2e8f0;border-color:#334e8a}
 .cols{display:grid;width:100%}
 .cols>*{min-width:0;text-align:center}
-.nums{font-size:13px;font-weight:800}
-.bottom div{min-height:40px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;word-break:keep-all;overflow:hidden;padding:2px;border-radius:8px;background:var(--bg)}
-.pick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.nums{font-size:13px;font-weight:800;color:#93c5fd}
 svg.lad{width:100%;height:auto;display:block}
-svg .rail{stroke:var(--line);stroke-width:2;fill:none;stroke-linecap:round}
-svg .walk{stroke:var(--accent);stroke-width:4;fill:none;stroke-linecap:round;stroke-linejoin:round}
-svg .walk.win{stroke:var(--win)}
-.log{font-size:15px;min-height:24px;font-weight:700;text-align:center}
-@media (prefers-reduced-motion:reduce){svg .walk{transition:none!important}}
+svg .rail{stroke:#93c5fd;stroke-width:2;fill:none;stroke-linecap:round;opacity:.85}
+svg .walk{stroke:var(--accent2);stroke-width:4;fill:none;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 6px rgba(56,189,248,.7))}
+svg .walk.win{stroke:var(--gold);filter:drop-shadow(0 0 8px rgba(251,191,36,.8))}
+svg .dot{fill:#fff;filter:drop-shadow(0 0 6px #fff)}
+.bottom div{min-height:44px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;word-break:keep-all;overflow:hidden;padding:2px;border-radius:10px;background:rgba(15,23,42,.65);border:1px solid #1e3a8a}
+.bottom div.pending{opacity:0}
+.bottom div.flip{animation:flip .45s ease both}
+.bottom div.win{background:var(--gold);color:#111;border-color:var(--gold)}
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.picks button{min-height:50px;font-size:15px;background:rgba(15,23,42,.75);color:#e2e8f0;border:1px solid #1e3a8a}
+.picks button.done{opacity:.6}
+.picks button.win{background:var(--gold);color:#111;border-color:var(--gold);transform:scale(1.04)}
+.log{font-size:16px;min-height:28px;font-weight:800;text-align:center}
+.log.pop{animation:pop .35s ease both}
+.spot::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 50% at 50% 30%,rgba(251,191,36,.35),transparent 70%);pointer-events:none;animation:fade .6s ease both}
+#confetti{position:absolute;inset:0;pointer-events:none}
+#confetti span{position:absolute;left:50%;top:40%;width:8px;height:12px;margin:-6px;border-radius:2px;background:var(--gold);animation:conf .9s ease-out forwards;transform:rotate(var(--a))}
+@keyframes enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes flip{from{opacity:0;transform:rotateX(90deg)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes conf{0%{opacity:1;transform:rotate(var(--a)) translateY(0)}100%{opacity:0;transform:rotate(var(--a)) translateY(calc(-1 * var(--d)))}}
 [hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <main>
-  <h1>🪜 사다리타기</h1>
+  <header class="brand">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><g stroke="#60a5fa" stroke-width="3" stroke-linecap="round"><line x1="12" y1="6" x2="12" y2="34"/><line x1="28" y1="6" x2="28" y2="34"/><line x1="12" y1="18" x2="28" y2="18"/><line x1="12" y1="28" x2="28" y2="28"/></g><path d="M12 6 L12 18 L28 18 L28 28 L12 28" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <div><h1>사다리타기</h1><p>2~8명 · 이름마다 결과 칸을 하나씩</p></div>
+  </header>
 
-  <section id="setup" class="card" aria-labelledby="setupTitle">
-    <div id="setupTitle" class="hint">2~8명. 이름과 결과 칸의 개수는 항상 같습니다. 빈 칸은 기본값으로 채웁니다.</div>
+  <section id="setup" class="panel" aria-labelledby="setupTitle">
+    <div id="setupTitle" class="hint">이름과 결과 칸의 개수는 항상 같습니다. 빈 칸은 기본값으로 채웁니다.</div>
     <div class="row">
       <button type="button" class="ghost" id="addP">+ 추가</button>
       <button type="button" class="ghost" id="delP">- 삭제</button>
     </div>
-    <div id="pairs" class="pairs"></div>
-    <div id="cryptoWarn" class="hint" hidden>이 기기에서는 안전한 난수를 쓸 수 없어 사다리를 만들 수 없습니다.</div>
-    <button type="button" id="make">사다리 만들기</button>
+    <div id="pairs" class="names"></div>
+    <div id="cryptoWarn" class="warn" hidden>이 기기에서는 안전한 난수를 쓸 수 없어 사다리를 만들 수 없습니다.</div>
+    <button type="button" id="make" class="primary">사다리 만들기</button>
   </section>
 
-  <section id="play" class="card" hidden>
-    <div class="row" style="justify-content:space-between">
+  <section id="play" class="stage" hidden>
+    <div id="confetti" aria-hidden="true"></div>
+    <div class="row">
       <button type="button" class="ghost" id="reshuffle">다시 만들기</button>
       <button type="button" class="ghost" id="backSetup">설정으로</button>
     </div>
     <div id="topNums" class="cols nums" aria-hidden="true"></div>
     <svg id="lad" class="lad" role="img" aria-label="사다리 그림"></svg>
     <div id="bottomRes" class="cols bottom" aria-hidden="true"></div>
-    <div class="hint" id="hint">아래 이름 카드를 누르면 그 사람의 경로만 보여 줍니다.</div>
-    <div id="picks" class="pick"></div>
+    <div class="hint" id="hint" style="color:#cbd5e1">아래 이름 카드를 누르면 그 사람의 경로만 보여 줍니다.</div>
+    <div id="picks" class="picks"></div>
     <div class="log" id="log" aria-live="polite"></div>
   </section>
 
@@ -137,13 +167,13 @@ var LadderLogic = (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var SVGNS = 'http://www.w3.org/2000/svg';
-  var MIN_P = 2, MAX_P = 8, MAX_NAME = 12, COL = 48, ROW = 26;
+  var MIN_P = 2, MAX_P = 8, MAX_NAME = 12, COL = 48, ROW = 26, REVEAL_MS = 1800;
   var hasCrypto = !!(window.crypto && window.crypto.getRandomValues);
   var rand = function () { var a = new Uint32Array(1); window.crypto.getRandomValues(a); return a[0]; };
   var DEFAULT_RESULT = '꽝', COFFEE = '커피 쏘기';
 
   var setup = { names: ['', ''], results: [COFFEE, DEFAULT_RESULT] };
-  var L = null;   /* 진행 상태 (메모리만): { n, names, ladder, revealed[], winStart } */
+  var L = null;
   var uid = 0;
 
   function show(which) { ['setup', 'play'].forEach(function (k) { $(k).hidden = (k !== which); }); }
@@ -151,15 +181,19 @@ var LadderLogic = (function () {
   function renderSetup() {
     var box = $('pairs'); box.textContent = '';
     setup.names.forEach(function (v, i) {
+      var row = document.createElement('div'); row.className = 'pcard';
+      var badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = String(i + 1);
       var a = document.createElement('input');
       a.type = 'text'; a.maxLength = MAX_NAME; a.value = v; a.placeholder = '참가자 ' + (i + 1);
       a.setAttribute('aria-label', '참가자 ' + (i + 1) + ' 이름');
       a.addEventListener('input', function () { setup.names[i] = a.value; });
+      var arrow = document.createElement('span'); arrow.className = 'arrow'; arrow.textContent = '→'; arrow.setAttribute('aria-hidden', 'true');
       var b = document.createElement('input');
       b.type = 'text'; b.maxLength = MAX_NAME; b.value = setup.results[i]; b.placeholder = '결과 ' + (i + 1);
       b.setAttribute('aria-label', '결과 칸 ' + (i + 1));
       b.addEventListener('input', function () { setup.results[i] = b.value; });
-      box.appendChild(a); box.appendChild(b);
+      row.appendChild(badge); row.appendChild(a); row.appendChild(arrow); row.appendChild(b);
+      box.appendChild(row);
     });
     $('addP').disabled = setup.names.length >= MAX_P;
     $('delP').disabled = setup.names.length <= MIN_P;
@@ -173,9 +207,10 @@ var LadderLogic = (function () {
     var results = setup.results.map(function (v, i) {
       return { id: 'r' + (++uid), label: v.trim() || DEFAULT_RESULT, win: i === 0 };  /* 커피 칸은 고유 ID로 구분 */
     });
-    L = { n: n, names: names, ladder: null, revealed: [], winStart: -1 };
+    L = { n: n, names: names, ladder: null, revealed: [], winStart: -1, walkLayer: null };
     try { L.ladder = LadderLogic.generate(n, results, rand); }
     catch (e) { $('log').textContent = '사다리를 만들지 못했습니다. 다시 눌러 주세요.'; show('play'); return; }
+    $('play').classList.remove('spot'); $('confetti').textContent = '';
     show('play');
     drawAll();
   }
@@ -190,12 +225,8 @@ var LadderLogic = (function () {
 
   function drawAll() {
     var n = L.n, R = L.ladder.rungs.length;
-    /* 위쪽: 번호만 표시 */
     var nums = $('topNums'); nums.textContent = ''; nums.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
-    for (var k = 0; k < n; k++) {
-      var t = document.createElement('div'); t.textContent = String(k + 1); nums.appendChild(t);
-    }
-    /* 사다리 그림 */
+    for (var k = 0; k < n; k++) { var t = document.createElement('div'); t.textContent = String(k + 1); nums.appendChild(t); }
     var svg = $('lad'); while (svg.firstChild) svg.removeChild(svg.firstChild);
     var W = n * COL, H = R * ROW;
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
@@ -205,10 +236,8 @@ var LadderLogic = (function () {
     });
     L.walkLayer = el('g', {});
     svg.appendChild(L.walkLayer);
-    /* 아래쪽: 공개 전에는 ? */
     var bot = $('bottomRes'); bot.textContent = ''; bot.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
     for (var d = 0; d < n; d++) { var b = document.createElement('div'); b.textContent = '?'; bot.appendChild(b); }
-    /* 이름 카드 (2열) */
     var picks = $('picks'); picks.textContent = '';
     L.names.forEach(function (name, i) {
       var btn = document.createElement('button');
@@ -229,8 +258,10 @@ var LadderLogic = (function () {
     return { pts: pts, end: tr.end };
   }
 
+  /* 경로 그리기는 시각 효과다. 결과(assign, end)는 공개 전에 이미 확정되어 있다. */
   function reveal(start) {
     if (!L || L.revealed[start]) return;
+    var tok = L;
     var info = pathPoints(start);
     var d = info.pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0] + ' ' + p[1]; }).join(' ');
     var result = L.ladder.assign[info.end];
@@ -241,20 +272,52 @@ var LadderLogic = (function () {
     try { len = p.getTotalLength(); } catch (e) { }
     p.style.strokeDasharray = String(len);
     p.style.strokeDashoffset = String(len);
-    p.style.transition = 'stroke-dashoffset .6s ease';
+    p.style.transition = 'stroke-dashoffset ' + REVEAL_MS + 'ms ease-in-out';
     requestAnimationFrame(function () { p.style.strokeDashoffset = '0'; });
+    /* 이동하는 빛의 점 */
+    var dot = el('circle', { r: 5, class: 'dot' });
+    var mv = el('animateMotion', { dur: (REVEAL_MS / 1000) + 's', fill: 'freeze', path: d });
+    dot.appendChild(mv); L.walkLayer.appendChild(dot);
 
     L.revealed[start] = true;
-    $('bottomRes').children[info.end].textContent = result.label;
     var card = $('picks').children[start];
-    card.disabled = true;
+    card.disabled = true; card.classList.add('done');
     card.textContent = (start + 1) + '. ' + L.names[start] + ' → ' + result.label;
     if (isWin) { L.winStart = start; card.classList.add('win'); }
-    $('log').textContent = L.names[start] + ' → ' + result.label;
+
+    var cell = $('bottomRes').children[info.end];
+    cell.textContent = result.label; cell.classList.add('pending');
+    setTimeout(function () {
+      if (L !== tok) return;
+      cell.classList.remove('pending'); cell.classList.add('flip');
+      if (isWin) cell.classList.add('win');
+    }, REVEAL_MS);
+    setTimeout(function () {
+      if (L !== tok) return;
+      var lg = $('log');
+      lg.textContent = L.names[start] + ' → ' + result.label;
+      lg.classList.remove('pop'); void lg.offsetWidth; lg.classList.add('pop');
+    }, REVEAL_MS);
 
     if (L.revealed.filter(Boolean).length === L.n) {
       $('hint').textContent = '모두 공개했습니다.';
-      if (L.winStart >= 0) $('log').textContent = '🏆 ' + L.names[L.winStart] + ' → ' + COFFEE;
+      setTimeout(function () {
+        if (L !== tok || L.winStart < 0) return;
+        celebrate(L.winStart);
+      }, REVEAL_MS + 150);
+    }
+  }
+
+  /* 당첨 연출: 고유 슬롯 ID로 판정된 당첨자만 사용한다. 파편 수 제한 12개, 각도는 인덱스로 결정. */
+  function celebrate(i) {
+    $('play').classList.add('spot');
+    $('log').textContent = '🏆 ' + L.names[i] + ' → ' + COFFEE;
+    var box = $('confetti'); box.textContent = '';
+    for (var k = 0; k < 12; k++) {
+      var s = document.createElement('span');
+      s.style.setProperty('--a', (k * 30) + 'deg');
+      s.style.setProperty('--d', (90 + (k % 3) * 30) + 'px');
+      box.appendChild(s);
     }
   }
 
@@ -266,7 +329,9 @@ var LadderLogic = (function () {
   });
   $('make').addEventListener('click', makeLadder);
   $('reshuffle').addEventListener('click', function () { if (L) makeLadder(); });
-  $('backSetup').addEventListener('click', function () { L = null; show('setup'); });
+  $('backSetup').addEventListener('click', function () {
+    L = null; $('play').classList.remove('spot'); $('confetti').textContent = ''; show('setup');
+  });
 
   renderSetup();
   show('setup');
