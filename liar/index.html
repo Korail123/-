@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&display=swap" rel="stylesheet">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>LIAR : THE LAST WORD</title>
 <meta name="claude:search" content="모바일 1인칭 3D 라이어게임 시제품입니다. 어두운 저택의 원형 테이블에 둘러앉아 제시어를 받고, 차례로 힌트를 말하고, 토론과 투표로 제시어를 모르는 라이어를 찾습니다. 봇과 혼자 연습할 수 있습니다.">
@@ -275,7 +276,7 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
   <p>혼자 봇과 연습하거나, 동료와 온라인 방에서 함께해요.</p>
   <div class="row"><span>인원(나 포함)</span><div class="seg" id="oN"><button data-v="3">3</button><button data-v="4">4</button><button data-v="5" class="on">5</button></div></div>
   <div class="row chRow"><span>내 캐릭터</span><div class="seg wrap chGrid" id="oK"><button data-v="knight">기사</button><button data-v="barbarian">전사</button><button data-v="mage">마법사</button><button data-v="rogue">도적</button><button data-v="rogue_hooded">두건 도적</button><button data-v="ranger">궁수</button></div></div>
-  <div class="row"><span>힌트 시간</span><div class="seg" id="oH"><button data-v="15">15초</button><button data-v="20" class="on">20초</button><button data-v="30">30초</button></div></div>
+  <div class="row"><span>힌트 시간</span><div class="seg" id="oH"><button data-v="15">15초</button><button data-v="25" class="on">25초</button><button data-v="40">40초</button></div></div>
   <div class="row"><span>카테고리</span><div class="seg" id="oC"><button data-v="" class="on">전체</button><button data-v="철도">철도</button><button data-v="음식">음식</button><button data-v="동물">동물</button></div></div>
   <div class="row"><span>시험 속도</span><div class="seg" id="oF"><button data-v="1" class="on">보통</button><button data-v="4">빠르게</button></div></div>
   <button class="big sub" id="toCr" style="margin-top:14px;display:none">내 캐릭터 꾸미기</button>   <!-- LIAR-V0: 꾸미기 숨김(캐릭터는 무작위). 되돌리려면 display:none만 지우면 됨 -->
@@ -291,8 +292,27 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
   <dl class="who"><dt>지목된 사람</dt><dd id="rA"></dd><dt>라이어</dt><dd id="rL"></dd><dt>제시어</dt><dd id="rW"></dd><dt>라이어 추측</dt><dd id="rG"></dd></dl>
   <button class="big" id="again">한 판 더</button><button class="big sub" id="toLobby">대기실로</button>
 </div></div>
+<style>
+#onlIn{background:linear-gradient(#5a3f2a,#3e2a1b);border-radius:14px;padding:12px;border:2px solid #8a6a40}
+#onlIn .seatGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#onlIn #onMemo{grid-column:1/-1;background:#efe3c3;color:#3b2a1b;border-radius:6px;padding:8px 12px;font-size:14px;line-height:1.3;box-shadow:0 2px 0 #2a1c12;text-align:center}
+#onlIn #onMemo b{font-size:16px;font-weight:700;margin-right:6px}
+#onlIn .plist{list-style:none;padding:0;margin:0;display:contents}
+#onlIn .plist li{position:relative;background:#f3e8cc;color:#3b2a1b;border-radius:4px;padding:14px 8px 10px;box-shadow:0 3px 0 #2a1c12;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+#onlIn .plist li::before{content:'';position:absolute;top:-5px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#b3182d;box-shadow:0 1px 2px #0008}
+#onlIn .plist li.me{outline:2px solid #e0b25a;outline-offset:2px}
+#onlIn .plist li span{font-size:15px;font-weight:700}
+#onlIn .plist li small{font-size:12px;line-height:1.3;color:#6b5238}
+#onlIn .plist li em{font-size:12px;font-weight:700;line-height:1.3;font-style:normal;color:#9a2a1a}
+#onlIn .plist .pf{width:52px;height:52px;border-radius:50%;object-fit:cover}
+#onlIn #onEmpty{display:contents}
+#onlIn .emp{border:2px dashed #c9b48a;border-radius:4px;color:#e8d9b5;padding:14px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;line-height:1.3}
+#onlIn .emp b{font-size:22px;line-height:1}
+#onlIn #onStart{font-weight:800;letter-spacing:.04em}
+#onTicker{font-size:12px;overflow:hidden}#onTicker span{white-space:nowrap;display:inline-block}
+</style>
 <div class="ov" id="onl"><div class="panel">
-  <h2 id="onlTitle" style="margin:0 0 6px">온라인 방</h2>
+  <h2 id="onlTitle" style="margin:0 0 8px;font:700 28px/1.1 'Nanum Myeongjo',serif">대기실</h2>
   <div id="onlOut">
     <div class="hero"><h1 class="logo">LIAR <b>:</b> 라이어 게임</h1><p>한 사람만 주제를 모르는 게임이에요.</p></div>
     <div id="onlDev" style="display:none"><p class="note">시험용 로그인(로컬 시험 서버 전용)</p>
@@ -303,12 +323,14 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
     <div class="joinRow"><input id="onCode" class="fld" maxlength="5" autocapitalize="characters" placeholder="방 코드 5자리"><button class="big sub" id="onJoin">들어가기</button></div>
     <div class="tiles" data-lk="secondary"><button id="onPractice"><b>⚔</b>혼자 연습</button><button id="onRulesBtn"><b>📜</b>게임 방법</button></div>
   </div>
-  <div class="layBar"><button type="button" id="onLayEdit">배치 편집</button><button type="button" id="onLayDone" style="display:none">완료</button><button type="button" id="onLayCancel" style="display:none">취소</button><button type="button" id="onLayReset" style="display:none">기본 배치</button></div>
+  <div class="layBar" style="display:none"><button type="button" id="onLayEdit">배치 편집</button><button type="button" id="onLayDone" style="display:none">완료</button><button type="button" id="onLayCancel" style="display:none">취소</button><button type="button" id="onLayReset" style="display:none">기본 배치</button></div>
   <div id="onlIn" style="display:none">
-    <div class="codeRow"><span>방 코드</span><b id="onCodeShow"></b><button id="onCopy" type="button">복사</button></div>
+    <div class="codeRow" style="display:none"><span>방 코드</span><b id="onCodeShow"></b><button id="onCopy" type="button">복사</button></div>
     <div class="seatGrid"><div id="onMemo"></div><ul id="onList" class="plist"></ul><div id="onEmpty"></div></div>
     <div class="row chRow" id="onKRow"><span>내 캐릭터</span><div class="seg wrap chGrid" id="onK"></div></div>
-    <div class="row" id="onHintRow" data-lk="opts"><span>힌트 시간</span><div class="seg" id="onHint"><button data-v="15">15초</button><button data-v="20">20초</button><button data-v="30">30초</button></div></div>
+    <div class="row" id="onHintRow" data-lk="opts"><span>힌트 시간</span><div class="seg" id="onHint"><button data-v="15">15초</button><button data-v="25">25초</button><button data-v="40">40초</button></div></div>
+    <div class="row" id="onRoundRow"><span>판 수</span><div class="seg" id="onRounds"><button data-v="3">3판</button><button data-v="4">4판</button><button data-v="5">5판</button><button data-v="6">6판</button><button data-v="8">8판</button></div></div>
+    <div class="row" id="onDiscRow"><span>토론 시간</span><div class="seg" id="onDisc"><button data-v="60">1분</button><button data-v="90">1분30초</button><button data-v="120">2분</button><button data-v="180">3분</button></div></div>
     <button class="big" id="onStart">게임 시작</button>
     <p class="note" id="onWait"></p>
   </div>
@@ -1818,7 +1840,7 @@ async function autoEnter() {
   if (!nick) nick = '손님' + (100 + Math.floor(Math.random() * 900));
   $('#onNick').value = nick; try { localStorage.setItem('liar_nick', nick); } catch (e) { }
   let r = await onDo(() => n.quick(nick));
-  if (r && r.errorCode === 'NO_CANDIDATE') r = await onDo(() => n.createRoom(nick, { hint: [15, 20, 30].includes(opt.hint) ? opt.hint : 20 }));
+  if (r && r.errorCode === 'NO_CANDIDATE') r = await onDo(() => n.createRoom(nick, { hint: [15, 25, 40].includes(opt.hint) ? opt.hint : 25 }));
   if (r && r.success) { $('#onl').classList.remove('on'); await onEnter(r); return; }
   $('#onl').classList.add('on');   /* 실패하면 입장 화면으로 되돌려 다시 시도할 수 있게 */
 }
@@ -1834,7 +1856,7 @@ async function onEnter(r) {
   setTimeout(() => onSyncChar(r), 300);
 }
 $('#toOnl').addEventListener('click', onOpen);
-$('#onCreate').addEventListener('click', async () => { LiarAudio.unlock(); const n = onNet(); if (!n) return; await onEnter(await onDo(() => n.createRoom(onNick(), { hint: [15, 20, 30].includes(opt.hint) ? opt.hint : 20 })   /* KK-05: 내가 고른 힌트 시간으로 방을 만듦 */)); });
+$('#onCreate').addEventListener('click', async () => { LiarAudio.unlock(); const n = onNet(); if (!n) return; await onEnter(await onDo(() => n.createRoom(onNick(), { hint: [15, 25, 40].includes(opt.hint) ? opt.hint : 25 })   /* KK-05: 내가 고른 힌트 시간으로 방을 만듦 */)); });
 /* KK-05: 방에 들어가면 내가 고른 캐릭터를 서버에 알림(이미 남이 쓰면 자리 순서로 정해짐) */
 async function onSyncChar(v) {
   const me = v && v.players && v.players.find(p => p.seat === v.me.seat); if (!me || !ON.net) return;
@@ -1846,6 +1868,8 @@ $('#onJoin').addEventListener('click', async () => { LiarAudio.unlock(); const n
 $('#onStart').addEventListener('click', () => { LiarAudio.unlock(); onDo(() => ON.net.startRound()); });
 $('#onBack').addEventListener('click', () => G.online ? onLeave() : ($('#onl').classList.remove('on'), $('#lobby').classList.add('on')));
 seg('#onHint', v => { if (ON.host) onDo(() => ON.net.settings({ hint: +v })); });
+seg('#onRounds', v => { if (ON.host) onDo(() => ON.net.settings({ rounds: +v })); });
+seg('#onDisc', v => { if (ON.host) onDo(() => ON.net.settings({ discuss: +v })); });
 async function onLeave() {
   clearTimeout(ON.resT); ON.resPending = 0;   /* Fable F-2 */
   LiarAudio.stopAll();
@@ -1940,6 +1964,7 @@ function onRoomPanel(v) {
   $('#onKRow').style.display = !KK_SERVER || (v.round && v.round.phase !== 'done') ? 'none' : '';
   const hint = String(v.room.settings.hint);
   $('#onHint').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.v === hint); b.disabled = !ON.host; });
+  [['#onRounds', 'rounds'], ['#onDisc', 'discuss']].forEach(([sel, key]) => $(sel).querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.v === String(v.room.settings[key] ?? (key === 'rounds' ? 4 : 120))); b.disabled = !ON.host; }));
   $('#onStart').style.display = ON.host ? '' : 'none';
   $('#onStart').disabled = v.players.length < 3;
   $('#onWait').textContent = ON.host ? '' : '방장이 시작하기를 기다리는 중…';   // 인원 안내는 가운데 메모에
@@ -1992,7 +2017,7 @@ function onApply(v) {
   G.turn = r.turnSeat ? G.order.findIndex(p => p.sseat === r.turnSeat) : -1;
   G.cands = (r.cands || []).map(live).filter(Boolean);
   /* 시간 */
-  const dur = r.phase === 'hint' ? v.room.settings.hint : (PHASE_SEC[r.phase] || 20);
+  const dur = r.phase === 'hint' ? v.room.settings.hint : r.phase === 'discuss' ? (v.room.settings.discuss || 120) : (PHASE_SEC[r.phase] || 20);
   if (r.leftMs != null) { tDur = dur; tEnd = performance.now() + r.leftMs; }
   const changed = r.phase !== ON.phase || (r.phase === 'hint' && G.turn !== ON.turn);
   ON.phase = r.phase; ON.turn = G.turn;
@@ -2134,7 +2159,7 @@ async function onQuick() {
   LiarAudio.unlock(); const n = onNet(); if (!n) return;
   const nick = onNick(); if (!nick) return toast('닉네임을 먼저 적어 주세요.');
   let r = await onDo(() => n.quick(nick));
-  if (r && r.errorCode === 'NO_CANDIDATE') r = await onDo(() => n.createRoom(nick, { hint: [15, 20, 30].includes(opt.hint) ? opt.hint : 20 }));   /* G3: 들어갈 방이 없으면 방을 새로 만든다 */
+  if (r && r.errorCode === 'NO_CANDIDATE') r = await onDo(() => n.createRoom(nick, { hint: [15, 25, 40].includes(opt.hint) ? opt.hint : 25 }));   /* G3: 들어갈 방이 없으면 방을 새로 만든다 */
   await onEnter(r);
 }
 $('#onQuick').addEventListener('click', onQuick);
