@@ -67,7 +67,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--moon);outline-o
 .tag.on .nm{border-color:var(--gold);background:rgba(90,64,20,.85)}
 .tag.sel .nm{border-color:var(--blood);background:rgba(120,14,28,.88)}
 .tag.dim{opacity:.4}
-.tag .bub{position:absolute;bottom:100%;margin-bottom:6px;max-width:190px;padding:7px 11px;border-radius:14px 14px 14px 4px;background:#fff;color:#141014;font-size:13.5px;line-height:1.35;white-space:normal;width:max-content;animation:pop .2s ease-out}
+.tag .bub{position:absolute;bottom:100%;margin-bottom:6px;max-width:190px;padding:7px 11px;border-radius:14px 14px 14px 4px;background:#fff;color:#141014;font-size:13.5px;line-height:1.35;white-space:normal;width:max-content;animation:pop .2s ease-out;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;transition:margin-bottom .15s,opacity .2s}
+.tag.on{z-index:2}.tag.on .bub{box-shadow:0 0 0 2px var(--gold)}#tags.vt .bub{opacity:.55}
+@media (max-width:380px){.tag .bub{max-width:150px;font-size:12.5px}}
 @keyframes pop{from{transform:scale(.7);opacity:0}}
 .vc.pop{animation:pop .3s ease-out}
 .tag.shake .nm{animation:shake .5s 2}
@@ -223,7 +225,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--moon);outline-o
 </div>
 <div class="sheet" id="setS"><div class="grab"></div><button class="ib x" data-close aria-label="닫기">✕</button>
   <h3>설정</h3>
-  <div class="row"><span>시선 감도</span><div class="seg" id="sens"><button data-v="0.65">느림</button><button data-v="1" class="on">보통</button><button data-v="1.5">빠름</button></div></div>
+  <div class="row" style="display:none"><span>끄는 방향</span><div class="seg" id="camDir"><button data-v="1" class="on">화면 잡기</button><button data-v="-1">시선 이동</button></div></div>
+  <div class="row" style="display:none"><span>시선 감도</span><div class="seg" id="sens"><button data-v="0.65">느림</button><button data-v="1" class="on">보통</button><button data-v="1.5">빠름</button></div></div>
   <div class="row"><span>화질</span><div class="seg" id="qual"><button data-v="auto" class="on">자동</button><button data-v="0.75">낮음</button><button data-v="1">보통</button><button data-v="1.5">높음</button></div></div>
   <div class="row"><span>소리 모드</span><div class="seg" id="aMode"><button data-v="sound">소리</button><button data-v="vibrate">진동</button><button data-v="mute">무음</button><button data-v="device" id="aModeDev" style="display:none">기기 설정</button></div></div>
   <div class="row"><span>배경음악</span><div class="seg" id="aBgm"><button data-v="1">켜기</button><button data-v="0">끄기</button></div></div>
@@ -262,7 +265,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--moon);outline-o
 {
 const $ = s => document.querySelector(s);
 const D = Math.PI / 180;
-const R = 1.65, TABLE_R = 1.2, TABLE_Y = 0.76, EYE = 1.15;
+const R = 1.65, TABLE_R = 1.5,   /* V1: 반원 배치에 맞춰 테이블을 조금 키움(1.2→1.5) */
+     SEAT_R = 2.1, SEAT_STEP = 22, SEAT_STAG = .32;   /* V1: 다른 사람 자리 반지름·간격(도)·엇갈림 */
+const TABLE_Y = 0.76, EYE = 1.15;
 const stage = $('#stage');
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
@@ -481,6 +486,10 @@ for (let i = 0; i < 6; i++) {
   const th = i * 60 * D, g = new THREE.Group();
   g.position.set(R * Math.sin(th), 0, R * Math.cos(th));
   g.rotation.y = Math.atan2(-g.position.x, -g.position.z);
+  if (i > 0) {   /* V1 고정 카메라: 다른 사람 자리(1~5)를 테이블 건너편 반원(±35°)에 모으고, 홀수 자리는 조금 뒤로 엇갈리게 */
+    const a = (180 + (i - 3) * SEAT_STEP) * D, rr = SEAT_R + (i % 2 ? SEAT_STAG : 0);
+    g.position.set(rr * Math.sin(a), 0, rr * Math.cos(a)); g.rotation.y = Math.atan2(-g.position.x, -g.position.z);
+  } else g.visible = false;   // 내 자리 의자는 카메라 앞을 가리지 않게 숨김
   scene.add(g); seatG.push(g);
   box(.48, .06, .46, chairWood, 0, .45, 0, g);
   box(.44, .05, .42, cushion, 0, .5, 0, g);
@@ -528,46 +537,83 @@ function bubble(p, text) {
   if (!p.tag) return;
   const old = p.tag.querySelector('.bub'); if (old) old.remove();
   const b = document.createElement('div'); b.className = 'bub'; b.textContent = text; p.tag.prepend(b);
-  setTimeout(() => b.remove(), 3200);
+  setTimeout(() => b.remove(), Math.min(6000, 3000 + String(text).length * 60));   /* V1 R31: 길이에 따라 3~6초(전체 문장은 대화 기록에 남음) */
   if (p.c) { setTalk(p.c, true); p.c.talkUntil = performance.now() + 2600; }
 }
 
+/* ---------- 말풍선 겹침 피하기 (V1 R31) ----------
+   화면에 보이는 말풍선(최대 6개)을 왼쪽부터 놓고, 앞에 놓인 것과 겹치면 위로 올린다. 위치 계산만 하고 새 요소는 만들지 않는다. */
+const BUB_GAP = 6;
+function bubLayout() {
+  const L = [];
+  G.players.forEach(p => { const t = p.tag; if (!t || t.style.display === 'none') return; const b = t.querySelector('.bub'); if (!b) return; L.push({ t, b, w: b.offsetWidth, h: b.offsetHeight, x: t._ax || 0, base: (t._ay || 0) - t.offsetHeight - BUB_GAP }); });
+  if (!L.length) return;
+  L.sort((a, c) => a.x - c.x);
+  const placed = [];
+  L.forEach(e => {
+    let bottom = e.base;
+    for (let k = 0; k < 6; k++) {
+      const hit = placed.find(q => Math.abs(q.x - e.x) < (q.w + e.w) / 2 + 4 && bottom > q.bottom - q.h - 4 && bottom - e.h < q.bottom + 4);
+      if (!hit) break; bottom = hit.bottom - hit.h - 6;
+    }
+    e.bottom = bottom; placed.push(e);
+    const off = Math.max(0, Math.round(e.base - bottom));
+    const mb = (BUB_GAP + off) + 'px'; if (e.b.style.marginBottom !== mb) e.b.style.marginBottom = mb;
+  });
+}
+const tagsBox = document.getElementById('tags');
 /* ---------- camera control (G2) ---------- */
 const YMAX = 110 * D, PMIN = -25 * D, PMAX = 15 * D, P0 = -7 * D;
 let yaw = 0, pitch = P0, vYaw = 0, vPitch = 0, sens = 1, anim = null;
+/* LIAR-V1 R28: 끄는 방향. 1 = 화면을 잡아 끄는 방식(기본, 오른쪽으로 끌면 왼쪽을 봄), -1 = 시선 이동(예전 방식). 새 키 'liar_cam_v1'에만 저장 */
+let camDir = 1, zoomF = 0;            // zoomF: 화각 보정(도), 두 손가락·휠로 -15 ~ +10
+try { if (localStorage.getItem('liar_cam_v1') === '-1') camDir = -1; } catch (e) { }
+const ptrs = new Map(); let pinch = null;
+const CAM_FIXED = true, CAM_POS = new THREE.Vector3(0, 2.7, 3.7), CAM_AT = new THREE.Vector3(0, .95, -.8);   /* V1: 카메라 고정(나를 뺀 모두가 한 화면에) */
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function aimAtSeat(s) {
+  if (CAM_FIXED || down || pinch) return;   /* V1: 고정 카메라에서는 시선을 돌리지 않음(조명만 비춤) */
   const g = seatG[s]; const hp = new THREE.Vector3(g.position.x * .9, 1.2, g.position.z * .9);
   const dx = hp.x - camera.position.x, dz = hp.z - camera.position.z, dy = hp.y - camera.position.y;
   anim = { y0: yaw, p0: pitch, y1: clamp(Math.atan2(-dx, -dz), -YMAX, YMAX), p1: clamp(Math.atan2(dy, Math.hypot(dx, dz)), PMIN, PMAX), t0: performance.now(), d: 450 };
   vYaw = vPitch = 0;
 }
 const el = renderer.domElement; let down = null;
-el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); if (crOn) return crDown(e); down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), lt: performance.now(), moved: 0 }; anim = null; vYaw = vPitch = 0; });
+el.addEventListener('pointerdown', e => { try { el.setPointerCapture(e.pointerId); } catch (_) { } if (crOn) return crDown(e); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: zoomF }; down = null; vYaw = vPitch = 0; return; }
+  if (ptrs.size > 2) return;
+  down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), lt: performance.now(), moved: 0 }; anim = null; vYaw = vPitch = 0; });
 el.addEventListener('pointermove', e => {
   if (crOn) return crMove(e);
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && ptrs.size >= 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); setZoom(pinch.z - (d - pinch.d) * .06); return; }
   if (!down) return;
+  if (CAM_FIXED) { down.moved = Math.max(down.moved, Math.hypot(e.clientX - down.x, e.clientY - down.y)); return; }   // 고정 카메라: 끌어도 회전 안 함(눌러서 고르기만)
   const dx = e.clientX - down.lx, dy = e.clientY - down.ly, now = performance.now();
   down.moved = Math.max(down.moved, Math.hypot(e.clientX - down.x, e.clientY - down.y));
   if (down.moved < 8) return;
   const k = (Math.PI / 2) / Math.max(320, innerWidth) * sens;
-  yaw = clamp(yaw - dx * k, -YMAX, YMAX); pitch = clamp(pitch - dy * k, PMIN, PMAX);
-  const dt = Math.max(1, now - down.lt); vYaw = -dx * k / dt * 16.7; vPitch = -dy * k / dt * 16.7;
+  const sx = -camDir;                 // 화면 잡기(1): 오른쪽으로 끌면 장면이 따라와 시선은 왼쪽
+  yaw = clamp(yaw - sx * dx * k, -YMAX, YMAX); pitch = clamp(pitch - sx * dy * k, PMIN, PMAX);
+  const dt = Math.max(1, now - down.lt); vYaw = -sx * dx * k / dt * 16.7; vPitch = -sx * dy * k / dt * 16.7;
   down.lx = e.clientX; down.ly = e.clientY; down.lt = now;
 });
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 el.addEventListener('pointerup', e => {
   if (crOn) return crUp(e);
+  ptrs.delete(e.pointerId); if (pinch) { if (ptrs.size < 2) pinch = null; down = null; return; }
   if (!down) return;
   const tap = down.moved < 8 && performance.now() - down.t < 450;
-  if (performance.now() - down.lt > 80) vYaw = vPitch = 0;
+  if (performance.now() - down.lt > 60) vYaw = vPitch = 0; else { vYaw *= .6; vPitch *= .6; }   // V1: 손을 뗀 뒤 갑자기 도는 느낌 줄임
   down = null; if (!tap) return;
   ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
   const pool = []; G.players.forEach(p => { if (p.c) pool.push(...p.c.hits); });
   const hit = ray.intersectObjects(pool, false)[0];
   if (hit) pick(G.players.find(p => p.c && p.c.k === hit.object.userData.ci));
 });
-el.addEventListener('pointercancel', () => { down = null; });
+el.addEventListener('pointercancel', e => { down = null; ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; });
+function setZoom(z) { zoomF = clamp(z, -15, 10); resize(); }
+el.addEventListener('wheel', e => { if (crOn) return; e.preventDefault(); setZoom(zoomF + Math.sign(e.deltaY) * 2); }, { passive: false });
 
 /* ---------- game ---------- */
 const PR = window.LIAR_PRACTICE;
@@ -1064,6 +1110,8 @@ $('#mn').addEventListener('click', () => openS('setS'));
 veil.addEventListener('click', closeS);
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeS));
 seg('#sens', v => { sens = +v; });
+document.querySelectorAll('#camDir button').forEach(b => b.classList.toggle('on', +b.dataset.v === camDir));
+seg('#camDir', v => { camDir = +v; try { localStorage.setItem('liar_cam_v1', String(camDir)); } catch (e) { } });
 let qual = 'auto', pr = Math.min(devicePixelRatio || 1, 1.5);
 seg('#qual', v => { qual = v; pr = v === 'auto' ? Math.min(devicePixelRatio || 1, 1.5) : Math.min(devicePixelRatio || 1, +v); resize(); });
 $('#skip').addEventListener('click', () => { closeS(); if (G.online) return onSkip(); timeUp(); });
@@ -1081,7 +1129,7 @@ function timeUp() {
 function resize() {
   const w = innerWidth, h = innerHeight, land = w > h;
   renderer.setPixelRatio(pr); renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.fov = land ? 55 : 60; camera.updateProjectionMatrix();
+  camera.aspect = w / h; camera.fov = (CAM_FIXED ? (land ? 50 : 74) : (land ? 55 : 60)) + (typeof zoomF === 'number' ? zoomF : 0); camera.updateProjectionMatrix();
   $('#info').textContent = `${w}×${h} · 배율 ${pr.toFixed(2)}`;
 }
 addEventListener('resize', resize); resize();
@@ -1093,13 +1141,14 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now; const tt = now / 1000;
   if (anim) { const k = Math.min(1, (now - anim.t0) / anim.d), e = ease(k); yaw = anim.y0 + (anim.y1 - anim.y0) * e; pitch = anim.p0 + (anim.p1 - anim.p0) * e; if (k >= 1) anim = null; }
-  else if (!down && (Math.abs(vYaw) > 1e-5 || Math.abs(vPitch) > 1e-5)) { yaw = clamp(yaw + vYaw, -YMAX, YMAX); pitch = clamp(pitch + vPitch, PMIN, PMAX); vYaw *= .88; vPitch *= .88; }
-  camera.rotation.set(pitch, yaw, 0); camera.position.set(0, EYE, R - 0.02); if (crOn) crFrame(dt); camera.getWorldPosition(camW);
+  else if (!down && (Math.abs(vYaw) > 1e-5 || Math.abs(vPitch) > 1e-5)) { yaw = clamp(yaw + vYaw, -YMAX, YMAX); pitch = clamp(pitch + vPitch, PMIN, PMAX); vYaw *= .82; vPitch *= .82; }
+  if (CAM_FIXED) { camera.position.copy(CAM_POS); camera.lookAt(CAM_AT); } else { camera.rotation.set(pitch, yaw, 0); camera.position.set(0, EYE, R - 0.02); } if (crOn) crFrame(dt); camera.getWorldPosition(camW);
   const flick = .88 + .12 * Math.sin(tt * 11) * Math.sin(tt * 7.3 + 1);
   candleLight.intensity = .7 * flick; fireLight.intensity = 1.1 * (.8 + .2 * Math.sin(tt * 9 + Math.sin(tt * 3)));
   flame.scale.set(1, 2.2 * flick, 1);
   flames.forEach((f, k) => { f.scale.y = .7 + .4 * Math.abs(Math.sin(tt * (5 + k) + k)); f.material.opacity = .6 + .3 * Math.sin(tt * 8 + k); });
   const dimK = G.phase === 'vote' || G.phase === 'revote' || G.phase === 'guess' || G.phase === 'count' ? .45 : 1;
+  if (tagsBox) tagsBox.classList.toggle('vt', dimK < 1);   /* V1 R31: 투표·개표 중에는 말풍선을 반투명하게 */
   chLight.intensity += (1.25 * dimK - chLight.intensity) * Math.min(1, dt * 3);
   hemi.intensity += (.4 * (dimK * .7 + .3) - hemi.intensity) * Math.min(1, dt * 3);
   /* characters */
@@ -1131,7 +1180,9 @@ function frame(now) {
     p.c.head.getWorldPosition(tmp); tmp.y += .26; tmp.project(camera);
     if (tmp.z > 1 || tmp.x < -1.25 || tmp.x > 1.25) { t.style.display = 'none'; return; }
     t.style.display = ''; t.style.transform = `translate(${(tmp.x + 1) / 2 * w}px,${(1 - tmp.y) / 2 * h}px) translate(-50%,-100%)`;
+    t._ax = (tmp.x + 1) / 2 * w; t._ay = (1 - tmp.y) / 2 * h;
   });
+  bubLayout();
   if (selRing.visible) selRing.material.opacity = .55 + .3 * Math.sin(tt * 4);
   /* timer */
   if (tEnd) {
@@ -1367,7 +1418,9 @@ function onLayout(v) {
   const key = rk + '|' + others.map(p => p.seat).join(',');
   if (key !== ON.avKey) {
     onClearChars();
-    const looks = onRandLooks(rk, others.map(p => p.seat));
+    /* V0 수정: 겹침 다시 뽑기는 순서에 따라 결과가 달라지므로, 모든 화면이 같은 순서(방 전체 자리 번호 오름차순)로 뽑는다 */
+    const allSeats = v.players.map(p => p.seat).sort((a, b) => a - b), all = onRandLooks(rk, allSeats);
+    const looks = others.map(p => all[allSeats.indexOf(p.seat)]);
     others.forEach((p, i) => {
       const look = looks[i];
       const A = LiarAvatar.make(look, { seated: true }); scene.add(A.accRoot);
@@ -1552,7 +1605,10 @@ buildChars().then(() => {
   $('#load').style.opacity = 0; setTimeout(() => $('#load').remove(), 700);
   [1, 2, 3, 4, 5].forEach((s, i) => { seatG[s].add(chars[i].holder); chars[i].seat = s; G.players.push({ name: chars[i].n, seat: s, c: chars[i] }); });
   requestAnimationFrame(t => { last = t; fpsT = t; frame(t); });
-  if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && !window.LIAR_AUTH) { window.__G = G; window.__AUD = LiarAudio; }   // 시험용 노출은 로컬에서만
+  if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && !window.LIAR_AUTH) { window.__G = G; window.__AUD = LiarAudio;
+  /* V1 시험용(로컬·앱 밖에서만): 카메라·말풍선 상태 읽기 */
+  window.__V1 = { scene, renderer, get yaw() { return yaw; }, get pitch() { return pitch; }, get P0() { return P0; }, get camDir() { return camDir; }, get fov() { return camera.fov; }, reset() { anim = null; yaw = 0; pitch = P0; vYaw = vPitch = 0; }, setZoom, get camPos() { return camera.position.toArray(); },
+    inView() { const v = new THREE.Vector3(); let worst = 0, n = 0; G.players.forEach(p => { if (!p.c) return; n++; const hd = new THREE.Vector3(); p.c.head.getWorldPosition(hd); const g = seatG[p.seat].position; [[hd.x, hd.y + .15, hd.z], [g.x, .45, g.z]].forEach(([x, y, z]) => [-.28, .28].forEach(dx => { v.set(x + dx, y, z).project(camera); worst = Math.max(worst, Math.abs(v.x), Math.abs(v.y)); })); }); return { n, worst }; }, bubble, closeS, el: renderer.domElement }; }   // 시험용 노출은 로컬에서만
   window.__ready = 1;
 }).catch(e => { $('#lmsg').textContent = '캐릭터를 불러오지 못했어요. 새로고침해 주세요.'; console.error(e); });
 }
