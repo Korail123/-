@@ -50,6 +50,7 @@
     }
     return {
       async createRoom(nick, settings) { const r = await call('create', { nick, settings }); chatAfter = 0; take(r); if (r.success) start(); return r; },
+      async quick(nick) { const r = await call('quick', { nick }); chatAfter = 0; take(r); if (r.success) start(); return r; },   /* G3: 서버 quick 연산이 올라간 뒤에만 화면에서 켠다 */
       async joinRoom(code, nick) { const r = await call('join', { code, nick }); chatAfter = 0; take(r); if (r.success) start(); return r; },
       async leave() {                                 // BUSY(잠시 후 다시)면 세 번까지 다시 시도(Fable N-02)
         stop(); let r = null;

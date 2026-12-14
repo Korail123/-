@@ -134,6 +134,22 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
 #res.on #rStamp{animation:stampIn .35s .5s ease-out forwards}
 @keyframes stampIn{0%{transform:rotate(-12deg) scale(2.4);opacity:0}70%{opacity:.95}100%{transform:rotate(-12deg) scale(1);opacity:.9}}
 #rStamp.cit{border-color:#1d5a3f;color:#1d5a3f}
+/* LIAR-GAMECENTER/G4·G5: 대기실 배치 편집(설계 R13 5-4 형식, 비율 오프셋) + 낮은 높이 압축 */
+#onl .layBar{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin:6px 0 0}
+#onl .layBar button{width:auto;min-height:34px;padding:0 12px;margin:0;font-size:13px;background:rgba(20,12,16,.85);border:1px solid rgba(217,178,95,.45);color:#efe2c8;border-radius:10px}
+#onl.layEdit [data-lk]{outline:1px dashed rgba(217,178,95,.7);outline-offset:4px;touch-action:none;cursor:grab;position:relative}
+#onl.layEdit [data-lk] button,#onl.layEdit [data-lk] input{pointer-events:none}
+#onl [data-lk].lkOn{opacity:.8;cursor:grabbing}
+@media (max-height:700px){
+  #onl .panel{max-height:100dvh;overflow-y:auto}
+  #onl .hero{margin:0 0 6px}
+  #onl .hero .logo{font-size:24px;margin:0 0 4px}
+  #onl .hero p{font-size:12px}
+  .heroBtn{min-height:52px}
+  .tiles{margin:2px 0 4px}
+  .tiles button{min-height:56px}
+  #onTicker{display:none}
+}
 /* LIAR-KK-04 온라인 대기실: 자리 카드 격자 + 가운데 메모 + 빈자리 '초대' */
 .seatGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
 .seatGrid #onList,.seatGrid #onEmpty{display:contents}
@@ -256,15 +272,17 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
     <div id="onlDev" style="display:none"><p class="note">시험용 로그인(로컬 시험 서버 전용)</p>
       <div class="row"><span>사번</span><input id="devEmp" class="fld" inputmode="numeric" maxlength="12"></div></div>
     <div class="row"><span>닉네임</span><input id="onNick" class="fld" maxlength="10" placeholder="1~10자"></div>
-    <button class="big heroBtn" id="onCreate"><span>방 만들기</span><i>›</i></button>
+    <button class="big heroBtn" id="onCreate" data-lk="cta"><span>방 만들기</span><i>›</i></button>
+    <button class="big sub" id="onQuick" style="display:none">빠른 참가</button>
     <div class="joinRow"><input id="onCode" class="fld" maxlength="5" autocapitalize="characters" placeholder="방 코드 5자리"><button class="big sub" id="onJoin">들어가기</button></div>
-    <div class="tiles"><button id="onPractice"><b>⚔</b>혼자 연습</button><button id="onRulesBtn"><b>📜</b>게임 방법</button></div>
+    <div class="tiles" data-lk="secondary"><button id="onPractice"><b>⚔</b>혼자 연습</button><button id="onRulesBtn"><b>📜</b>게임 방법</button></div>
   </div>
+  <div class="layBar"><button type="button" id="onLayEdit">배치 편집</button><button type="button" id="onLayDone" style="display:none">완료</button><button type="button" id="onLayCancel" style="display:none">취소</button><button type="button" id="onLayReset" style="display:none">기본 배치</button></div>
   <div id="onlIn" style="display:none">
     <div class="codeRow"><span>방 코드</span><b id="onCodeShow"></b><button id="onCopy" type="button">복사</button></div>
     <div class="seatGrid"><div id="onMemo"></div><ul id="onList" class="plist"></ul><div id="onEmpty"></div></div>
     <div class="row chRow" id="onKRow"><span>내 캐릭터</span><div class="seg wrap chGrid" id="onK"></div></div>
-    <div class="row" id="onHintRow"><span>힌트 시간</span><div class="seg" id="onHint"><button data-v="15">15초</button><button data-v="20">20초</button><button data-v="30">30초</button></div></div>
+    <div class="row" id="onHintRow" data-lk="opts"><span>힌트 시간</span><div class="seg" id="onHint"><button data-v="15">15초</button><button data-v="20">20초</button><button data-v="30">30초</button></div></div>
     <button class="big" id="onStart">게임 시작</button>
     <p class="note" id="onWait"></p>
   </div>
@@ -2063,6 +2081,90 @@ $('#rulesClose').addEventListener('click', () => $('#rules').classList.remove('o
 /* LIAR-KK-03: 철도비서 안에서 열면 연습 설정 대신 온라인 대기실(방 만들기·코드로 들어가기)로 바로 들어옴 */
 if (window.LIAR_AUTH && onCfg()) onOpen();
 if (ON_LOCAL && !window.LIAR_AUTH) { window.__ON = ON; window.__pick = s => pick(bySeat(s)); }   // 로컬 자동 시험 전용
+
+/* LIAR-GAMECENTER/G3: 빠른 참가. 서버 quick 연산이 운영에 올라가기 전까지 false (버튼 숨김). */
+const QUICK_JOIN = false;
+async function onQuick() {
+  LiarAudio.unlock(); const n = onNet(); if (!n) return;
+  const nick = onNick(); if (!nick) return toast('닉네임을 먼저 적어 주세요.');
+  let r = await onDo(() => n.quick(nick));
+  if (r && r.errorCode === 'NO_CANDIDATE') r = await onDo(() => n.createRoom(nick, { hint: [15, 20, 30].includes(opt.hint) ? opt.hint : 20 }));   /* G3: 들어갈 방이 없으면 방을 새로 만든다 */
+  await onEnter(r);
+}
+$('#onQuick').addEventListener('click', onQuick);
+if (QUICK_JOIN) $('#onQuick').style.display = '';
+
+/* LIAR-GAMECENTER/G4: 대기실 배치 편집 (설계 R13 5-4). 저장 키는 liar_layout_v1 하나.
+   범위: A영역 중 현재 DOM에 있는 블록 3개(cta=방 만들기, secondary=보조 버튼 줄, opts=힌트 줄).
+   규칙·채팅 바는 대기실에 아직 없어서 이번 단계에서 제외. 값은 패널 크기 대비 비율 오프셋(-0.5~0.5), 저장은 완료에서만. */
+const LAY_KEY = 'liar_layout_v1';
+const LAY_IDS = ['cta', 'secondary', 'opts'];
+function layDefault() { const w = {}; LAY_IDS.forEach(k => w[k] = { x: 0, y: 0 }); return { v: 1, waiting: w }; }
+function layClean(raw) {
+  const d = layDefault();
+  if (!raw || raw.v !== 1 || !raw.waiting || typeof raw.waiting !== 'object') return d;
+  LAY_IDS.forEach(k => {
+    const o = raw.waiting[k]; if (!o) return;
+    const c = v => (typeof v === 'number' && isFinite(v)) ? Math.max(-0.5, Math.min(0.5, v)) : 0;
+    d.waiting[k] = { x: c(o.x), y: c(o.y) };
+  });
+  return d;
+}
+function layLoad() { try { return layClean(JSON.parse(localStorage.getItem(LAY_KEY) || 'null')); } catch (e) { return layDefault(); } }
+function layEl(k) { return document.querySelector(`#onl [data-lk="${k}"]`); }
+function layApply(L) {
+  const panel = document.querySelector('#onl .panel'); if (!panel) return;
+  const W = panel.clientWidth, H = panel.clientHeight;
+  LAY_IDS.forEach(k => { const el = layEl(k); if (el) el.style.transform = `translate(${(L.waiting[k].x * W).toFixed(1)}px,${(L.waiting[k].y * H).toFixed(1)}px)`; });
+}
+let layCur = layLoad(), laySnap = null;
+function layEdit(on) {
+  $('#onl').classList.toggle('layEdit', on);
+  $('#onLayEdit').style.display = on ? 'none' : '';
+  $('#onLayDone').style.display = on ? '' : 'none';
+  $('#onLayCancel').style.display = on ? '' : 'none';
+  $('#onLayReset').style.display = on ? '' : 'none';
+  laySnap = on ? JSON.parse(JSON.stringify(layCur)) : null;
+}
+$('#onLayEdit').addEventListener('click', () => { layEdit(true); toast('블록을 끌어서 옮기세요. 완료를 누르면 저장돼요.'); });
+$('#onLayDone').addEventListener('click', () => { try { localStorage.setItem(LAY_KEY, JSON.stringify(layCur)); } catch (e) { } layEdit(false); });
+$('#onLayCancel').addEventListener('click', () => { if (laySnap) { layCur = laySnap; layApply(layCur); } layEdit(false); });
+$('#onLayReset').addEventListener('click', () => { layCur = layDefault(); layApply(layCur); try { localStorage.setItem(LAY_KEY, JSON.stringify(layCur)); } catch (e) { } });
+window.addEventListener('resize', () => layApply(layCur));
+layApply(layCur);
+/* 대기실이 열릴 때마다 다시 적용(숨김 상태에서는 패널 크기가 0이라 로드 시점 적용이 무효) */
+new MutationObserver(() => { if ($('#onl').classList.contains('on')) layApply(layCur); }).observe(document.getElementById('onl'), { attributes: true, attributeFilter: ['class'] });
+
+let layDrag = null;
+document.querySelectorAll('#onl [data-lk]').forEach(el => {
+  el.addEventListener('pointerdown', e => {
+    if (!$('#onl').classList.contains('layEdit')) return;
+    e.preventDefault();
+    const panel = document.querySelector('#onl .panel'), pr = panel.getBoundingClientRect(), er = el.getBoundingClientRect();
+    const k = el.dataset.lk, curX = layCur.waiting[k].x * panel.clientWidth, curY = layCur.waiting[k].y * panel.clientHeight;
+    const baseL = er.left - curX, baseT = er.top - curY;
+    layDrag = { k, el, id: e.pointerId, sx: e.clientX, sy: e.clientY, sdx: curX, sdy: curY,
+      minDx: pr.left - baseL, maxDx: pr.right - baseL - er.width, minDy: pr.top - baseT, maxDy: pr.bottom - baseT - er.height };
+    el.classList.add('lkOn');
+    try { el.setPointerCapture(e.pointerId); } catch (err) { }
+  });
+});
+document.addEventListener('pointermove', e => {
+  if (!layDrag || e.pointerId !== layDrag.id) return;
+  const d = layDrag;
+  const dx = Math.max(d.minDx, Math.min(d.maxDx, d.sdx + e.clientX - d.sx));
+  const dy = Math.max(d.minDy, Math.min(d.maxDy, d.sdy + e.clientY - d.sy));
+  d.el.style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`;
+  d.lastX = dx; d.lastY = dy;
+});
+function layEnd(e) {
+  if (!layDrag || (e && e.pointerId !== layDrag.id)) return;
+  const d = layDrag, panel = document.querySelector('#onl .panel');
+  if (d.lastX !== undefined) layCur.waiting[d.k] = { x: Math.max(-0.5, Math.min(0.5, d.lastX / panel.clientWidth)), y: Math.max(-0.5, Math.min(0.5, d.lastY / panel.clientHeight)) };
+  d.el.classList.remove('lkOn'); layDrag = null;
+}
+document.addEventListener('pointerup', layEnd);
+document.addEventListener('pointercancel', layEnd);
 
 document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) { last = performance.now(); fpsT = last; fpsN = 0; requestAnimationFrame(frame); } });
 buildChars().then(() => {
