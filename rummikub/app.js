@@ -199,7 +199,7 @@
       if (W && sel.size && !locked) { var add = el('button', 'add', '＋'); add.dataset.add = i; add.setAttribute('aria-label', '이 조합에 붙이기'); d.appendChild(add); }
       board.appendChild(d);
     });
-    if (W) { var ns = el('button', null, sel.size ? '＋ 새 조합 (' + sel.size + ')' : '새 조합'); ns.id = 'newSet'; board.appendChild(ns); }
+    if (W) { var ns = el('button', null, sel.size ? '＋ 새 조합 (' + sel.size + ')' : '여기로 끌어 새 조합'); ns.id = 'newSet'; board.appendChild(ns); }
     $('boardEmpty').hidden = table.length > 0 || !!W;
     /* 첫 등록 점수 */
     var meld = $('meld');
@@ -228,17 +228,19 @@
     var mine = myTurn();
     $('sortRun').classList.toggle('on', sortMode === 'run'); $('sortGroup').classList.toggle('on', sortMode === 'group');
     $('btnUndo').disabled = !mine || !changed();
-    $('btnDraw').disabled = !mine || busy;
-    $('btnDraw').textContent = M.poolCount > 0 ? '뽑기' : '패스';
-    var ok = false, why = '';
-    if (mine && changed()) {
+    /* 버튼 하나(RMB-UX-02): 테이블을 고쳤고 맞으면 "턴 종료"(확정), 안 고쳤으면 "뽑기/패스", 틀렸으면 "되돌리고 뽑기" */
+    var ok = false, why = '', ch = mine && changed();
+    if (ch) {
       var r = E.validateTurn({ table: W.startTable, hand: W.startHand, melded: W.melded }, W.table);
       ok = r.ok; if (!r.ok) why = MSG[r.code] || '';
       if (!r.ok && r.code === 'INITIAL_MELD_SHORT') why += ' (지금 ' + r.detail + '점)';
     }
-    $('btnPlay').disabled = !ok || busy;
-    if (!mine) setMsg(M.status === 'play' ? '' : '');
-    else setMsg(changed() ? (ok ? '좋아요! "내기"를 누르면 확정돼요' : why) : (sel.size ? '테이블 조합의 ＋ 또는 "새 조합"을 누르세요' : '타일을 골라 내거나, 낼 게 없으면 ' + (M.poolCount ? '뽑기' : '패스')));
+    var b = $('btnDraw'), drawWord = M.poolCount > 0 ? '뽑기' : '패스';
+    b.disabled = !mine || busy;
+    b.textContent = !ch ? drawWord : ok ? '턴 종료' : '되돌리고 ' + drawWord;
+    b.classList.toggle('go', ch && ok);
+    if (!mine) setMsg('');
+    else setMsg(ch ? (ok ? '좋아요! "턴 종료"를 누르면 확정돼요' : why) : '손패 타일을 테이블로 끌어 놓으세요. 낼 게 없으면 ' + drawWord);
   }
 
   /* 캐릭터 위 이름표 */
@@ -557,6 +559,9 @@
     if (pan && e.pointerId === pan.pid) {
       if (pointers > 1) { pan = null; return; }
       var P = toLocal(e.clientX, e.clientY);
+      if (pan.pend && P.y - pan.y < -24) {   /* 위로 끌어 올림 → 타일 끌기로 전환 */
+        pan.el.scrollLeft = pan.sl; drag = pan.pend; drag.t0 = 0; pan = null; onMove(e); return;
+      }
       pan.el.scrollLeft = pan.sl - (P.x - pan.x); pan.el.scrollTop = pan.st - (P.y - pan.y); e.preventDefault(); return;
     }
     if (!drag || e.pointerId !== drag.pid) return;
@@ -566,8 +571,10 @@
       if (drag.from === 'board' && !W) { drag = null; return; }
       /* 거치대에서 옆으로 밀면 스크롤, 위로 끌거나 길게 누른 뒤 움직이면 끌기 */
       var LL = toLocal(e.clientX, e.clientY), ldx = LL.x - drag.lx, ldy = LL.y - drag.ly;
-      if (drag.from === 'rack' && Math.abs(ldx) > Math.abs(ldy) * 1.2 && Date.now() - drag.t0 < 350) {
-        var rk = $('rack'); pan = { el: rk, x: drag.lx, y: drag.ly, sl: rk.scrollLeft, st: rk.scrollTop, pid: drag.pid }; drag = null; onMove(e); return;
+      var rk = $('rack');
+      if (drag.from === 'rack' && rk.scrollWidth > rk.clientWidth + 4 && Math.abs(ldx) > Math.abs(ldy) * 1.2 && Date.now() - drag.t0 < 350) {
+        /* 거치대가 넘칠 때만 옆으로 밀기 = 스크롤. 스크롤하다 위(테이블 쪽)로 올리면 다시 끌기로 바뀜 */
+        pan = { el: rk, x: drag.lx, y: drag.ly, sl: rk.scrollLeft, st: rk.scrollTop, pid: drag.pid, pend: drag }; drag = null; onMove(e); return;
       }
       drag.on = true;
       drag.ids = sel.has(drag.id) ? Array.from(sel) : [drag.id];
@@ -593,6 +600,8 @@
     if (!W) return null;
     var ns = n.closest('#newSet'); if (ns) return { type: 'new', node: ns };
     var st = n.closest('.set'); if (st && !st.classList.contains('locked')) return { type: 'set', node: st, idx: Number(st.dataset.set) };
+    if (st) return null;
+    if (n.closest('#boardWrap')) return { type: 'new', node: $('newSet') || $('board') };   /* 테이블 빈 곳 = 새 조합 */
     return null;
   }
   function insertPos(container, x, y, selector) {
@@ -660,10 +669,13 @@
   $('sortRun').onclick = function () { applySort('run'); };
   $('sortGroup').onclick = function () { applySort('group'); };
   $('btnUndo').onclick = undo;
-  $('btnPlay').onclick = doPlay;
   $('btnDraw').onclick = function () {
-    if (changed()) ask('되돌리고 ' + (M.poolCount ? '뽑을까요?' : '패스할까요?'), '테이블에 놓은 타일은 손패로 돌아가요.', function () { undo(); doDraw(); });
-    else doDraw();
+    if (!W) return;
+    if (changed()) {
+      var r = E.validateTurn({ table: W.startTable, hand: W.startHand, melded: W.melded }, W.table);
+      if (r.ok) { doPlay(); return; }
+      ask('되돌리고 ' + (M.poolCount ? '뽑을까요?' : '패스할까요?'), (MSG[r.code] || '배치가 올바르지 않아요') + '. 테이블에 놓은 타일은 손패로 돌아가요.', function () { undo(); doDraw(); });
+    } else doDraw();
   };
   $('chars').addEventListener('click', function (e) {
     var b = e.target.closest('.chr'); if (!b) return;

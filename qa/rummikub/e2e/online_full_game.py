@@ -52,8 +52,8 @@ async def main():
                 if await fl.locator('#result').is_visible(): done += 1; continue
                 a = await pg.evaluate(AUTO)
                 if a == 'play':
-                    if await fl.locator('#btnPlay').is_disabled(): errs.append('play disabled: ' + await fl.locator('#msg').inner_text()); a = 'draw'
-                    else: await fl.locator('#btnPlay').click(); moves += 1
+                    if await fl.locator('#btnDraw').is_disabled(): errs.append('play disabled: ' + await fl.locator('#msg').inner_text()); a = 'draw'
+                    else: await fl.locator('#btnDraw').click(); moves += 1
                 if a == 'draw':
                     await fl.locator('#btnDraw').click(); moves += 1
                     if await fl.locator('#ask').is_visible(): await fl.locator('#askYes').click()

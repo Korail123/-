@@ -7,7 +7,7 @@ async def main():
         await ctx.route('https://**/*', lambda r: r.abort())   # 외부(운영 서버) 요청 차단
         pg = await ctx.new_page(); errs=[]
         pg.on('pageerror', lambda e: errs.append(str(e)[:150]))
-        await pg.goto('http://127.0.0.1:8765/index.html', wait_until='domcontentloaded'); await pg.wait_for_timeout(5000)
+        await pg.goto('http://127.0.0.1:8767/index.html', wait_until='domcontentloaded'); await pg.wait_for_timeout(5000)
         out={}
         await pg.evaluate("openMiniGame()"); await pg.wait_for_timeout(400)
         out['cards'] = await pg.evaluate("[...document.querySelectorAll('#mgLobbyView .game h2')].map(e=>e.textContent)")

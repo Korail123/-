@@ -1,6 +1,6 @@
 import asyncio, json
 from playwright.async_api import async_playwright
-URL='http://127.0.0.1:8765/rummikub/index.html'
+URL='http://127.0.0.1:8767/rummikub/index.html'
 AUTO = """() => { const W = window.__rmb.W, M = window.__rmb.M; if (!W) return 'wait';
   const view = { hand: W.startHand.slice(), table: RmbEngine.cloneTable(W.startTable), melded: W.melded };
   const d = RmbAI.decide(view);
@@ -21,8 +21,8 @@ async def main():
                 if await pg.is_visible('#result'): break
                 a = await pg.evaluate(AUTO)
                 if a=='play':
-                    if await pg.is_disabled('#btnPlay'): print('PLAY DISABLED', await pg.inner_text('#msg')); break
-                    await pg.click('#btnPlay'); plays+=1
+                    if await pg.is_disabled('#btnDraw'): print('PLAY DISABLED', await pg.inner_text('#msg')); break
+                    await pg.click('#btnDraw'); plays+=1
                 elif a=='draw':
                     await pg.click('#btnDraw'); draws+=1
                     if await pg.is_visible('#ask'): await pg.click('#askYes')

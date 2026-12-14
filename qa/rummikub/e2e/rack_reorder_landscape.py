@@ -6,7 +6,7 @@ async def main():
         out={}
         for (w,h,tag) in [(390,844,'rot'),(844,390,'nat')]:
             pg = await b.new_page(viewport={'width':w,'height':h})
-            await pg.goto('http://127.0.0.1:8765/rummikub/index.html'); await pg.wait_for_timeout(700)
+            await pg.goto('http://127.0.0.1:8767/rummikub/index.html'); await pg.wait_for_timeout(700)
             await pg.click('#sizeSeg button[data-n="2"]'); await pg.click('#btnSingle')
             for i in range(60):
                 if await pg.evaluate("()=>!!window.__rmb.W"): break
