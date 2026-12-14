@@ -1887,6 +1887,8 @@ function onOpen() {
   $('#onBack').style.display = 'none'; $('#onToApp').style.display = window.LIAR_CLOSE ? '' : 'none';   /* KK-03: 첫 화면이 대기실이라 연습은 여기서 */
 }
 /* 라이어 키자마자 바로 대기실: 저장된 닉네임(없으면 자동 닉네임)으로 빠른 참가, 실패하면 입장 화면으로 되돌림 */
+/* 자동 입장: 빠른 참가(방 하나에 모음) → 꽉 찼으면 방 만들기. 제한에 걸리면 안내 없이 기다렸다 다시 */
+async function onQuiet(fn) { if (ON.busy) return null; ON.busy = true; try { return await fn(); } catch (e) { return null; } finally { ON.busy = false; } }
 async function autoEnter() {
   const n = onNet(); if (!n) { toast('온라인 서버 설정이 없어요.'); return; }
   if (ON.entering || G.online) return; ON.entering = true;
@@ -1895,18 +1897,17 @@ async function autoEnter() {
     let nick = empName; if (!nick) { try { nick = (localStorage.getItem('liar_nick') || '').trim(); } catch (e) { } }
     if (!nick) nick = '손님' + (100 + Math.floor(Math.random() * 900));
     let dup = 1;
-    for (let i = 0; i < 20 && !G.online; i++) {
+    for (let i = 0; i < 30 && !G.online; i++) {
       $('#onNick').value = nick; if (!empName) { try { localStorage.setItem('liar_nick', nick); } catch (e) { } }
-      let r = await onDo(() => n.quick(nick));
-      if (r && r.errorCode === 'NO_CANDIDATE') r = await onDo(() => n.createRoom(nick, { hint: [15, 25, 40].includes(opt.hint) ? opt.hint : 25 }));
+      let r = await onQuiet(() => n.quick(nick));   /* 서버가 내 방·사람 많은 방을 골라 줌. 꽉 찼을 때만 새 방 */
+      if (r && r.errorCode === 'NO_CANDIDATE') r = await onQuiet(() => n.createRoom(nick, { hint: [15, 25, 40].includes(opt.hint) ? opt.hint : 25 }));
       if (r && r.success) { await onEnter(r); return; }
       const code = r && r.errorCode;
       if (code === 'AUTH') return;   /* 로그인 안내는 onAuth가 띄움 */
-      if (code === 'NICK_TAKEN') { dup++; nick = empName ? empName.slice(0, 9) + dup : nick.replace(/\d{3}$/, '').slice(0, 9) + (100 + Math.floor(Math.random() * 900)); continue; }   /* 같은 이름이 있으면 이름 뒤에 2, 3… */
-      if (i === 0) toast('대기실에 들어가는 중…');
-      await new Promise(res => setTimeout(res, Math.min(Math.max((r && r.retryMs) || 1500, 800), 5000)));   /* 3초 대기·과다 요청 제한이면 기다렸다 다시 */
+      if (code === 'NICK_TAKEN') { dup++; nick = empName ? empName.slice(0, 9) + dup : nick.replace(/\d{3}$/, '').slice(0, 9) + (100 + Math.floor(Math.random() * 900)); continue; }
+      const often = r && /자주|너무 많아요/.test(r.message || '');   /* 방 만들기 제한: 다른 사람 방이 생길 수 있으니 기다렸다 빠른 참가부터 다시 */
+      await new Promise(res => setTimeout(res, often ? 8000 : Math.min(Math.max((r && r.retryMs) || 1500, 800), 5000)));
     }
-    if (!G.online) toast('대기실에 들어가지 못했어요. 잠시 뒤 다시 열어 주세요.');
   } finally { ON.entering = false; }
 }
 function onNick() { const n = $('#onNick').value.trim(); try { localStorage.setItem('liar_nick', n); } catch (e) { } return n; }
