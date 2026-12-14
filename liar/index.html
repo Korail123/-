@@ -482,6 +482,7 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
     if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(P.SUPABASE_URL)) return;
     window.LIAR_NET = { url: P.SUPABASE_URL, anonKey: P.SUPABASE_KEY };
     window.LIAR_AUTH = function () { try { var u = P.getCurrentUser() || {}; return u.employeeId && u.token ? { employeeId: String(u.employeeId), token: String(u.token) } : null; } catch (e) { return null; } };
+    window.LIAR_NAME = function () { try { var u = P.getCurrentUser() || {}; return u.employeeId && u.token ? String(u.name || '').trim() : ''; } catch (e) { return ''; } };   /* 닉네임 = 철도비서 사원명 */
     window.LIAR_CLOSE = function () { try { if (typeof P.closeLiarGame === 'function') P.closeLiarGame(); } catch (e) { } };
   } catch (e) { }
 })();</script>
@@ -1890,16 +1891,18 @@ async function autoEnter() {
   const n = onNet(); if (!n) { toast('온라인 서버 설정이 없어요.'); return; }
   if (ON.entering || G.online) return; ON.entering = true;
   try {
-    let nick = ''; try { nick = (localStorage.getItem('liar_nick') || '').trim(); } catch (e) { }
+    const empName = window.LIAR_NAME ? window.LIAR_NAME().slice(0, 10) : '';   /* 닉네임은 철도비서 사원명으로 통일 */
+    let nick = empName; if (!nick) { try { nick = (localStorage.getItem('liar_nick') || '').trim(); } catch (e) { } }
     if (!nick) nick = '손님' + (100 + Math.floor(Math.random() * 900));
+    let dup = 1;
     for (let i = 0; i < 20 && !G.online; i++) {
-      $('#onNick').value = nick; try { localStorage.setItem('liar_nick', nick); } catch (e) { }
+      $('#onNick').value = nick; if (!empName) { try { localStorage.setItem('liar_nick', nick); } catch (e) { } }
       let r = await onDo(() => n.quick(nick));
       if (r && r.errorCode === 'NO_CANDIDATE') r = await onDo(() => n.createRoom(nick, { hint: [15, 25, 40].includes(opt.hint) ? opt.hint : 25 }));
       if (r && r.success) { await onEnter(r); return; }
       const code = r && r.errorCode;
       if (code === 'AUTH') return;   /* 로그인 안내는 onAuth가 띄움 */
-      if (code === 'NICK_TAKEN') { nick = nick.replace(/\d{3}$/, '').slice(0, 9) + (100 + Math.floor(Math.random() * 900)); continue; }
+      if (code === 'NICK_TAKEN') { dup++; nick = empName ? empName.slice(0, 9) + dup : nick.replace(/\d{3}$/, '').slice(0, 9) + (100 + Math.floor(Math.random() * 900)); continue; }   /* 같은 이름이 있으면 이름 뒤에 2, 3… */
       if (i === 0) toast('대기실에 들어가는 중…');
       await new Promise(res => setTimeout(res, Math.min(Math.max((r && r.retryMs) || 1500, 800), 5000)));   /* 3초 대기·과다 요청 제한이면 기다렸다 다시 */
     }
