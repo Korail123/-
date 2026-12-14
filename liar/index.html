@@ -50,6 +50,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--moon);outline-o
 </style>
 <div id="top" class="hud">
   <div id="phase"><b>대기실</b><span>연습 판을 준비하세요</span></div>
+  <div id="tbar" aria-hidden="true"><i></i></div>
   <div id="timer" aria-label="남은 시간"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="none" stroke="#ffffff22" stroke-width="3"/><circle id="tring" cx="22" cy="22" r="19" fill="none" stroke="#c8283a" stroke-width="3" stroke-linecap="round" stroke-dasharray="119.4" stroke-dashoffset="0"/></svg><em id="tnum">-</em></div>
   <button class="ib" id="logBtn" aria-label="힌트·채팅 기록"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.7 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></button>
   <button class="ib" id="mn" aria-label="설정"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
@@ -113,6 +114,55 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
 #onTicker i{font-style:normal;color:#e2384b;animation:myTurnP 1.4s infinite}
 #onTicker span{transition:opacity .4s}
 #rules{z-index:80}#rules .rulesL{padding-left:18px;margin:0 0 10px;line-height:1.55;font-size:14px}#rules .rulesL li{margin-bottom:8px}
+/* LIAR-KK-04 상단: 판 번호 칩 + 큰 남은 초 + 진행 막대 */
+#phase b em{font-style:normal;font-size:12px;font-weight:800;color:#1a1216;background:var(--gold);border-radius:8px;padding:1px 7px;margin-right:6px;vertical-align:2px}
+#tnum{font-size:17px!important;font-weight:900!important}
+#timer.hot #tnum{color:#ff6b6b;animation:myTurnP .6s infinite}
+#tbar{position:absolute;left:12px;right:12px;bottom:2px;height:4px;border-radius:2px;background:#ffffff1a;overflow:hidden;display:none}
+#tbar.on{display:block}
+#tbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#c9a55a,#f3d98f);transform-origin:left;transition:background .3s}
+#tbar.hot i{background:linear-gradient(90deg,#a3192c,#ff6b6b)}
+/* LIAR-KK-04 판 결과: 양피지 사건 기록 카드 + 판결 도장 */
+#res .caseFile{position:relative;background:linear-gradient(170deg,#f1e4c6,#d9c393);color:#3a2414;border:3px double #8e6a2a;box-shadow:0 18px 40px #000c;animation:cfIn .55s cubic-bezier(.2,.9,.25,1.1)}
+@keyframes cfIn{from{transform:translateY(40px) rotate(-3deg);opacity:0}to{transform:none;opacity:1}}
+#res .cfHead{display:flex;justify-content:space-between;font:700 12px/1 "Nanum Myeongjo",serif;letter-spacing:.2em;color:#7a5a2a;border-bottom:1px dashed #8e6a2a88;padding-bottom:8px;margin-bottom:10px}
+#res .caseFile h2{font-family:"Nanum Myeongjo",serif}
+#res .caseFile h2.win{color:#1d5a3f}#res .caseFile h2.lose{color:#8e1f33}
+#res .caseFile p,#res .caseFile .who dt{color:#6b5236}
+#res .caseFile .who dd{color:#2a1608;border-bottom:1px dotted #8e6a2a66}
+#rStamp{position:absolute;right:16px;bottom:132px;padding:8px 12px;border:3px solid #b3182d;border-radius:10px;color:#b3182d;font:900 20px/1 "Nanum Myeongjo",serif;transform:rotate(-12deg);opacity:0;mix-blend-mode:multiply}
+#res.on #rStamp{animation:stampIn .35s .5s ease-out forwards}
+@keyframes stampIn{0%{transform:rotate(-12deg) scale(2.4);opacity:0}70%{opacity:.95}100%{transform:rotate(-12deg) scale(1);opacity:.9}}
+#rStamp.cit{border-color:#1d5a3f;color:#1d5a3f}
+/* LIAR-KK-04 온라인 대기실: 자리 카드 격자 + 가운데 메모 + 빈자리 '초대' */
+.seatGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.seatGrid #onList,.seatGrid #onEmpty{display:contents}
+#onMemo{grid-column:1/-1;text-align:center;padding:8px;border:1px dashed rgba(217,178,95,.5);border-radius:10px;font-size:13px;color:#e8d9b8;background:rgba(40,20,12,.5)}
+#onMemo b{color:var(--gold);font-size:16px}
+.seatGrid .plist li{flex-direction:column;align-items:flex-start;gap:2px;min-height:66px;border:1px solid rgba(217,178,95,.35);background:rgba(20,12,16,.75);position:relative}
+.seatGrid .plist li i{position:absolute;right:8px;top:8px}
+.seatGrid .plist li em{margin-left:0;font-size:12px}
+.seatGrid .plist li small{color:#c9b89a;font-size:12px}
+.seatGrid .plist li.me{border-color:var(--gold);box-shadow:0 0 0 1px rgba(217,178,95,.4) inset}
+.seatGrid .emp{min-height:66px;border:2px dashed rgba(217,178,95,.35);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#a8987c;font-size:13px}
+.seatGrid .emp b{font-size:20px;color:rgba(217,178,95,.6)}
+/* LIAR-KK-04 다듬기: 캐릭터 얼굴 그림(게임 안에서 모델로 그림)·고르기 타일·방 코드 복사 */
+.chRow{flex-direction:column;align-items:stretch;gap:6px}.chRow>span{text-align:left}.chGrid{width:100%;box-sizing:border-box}
+.chGrid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px!important;padding:6px!important}
+.chGrid button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px!important;min-height:76px;border-radius:10px!important;font-size:12px!important}
+.chGrid button img{width:46px;height:46px;border-radius:50%;background:radial-gradient(#3a2a22,#140c10);border:1px solid rgba(217,178,95,.4)}
+.chGrid button.on img{border-color:var(--gold);box-shadow:0 0 0 2px rgba(217,178,95,.5)}
+.chGrid button:disabled{opacity:.35}
+.pf{width:40px;height:40px;border-radius:50%;flex:none;background:radial-gradient(#3a2a22,#140c10);border:1px solid rgba(217,178,95,.45)}
+.seatGrid .plist li{flex-direction:row!important;align-items:center!important;gap:8px!important}
+.seatGrid .plist li .tx{display:flex;flex-direction:column;min-width:0}
+.seatGrid .plist li .tx span{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#votePick button{display:flex;align-items:center;gap:8px;text-align:left}
+#votePick button img{width:38px;height:38px;border-radius:50%;flex:none;border:1px solid rgba(217,178,95,.45);background:#1a1014}
+.codeRow{display:flex;align-items:center;gap:10px;margin:2px 0 6px}
+.codeRow span{color:var(--dim);font-size:13px}
+.codeRow b{font-size:26px;letter-spacing:5px;color:var(--gold);font-family:"Nanum Myeongjo",serif}
+.codeRow button{margin-left:auto;height:34px;padding:0 14px;border-radius:17px;border:1px solid rgba(217,178,95,.5);background:rgba(20,12,16,.8);color:#efe2c8;font-weight:700}
 #votePick{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:12;display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #votePick.on{display:grid}
 #votePick button{min-height:52px;border-radius:12px;border:1px solid rgba(201,165,90,.55);background:rgba(18,10,14,.92);color:#f3e2b0;font:700 15px/1.2 inherit;padding:6px 8px}
@@ -182,7 +232,7 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
   <h1 class="logo" style="font-size:30px">LIAR <b>:</b> THE LAST WORD</h1>
   <p>혼자 봇과 연습하거나, 동료와 온라인 방에서 함께해요.</p>
   <div class="row"><span>인원(나 포함)</span><div class="seg" id="oN"><button data-v="3">3</button><button data-v="4">4</button><button data-v="5" class="on">5</button></div></div>
-  <div class="row"><span>내 캐릭터</span><div class="seg wrap" id="oK"><button data-v="knight">기사</button><button data-v="barbarian">전사</button><button data-v="mage">마법사</button><button data-v="rogue">도적</button><button data-v="rogue_hooded">두건 도적</button><button data-v="ranger">궁수</button></div></div>
+  <div class="row chRow"><span>내 캐릭터</span><div class="seg wrap chGrid" id="oK"><button data-v="knight">기사</button><button data-v="barbarian">전사</button><button data-v="mage">마법사</button><button data-v="rogue">도적</button><button data-v="rogue_hooded">두건 도적</button><button data-v="ranger">궁수</button></div></div>
   <div class="row"><span>힌트 시간</span><div class="seg" id="oH"><button data-v="15">15초</button><button data-v="20" class="on">20초</button><button data-v="30">30초</button></div></div>
   <div class="row"><span>카테고리</span><div class="seg" id="oC"><button data-v="" class="on">전체</button><button data-v="철도">철도</button><button data-v="음식">음식</button><button data-v="동물">동물</button></div></div>
   <div class="row"><span>시험 속도</span><div class="seg" id="oF"><button data-v="1" class="on">보통</button><button data-v="4">빠르게</button></div></div>
@@ -192,7 +242,9 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
   <button class="big sub" id="toApp" style="display:none">철도비서로 돌아가기</button>
   <p class="note">연습 판은 연습용 단어 37개로 해요. 온라인 방의 제시어(약 590개)는 서버에만 있어요.</p>
 </div></div>
-<div class="ov" id="res"><div class="panel">
+<div class="ov" id="res"><div class="panel caseFile">
+  <div class="cfHead"><span id="rNo">사건 기록</span><span>판결서</span></div>
+  <div id="rStamp" aria-hidden="true"></div>
   <h2 id="rT"></h2><p id="rS"></p>
   <dl class="who"><dt>라이어</dt><dd id="rL"></dd><dt>제시어</dt><dd id="rW"></dd><dt>라이어 추측</dt><dd id="rG"></dd></dl>
   <button class="big" id="again">한 판 더</button><button class="big sub" id="toLobby">대기실로</button>
@@ -209,9 +261,9 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
     <div class="tiles"><button id="onPractice"><b>⚔</b>혼자 연습</button><button id="onRulesBtn"><b>📜</b>게임 방법</button></div>
   </div>
   <div id="onlIn" style="display:none">
-    <p>방 코드 <b id="onCodeShow" style="font-size:24px;letter-spacing:4px;color:var(--gold)"></b></p>
-    <ul id="onList" class="plist"></ul>
-    <div class="row" id="onKRow"><span>내 캐릭터</span><div class="seg wrap" id="onK"></div></div>
+    <div class="codeRow"><span>방 코드</span><b id="onCodeShow"></b><button id="onCopy" type="button">복사</button></div>
+    <div class="seatGrid"><div id="onMemo"></div><ul id="onList" class="plist"></ul><div id="onEmpty"></div></div>
+    <div class="row chRow" id="onKRow"><span>내 캐릭터</span><div class="seg wrap chGrid" id="onK"></div></div>
     <div class="row" id="onHintRow"><span>힌트 시간</span><div class="seg" id="onHint"><button data-v="15">15초</button><button data-v="20">20초</button><button data-v="30">30초</button></div></div>
     <button class="big" id="onStart">게임 시작</button>
     <p class="note" id="onWait"></p>
@@ -912,7 +964,16 @@ function sec(s) { return s / opt.fast; }
 function setTimer(s) { tDur = sec(s); tEnd = performance.now() + tDur * 1000; }
 function later(s, fn) { const id = setTimeout(fn, sec(s) * 1000); bots.push(id); }
 function clearLater() { bots.forEach(clearTimeout); bots = []; }
-function setPhase(t, sub) { $('#phase b').textContent = t; $('#phase span').textContent = sub || ''; }
+function setPhase(t, sub) {
+  const b = $('#phase b'); b.textContent = t; $('#phase span').textContent = sub || '';
+  const no = G.online ? (typeof ON !== 'undefined' && ON.roundNo) : (G.phase !== 'lobby' && pRound);   /* KK-04: 판 번호 칩 */
+  if (no && !/대기실/.test(t)) { const em = document.createElement('em'); em.textContent = no + '판'; b.prepend(em); }
+}
+/* KK-04: 결과 카드 머리글·판결 도장 */
+function caseCard(no, winner) {
+  $('#rNo').textContent = `사건 기록 제 ${no || 1} 호`;
+  const st = $('#rStamp'); st.textContent = winner === 'liar' ? '라이어 승' : winner === 'citizens' ? '시민 승' : '중단'; st.className = winner === 'citizens' ? 'cit' : '';
+}
 function setAct(text, enabled, gold) { const a = $('#act'); a.style.display = ''; $('#inBar').style.display = 'none'; a.textContent = text; a.disabled = !enabled; a.classList.toggle('gold', !!gold); }
 function showInput(ph) { $('#act').style.display = 'none'; const b = $('#inBar'); b.style.display = 'flex'; const i = $('#inp'); i.value = ''; i.placeholder = ph; setTimeout(() => i.focus(), 50); }
 let inputFn = null;
@@ -1359,7 +1420,7 @@ function finish(liarWin, why) {
   MC.say('최종 결과를 공개합니다', liarWin ? '라이어 승리' : '시민 승리', { replace: true, dim: true, ms: 1500, key: 'p' + pRound + ':res' });
   later(1.6, () => {
     $('#rT').textContent = (liarWin ? '라이어 승리' : '시민 승리') + (meWin ? ' · 이겼어요!' : ' · 졌어요');
-    $('#rT').className = meWin ? 'win' : 'lose'; $('#rS').textContent = why;
+    $('#rT').className = meWin ? 'win' : 'lose'; $('#rS').textContent = why; caseCard(pRound, liarWin ? 'liar' : 'citizens');
     $('#rL').textContent = G.liar.me ? '나' : G.liar.name; $('#rW').textContent = `${G.word} (${G.cat})`; $('#rG').textContent = G.guess || '-';
     $('#res').classList.add('on'); $('#wordBtn').style.display = 'none';
   });
@@ -1509,7 +1570,7 @@ function frame(now) {
     if (show) {
       const list = G.players.filter(p => !p.me && (ph !== 'revote' || (G.cands || []).includes(p)) && (!G.online || live(p.sseat)));
       const key = list.map(p => p.name + (G.sel === p ? '*' : '')).join('|');
-      if (vp._k !== key) { vp._k = key; vp.innerHTML = ''; list.forEach(p => { const b = document.createElement('button'); b.className = G.sel === p ? 'on' : ''; b.textContent = p.name; const sm = document.createElement('small'); sm.textContent = p.c && p.c.A ? LiarAvatar.NAMES[p.c.A.L.ch] || '' : ''; b.appendChild(sm); b.addEventListener('click', () => pick(p)); vp.appendChild(b); }); }
+      if (vp._k !== key) { vp._k = key; vp.innerHTML = ''; list.forEach(p => { const b = document.createElement('button'); b.className = G.sel === p ? 'on' : ''; const tu = p.c && p.c.A && LiarAvatar.THUMB[p.c.A.L.ch]; if (tu) { const im = new Image(); im.src = tu; im.alt = ''; b.appendChild(im); } b.appendChild(document.createTextNode(p.name)); const sm = document.createElement('small'); sm.textContent = p.c && p.c.A ? LiarAvatar.NAMES[p.c.A.L.ch] || '' : ''; b.appendChild(sm); b.addEventListener('click', () => pick(p)); vp.appendChild(b); }); }
     } else vp._k = '';
   }
   { const rb = $('#readyBtn'), sh = G.phase === 'discuss' && (!G.online || (ON.view && ON.view.round && ON.view.round.me.inRound));
@@ -1519,10 +1580,12 @@ function frame(now) {
   tickVoteLines(now);
   if (selRing.visible) selRing.material.opacity = .55 + .3 * Math.sin(tt * 4);
   /* timer */
+  if (!tEnd && vpN % 8 === 0) { $('#tbar').classList.remove('on'); $('#timer').classList.remove('hot'); }
   if (tEnd) {
     const left = Math.max(0, (tEnd - now) / 1000);
     LiarAudio.tension(left * opt.fast, tDur * opt.fast, G.online ? ON.mine : (G.phase !== 'hint' || (G.order && G.order[G.turn] && G.order[G.turn].me)));
     $('#tnum').textContent = Math.ceil(left * opt.fast);
+    { const tb = $('#tbar'), hot = left * opt.fast <= 5; tb.classList.add('on'); tb.classList.toggle('hot', hot); $('#timer').classList.toggle('hot', hot); tb.firstElementChild.style.transform = `scaleX(${Math.max(0, left / tDur)})`; }
     $('#tring').style.strokeDashoffset = 119.4 * (1 - left / tDur);
     if (left <= 0) { tEnd = 0; timeUp(); }
   } else { $('#tnum').textContent = '-'; $('#tring').style.strokeDashoffset = 0; }
@@ -1789,21 +1852,27 @@ function onRoomPanel(v) {
   $('#onlOut').style.display = 'none'; $('#onlIn').style.display = '';
   $('#onCodeShow').textContent = v.room.code;
   const ul = $('#onList'); ul.innerHTML = '';
-  v.players.forEach(p => {
-    const li = document.createElement('li'), d = document.createElement('i'), s = document.createElement('span'), m = document.createElement('em');
-    d.className = p.online ? 'on' : ''; s.textContent = p.seat + '. ' + p.nick + (p.seat === v.me.seat ? ' (나)' : '') + (ON.chOf && ON.chOf[p.seat] ? ' · ' + LiarAvatar.NAMES[ON.chOf[p.seat]] : '');
-    m.textContent = p.seat === v.room.hostSeat ? '방장' : '';
-    li.append(d, s, m); ul.appendChild(li);
+  v.players.slice().sort((a, b) => a.seat - b.seat).forEach(p => {   /* KK-04: 자리 카드(이름·캐릭터·방장) */
+    const li = document.createElement('li'), d = document.createElement('i'), s = document.createElement('span'), c = document.createElement('small'), m = document.createElement('em'), tx = document.createElement('div'); tx.className = 'tx';
+    d.className = p.online ? 'on' : ''; s.textContent = p.nick + (p.seat === v.me.seat ? ' (나)' : '');
+    c.textContent = p.seat + '번 · ' + (ON.chOf && ON.chOf[p.seat] ? LiarAvatar.NAMES[ON.chOf[p.seat]] : '');
+    m.textContent = p.seat === v.room.hostSeat ? '♛ 방장' : '';
+    if (p.seat === v.me.seat) li.className = 'me';
+    const tu = ON.chOf && LiarAvatar.THUMB[ON.chOf[p.seat]]; if (tu) { const im = new Image(); im.src = tu; im.alt = ''; im.className = 'pf'; li.appendChild(im); }
+    tx.append(s, c, m); li.append(d, tx); ul.appendChild(li);
   });
+  { const taken = new Set(v.players.map(p => p.seat)), em = $('#onEmpty'); em.innerHTML = '';
+    for (let s = 1; s <= 5; s++) if (!taken.has(s)) { const e = document.createElement('div'); e.className = 'emp'; e.innerHTML = '<b>＋</b>'; e.appendChild(document.createTextNode(`초대 · ${s}번`)); em.appendChild(e); }
+    const n = v.players.length; $('#onMemo').innerHTML = ''; const b = document.createElement('b'); b.textContent = `${n} / 5명`; $('#onMemo').append(b, document.createTextNode(n < 3 ? ' · 3명이 모이면 시작할 수 있어요' : ' · 등불 아래, 거짓말쟁이는 단 한 명')); }
   /* 캐릭터 고르기: 다른 사람이 쓰는 캐릭터는 못 고름 */
   const mine = ON.chOf && ON.chOf[v.me.seat], taken = new Set(v.players.filter(p => p.seat !== v.me.seat).map(p => ON.chOf && ON.chOf[p.seat]));
-  $('#onK').innerHTML = LiarAvatar.CHARS.map(c => `<button data-v="${c}" class="${c === mine ? 'on' : ''}" ${taken.has(c) ? 'disabled' : ''}>${LiarAvatar.NAMES[c]}</button>`).join('');
+  $('#onK').innerHTML = LiarAvatar.CHARS.map(c => `<button data-v="${c}" class="${c === mine ? 'on' : ''}" ${taken.has(c) ? 'disabled' : ''}>${LiarAvatar.THUMB[c] ? `<img alt="" src="${LiarAvatar.THUMB[c]}">` : ''}${LiarAvatar.NAMES[c]}</button>`).join('');
   $('#onKRow').style.display = !KK_SERVER || (v.round && v.round.phase !== 'done') ? 'none' : '';
   const hint = String(v.room.settings.hint);
   $('#onHint').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.v === hint); b.disabled = !ON.host; });
   $('#onStart').style.display = ON.host ? '' : 'none';
   $('#onStart').disabled = v.players.length < 3;
-  $('#onWait').textContent = ON.host ? (v.players.length < 3 ? '3명 이상 모이면 시작할 수 있어요.' : '') : '방장이 시작하기를 기다리는 중…';
+  $('#onWait').textContent = ON.host ? '' : '방장이 시작하기를 기다리는 중…';   // 인원 안내는 가운데 메모에
 }
 
 function onApply(v) {
@@ -1948,7 +2017,7 @@ function onResult(r) {
   if (liar && liar.c) { spotOn(liar.seat); aimAtSeat(liar.seat); camFocusSeat(liar.seat); setTalk(liar.c, true); liar.c.talkUntil = performance.now() + 4000; } else camFocusOff();
   const title = res.winner === 'liar' ? '라이어 승리' : res.winner === 'citizens' ? '시민 승리' : '판 중단';
   $('#rT').textContent = title + (r.me.inRound && res.winner ? (meWin ? ' · 이겼어요!' : ' · 졌어요') : '');
-  $('#rT').className = meWin ? 'win' : 'lose';
+  $('#rT').className = meWin ? 'win' : 'lose'; caseCard(r.no, res.winner);
   $('#rS').textContent = REASON[res.reason] || '';
   $('#rL').textContent = res.liarHere ? nameOf(res.liarSeat) : (res.liarNick ? res.liarNick + ' (나감)' : '(나간 사람)'); $('#rW').textContent = `${res.word} (${r.category})`; $('#rG').textContent = res.guess || '-';
   $('#again').textContent = ON.host ? '한 판 더' : '방으로';
@@ -1974,6 +2043,8 @@ async function onChat(v, input) {
 if (onCfg()) $('#toOnl').style.display = '';
 if (window.LIAR_CLOSE) { $('#toApp').style.display = ''; $('#toApp').addEventListener('click', async () => { LiarAudio.stopAll(); if (G.online && ON.net) { try { await ON.net.leave(); } catch (e) { } } window.LIAR_CLOSE(); }); }
 $('#onToApp').addEventListener('click', () => $('#toApp').click());
+$('#onCopy').addEventListener('click', () => { const c = $('#onCodeShow').textContent; const ok = () => toast(`방 코드 ${c}를 복사했어요. 친구에게 보내 주세요.`);
+  try { navigator.clipboard.writeText(c).then(ok, () => toast(`방 코드: ${c}`)); } catch (e) { toast(`방 코드: ${c}`); } });
 $('#onPractice').addEventListener('click', () => { $('#onl').classList.remove('on'); $('#lobby').classList.add('on'); });
 $('#onRulesBtn').addEventListener('click', () => $('#rules').classList.add('on'));
 $('#rulesClose').addEventListener('click', () => $('#rules').classList.remove('on'));
@@ -1989,6 +2060,9 @@ document.addEventListener('visibilitychange', () => { running = !document.hidden
 buildChars().then(() => {
   $('#load').style.opacity = 0; setTimeout(() => $('#load').remove(), 700);
   lobbySeat();
+  /* KK-04: 캐릭터 얼굴 그림을 만들어 고르기 버튼에 붙임 */
+  LiarAvatar.makeThumbs();
+  $('#oK').querySelectorAll('button').forEach(b => { const u = LiarAvatar.THUMB[b.dataset.v]; if (u && !b.querySelector('img')) { const im = new Image(); im.src = u; im.alt = ''; b.prepend(im); } });
   requestAnimationFrame(t => { last = t; fpsT = t; frame(t); });
   if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && !window.LIAR_AUTH) { window.__G = G; window.__AUD = LiarAudio;
   /* V1 시험용(로컬·앱 밖에서만): 카메라·말풍선 상태 읽기 */

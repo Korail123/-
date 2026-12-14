@@ -87,5 +87,21 @@
     C.mixer.stopAllAction();
     disposeObj(C.root);
   }
-  window.LiarAvatar = { CHARS, NAMES, clean, defaults, randomLook, order, loadAssets, make, apply, after, tick, play, dispose, PAL: {}, PRESETS: {} };
+  /* 얼굴 그림: 캐릭터 모델을 작은 화면에 한 번씩 그려 이미지로 저장(목록·카드·투표 버튼용) */
+  const THUMB = {};
+  function makeThumbs() {
+    try {
+      const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(128, 128); r.setPixelRatio(1); r.outputEncoding = THREE.sRGBEncoding;
+      const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xfff2e0, 0x3a2620, 1.1)); const dl = new THREE.DirectionalLight(0xffe2b8, 1.3); dl.position.set(.8, 2, 2.5); sc.add(dl);
+      const cam = new THREE.PerspectiveCamera(28, 1, .05, 20), v = new THREE.Vector3();
+      CHARS.forEach(ch => {
+        const A = make({ ch }, {}); sc.add(A.holder); A.mixer.update(.4); A.root.updateMatrixWorld(true); A.head.getWorldPosition(v);
+        cam.position.set(v.x + .12, v.y + .22, v.z + 1.25); cam.lookAt(v.x, v.y + .2, v.z); r.render(sc, cam);
+        THUMB[ch] = r.domElement.toDataURL('image/png'); sc.remove(A.holder); dispose(A);
+      });
+      r.dispose(); if (r.forceContextLoss) r.forceContextLoss();
+    } catch (e) { }
+    return THUMB;
+  }
+  window.LiarAvatar = { CHARS, NAMES, THUMB, makeThumbs, clean, defaults, randomLook, order, loadAssets, make, apply, after, tick, play, dispose, PAL: {}, PRESETS: {} };
 })();
