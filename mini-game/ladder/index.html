@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kydU84/8ySzh+uJdSq4JGv+d5qG5RbWFJAbrMEvFHvU=' 'sha256-gptaXrppXFa9Ek2l673Tm1Z6nuwTxv4MxmMOPlvIUn8='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kydU84/8ySzh+uJdSq4JGv+d5qG5RbWFJAbrMEvFHvU=' 'sha256-TgSFV4rsNuSGcf8BRUu1N+tR0FO2if5vlQSwzBgvX64='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>사다리타기 · 철도비서</title>
 <style>
 :root{--bg:#eef4ff;--fg:#0f172a;--sub:#475569;--panel:#ffffff;--line:#bfdbfe;--accent:#2563eb;--accent2:#38bdf8;--gold:#fbbf24;--r:20px;color-scheme:light dark}
@@ -37,16 +37,16 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .cols>*{min-width:0;text-align:center}
 .nums{font-size:13px;font-weight:800;color:#93c5fd}
 svg.lad{width:100%;height:auto;display:block}
-svg .rail{stroke:#93c5fd;stroke-width:2;fill:none;stroke-linecap:round;opacity:.85}
+svg .rail{stroke:#64748b;stroke-width:2;fill:none;stroke-linecap:round}
 svg .walk{stroke:var(--accent2);stroke-width:4;fill:none;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 6px rgba(56,189,248,.7))}
 svg .walk.win{stroke:var(--gold);filter:drop-shadow(0 0 8px rgba(251,191,36,.8))}
 svg .dot{fill:#fff;filter:drop-shadow(0 0 6px #fff)}
-.bottom div{min-height:44px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;word-break:keep-all;overflow:hidden;padding:2px;border-radius:10px;background:rgba(15,23,42,.65);border:1px solid #1e3a8a}
+.bottom div{min-height:48px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;line-height:1.25;word-break:keep-all;overflow:hidden;padding:4px 3px;border-radius:10px;background:rgba(15,23,42,.65);border:1px solid #1e3a8a}
 .bottom div.pending{opacity:0}
 .bottom div.flip{animation:flip .45s ease both}
 .bottom div.win{background:var(--gold);color:#111;border-color:var(--gold)}
 .picks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.picks button{min-height:50px;font-size:15px;background:rgba(15,23,42,.75);color:#e2e8f0;border:1px solid #1e3a8a}
+.picks button{min-height:54px;font-size:14px;line-height:1.3;white-space:normal;overflow:visible;word-break:keep-all;padding:8px 10px;background:rgba(15,23,42,.75);color:#e2e8f0;border:1px solid #1e3a8a}
 .picks button.done{opacity:.6}
 .picks button.win{background:var(--gold);color:#111;border-color:var(--gold);transform:scale(1.04)}
 .log{font-size:16px;min-height:28px;font-weight:800;text-align:center}
@@ -171,6 +171,7 @@ var LadderLogic = (function () {
   var hasCrypto = !!(window.crypto && window.crypto.getRandomValues);
   var rand = function () { var a = new Uint32Array(1); window.crypto.getRandomValues(a); return a[0]; };
   var DEFAULT_RESULT = '꽝', COFFEE = '커피 쏘기';
+  var PATH_COLORS = ['#22d3ee', '#a78bfa', '#34d399', '#f472b6', '#fb923c', '#a3e635', '#60a5fa', '#f87171'];
 
   var setup = { names: ['', ''], results: [COFFEE, DEFAULT_RESULT] };
   var L = null;
@@ -267,6 +268,8 @@ var LadderLogic = (function () {
     var result = L.ladder.assign[info.end];
     var isWin = result.win === true;
     var p = el('path', { d: d, class: 'walk' + (isWin ? ' win' : '') });
+    var pc = PATH_COLORS[start % PATH_COLORS.length];
+    if (!isWin) p.style.stroke = pc;
     L.walkLayer.appendChild(p);
     var len = 1000;
     try { len = p.getTotalLength(); } catch (e) { }
@@ -276,12 +279,14 @@ var LadderLogic = (function () {
     requestAnimationFrame(function () { p.style.strokeDashoffset = '0'; });
     /* 이동하는 빛의 점 */
     var dot = el('circle', { r: 5, class: 'dot' });
+    dot.style.fill = isWin ? '#fbbf24' : pc;
     var mv = el('animateMotion', { dur: (REVEAL_MS / 1000) + 's', fill: 'freeze', path: d });
     dot.appendChild(mv); L.walkLayer.appendChild(dot);
 
     L.revealed[start] = true;
     var card = $('picks').children[start];
     card.disabled = true; card.classList.add('done');
+    card.style.borderColor = isWin ? '#fbbf24' : PATH_COLORS[start % PATH_COLORS.length];
     card.textContent = (start + 1) + '. ' + L.names[start] + ' → ' + result.label;
     if (isWin) { L.winStart = start; card.classList.add('win'); }
 
