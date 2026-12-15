@@ -15396,7 +15396,7 @@ try { appBeepEl.volume = Math.max(0.05, np.vol / 100); appBeepEl.currentTime = 0
 var peak = Math.max(0.01, 0.6 * np.vol / 100);           /* 볼륨 0~100% */
 var shared = appAudioCtx && appAudioCtx.state !== 'closed';
 var ctx = shared ? appAudioCtx : new AC();
-if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+if (ctx.state === 'suspended' && ctx.resume) { var rp0 = ctx.resume(); if (rp0 && rp0.catch) rp0.catch(function () {}); }   /* AUDIO-IOS-001: 아이폰에서 오디오 장치를 못 깨우면 조용히 넘김 */
 for (var i = 0; i < 4; i++) {
 var osc = ctx.createOscillator();
 var gain = ctx.createGain();
@@ -16673,7 +16673,7 @@ function klTest() { klOpen(Object.assign({ date: todayKeyKST() }, KL_RULES[0]), 
 function klKick() { klBusy = false; var n = 0; (function go() { if (klMyRules().length || n >= 12) { klTick(); return; } n++; setTimeout(go, 1000); })(); }
 function klStart() { if (klTimer) clearInterval(klTimer); klTimer = setInterval(klTick, 60000); klKick(); }
 klStart();
-document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { try { appAudioSession(); if (appAudioCtx && appAudioCtx.state === 'suspended') appAudioCtx.resume(); } catch (e) {} klKick(); } else klWake = {}; });
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { try { appAudioSession(); if (appAudioCtx && appAudioCtx.state === 'suspended') { var rp1 = appAudioCtx.resume(); if (rp1 && rp1.catch) rp1.catch(function () {}); } } catch (e) {} klKick(); } else klWake = {}; });
 window.addEventListener('pageshow', function () { klKick(); });
 window.addEventListener('focus', function () { if (document.visibilityState === 'visible') klTick(); });
 function passMonitorStart() {
@@ -20470,7 +20470,7 @@ try {
 var AC = window.AudioContext || window.webkitAudioContext;
 if (!AC) return null;
 if (!appAudioCtx) appAudioCtx = new AC();
-if (appAudioCtx.state === 'suspended' && appAudioCtx.resume) appAudioCtx.resume();
+if (appAudioCtx.state === 'suspended' && appAudioCtx.resume) { var rp2 = appAudioCtx.resume(); if (rp2 && rp2.catch) rp2.catch(function () {}); }
 var b = appAudioCtx.createBuffer(1, 1, 22050), src = appAudioCtx.createBufferSource();
 src.buffer = b; src.connect(appAudioCtx.destination); src.start(0);
 } catch (e) {}
@@ -44172,7 +44172,7 @@ var MG03Engine = (function () {
     try {
       var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       if (!audio) audio = new AC();
-      if (audio.state === 'suspended') audio.resume();
+      if (audio.state === 'suspended') { var rp3 = audio.resume(); if (rp3 && rp3.catch) rp3.catch(function () {}); }
       var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
       o.type = type || 'sine'; o.frequency.value = freq;
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.01);
@@ -44187,7 +44187,7 @@ var MG03Engine = (function () {
     try {
       var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       if (!audio) audio = new AC();
-      if (audio.state === 'suspended') audio.resume();
+      if (audio.state === 'suspended') { var rp3 = audio.resume(); if (rp3 && rp3.catch) rp3.catch(function () {}); }
       var notes = dir === 'up' ? [587.33, 739.99, 880] : [880, 698.46, 587.33];
       var t0 = audio.currentTime + 0.02;
       notes.forEach(function (f, i) {
