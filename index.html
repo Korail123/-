@@ -8136,7 +8136,7 @@ if (ddCover.rows.length) rsPlan = Object.assign({}, rsPlan || {}, { rows: ddCove
 var ddOffTxt = String(info.label || '') + ' ' + String(info.type || '') + ' ' + String(info.status || '') + ' ' + String(info.dutyStatus || '');
 var ddOffOnly = false;
 var ddCalOff = '';   /* OFFDAY-002: 달력 · 표가 휴 · X · 휴가로 보는 날(XROIS 근무상태 S · 휴일 등)은 상세에서도 남은 다이아를 숨김 (SCH-TBL-OFF-001과 같은 기준) */
-try { if (!info.nightCarryover && !info.creditStatus && info.overrideType !== 'dia-credit' && !/충당/.test(ddOffTxt) && !ddCover && typeof rsCalDuty === 'function') { var ddCd = rsCalDuty(info, dateKeyForSelectedDay(), typeof rsMySeqCtx === 'function' ? rsMySeqCtx() : null); if (ddCd && !/^(주|야|비)$/.test(ddCd)) ddCalOff = ddCd; } } catch (e) { ddCalOff = ''; }
+try { if (!info.nightCarryover && !info.creditStatus && info.overrideType !== 'dia-credit' && !/충당/.test(ddOffTxt) && !rsCreditForDate(dateKeyForSelectedDay(), info) && !(typeof xrGet === 'function' && ((xrGet('spec', {})[dateKeyForSelectedDay()] || {}).hldy > 0)) && typeof rsCalDuty === 'function') {   /* OFFDAY-003: 달력이 휴 · X · 휴가면 남은 다이아의 충당 열차가 있어도 숨김 (실제 충당 · XROIS 휴일근무는 제외) */ var ddCd = rsCalDuty(info, dateKeyForSelectedDay(), typeof rsMySeqCtx === 'function' ? rsMySeqCtx() : null); if (ddCd && !/^(주|야|비)$/.test(ddCd)) ddCalOff = ddCd; } } catch (e) { ddCalOff = ''; }
 if (ddCalOff) info = Object.assign({}, info, { label: ddCalOff === 'X' ? 'X' : (/^휴$/.test(ddCalOff) ? '휴' : ddCalOff), status: info.status || ddCalOff });
 if (ddCalOff || !info.nightCarryover && info.overrideType !== 'combined' && info.overrideType !== 'dia' && info.overrideType !== 'dia-credit' && !info.creditStatus && !/충당/.test(ddOffTxt) && /휴무|휴가|연차|공가|병가|경조|(^|\s)휴(\s|$)/.test(ddOffTxt)) {
 ddOffOnly = true; isStatus = true; diaNo = ''; diaMeta = null; startTime = ''; endTime = ''; rsStartEstimated = false; rsEndEstimated = false; train1 = ''; train2 = ''; train3 = ''; rsPlan = null; ddCover = null;
@@ -10593,11 +10593,15 @@ infoFromNight = true;
 var html = '';
 var groupDuty = info ? String(info.dutyStatus || '').trim().replace(/^\*/, '') : '';
 var groupLeave = !!(info && info.label && !infoFromNight && groupDuty && !/^(주|야|비|X|주간|야간|비번)$/i.test(groupDuty));
+var groupCalOff = '';   /* OFFDAY-003: 근무그룹 표가 휴 · X · 휴가로 보이면 팝업도 휴무 · 휴가로 (충당 · 야간 다음 비번은 제외) */
+try { if (info && info.label && !infoFromNight && info.overrideType !== 'status' && info.overrideType !== 'dia-credit' && !/충당/.test(String(info.creditStatus || '') + ' ' + String(info.status || '')) && typeof rsGroupCode === 'function') { var gcc = String(rsGroupCode(info, key, mem) || '').replace(/^\*+/, ''); if (gcc && !/^(주|야|비)$/.test(gcc)) groupCalOff = gcc; } } catch (e) { groupCalOff = ''; }
+if (groupCalOff) groupLeave = true;
 if (!info || !info.label) {
 html = '<div class="pi-none">근무 정보가 없습니다.</div>';
 } else if (info.overrideType === 'status' || groupLeave) {
 var creditStatus = String(info.creditStatus || (/^(대기충당|휴무충당|운휴충당|기타)$/.test(String(info.status || '')) ? info.status : '') || '');
 var statusDuty = String((info.overrideType === 'status' ? (info.status || info.label) : (info.dutyStatus || info.status || info.label)) || '').trim().replace(/^\*/, '');
+if (groupCalOff && (!statusDuty || /^(주|야|비|주간|야간|비번)$/.test(statusDuty) || statusDuty === String(info.dia || ''))) statusDuty = groupCalOff;   /* OFFDAY-003 */
 if (/^(휴|휴일)$/.test(statusDuty)) statusDuty = '휴무';
 html += piRow('근무구분', creditStatus ? (statusDuty && statusDuty !== creditStatus ? statusDuty + ' (' + creditStatus + ')' : creditStatus) : statusDuty);
 if (info.swapPartnerName || info.swapPartnerId) {
