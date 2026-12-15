@@ -1,6 +1,95 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script id="demo-mode">/* DEMO-001: 체험 모드 — 서버에 아무것도 보내지 않고 가상 '테스트조' 자료로 앱 전체를 둘러보기. 실제 회원 정보는 받지도 보내지도 않음 */
+window.__rsDemoRestore = function () {   /* Fable F-03: 백업을 먼저 확인 → 백업에 없는 키 삭제 → 복원 → 마지막에 체험 표시 제거 */
+  var LS = localStorage, bak = null;
+  try { bak = JSON.parse(LS.getItem('rs_demo_bak') || 'null'); } catch (e) { bak = null; }
+  if (bak && typeof bak === 'object') {
+    var ks = []; for (var i = 0; i < LS.length; i++) ks.push(LS.key(i));
+    ks.forEach(function (k) { if (k !== 'rs_demo_bak' && k !== 'rs_demo' && !Object.prototype.hasOwnProperty.call(bak, k)) LS.removeItem(k); });
+    Object.keys(bak).forEach(function (k) { if (k !== 'rs_demo' && k !== 'rs_demo_bak' && k !== 'rs_demo_db') LS.setItem(k, bak[k]); });
+  } else { ['rs_demo_db', 'railwaySecretaryUser', 'railwaySecretarySavedLogin'].forEach(function (k) { try { LS.removeItem(k); } catch (e) {} }); }
+  LS.removeItem('rs_demo_bak'); LS.removeItem('rs_demo');
+  try { sessionStorage.clear(); } catch (e) {}
+};
+(function () {
+var on = false; try { on = localStorage.getItem('rs_demo') === '1'; } catch (e) {}
+window.RS_DEMO = on;
+if (!on) return;
+try {
+var ME = 'T0001', MSG = '체험 모드에서는 사용할 수 없어요.';
+var NAMES = ['체험회원', '김철도', '이선로', '박기적', '최신호', '정역무', '강차장', '조열차'];
+var DIA = [['1', 'T01', '주', '07:30', '16:30', '9101', '9104'], ['2', 'T02', '주', '09:00', '18:00', '9203', '9206'], ['3', 'T03', '야', '18:00', '09:00', '9351', '9356'], ['4', '', '비', '', '', '', ''],
+  ['5', '', '휴', '', '', '', ''], ['6', 'T06', '주', '08:00', '17:00', '9611', '9614'], ['7', 'T07', '야', '19:00', '08:00', '9771', '9776'], ['8', '', '비', '', '', '', '']];
+function db() { try { return JSON.parse(localStorage.getItem('rs_demo_db') || '{}') || {}; } catch (e) { return {}; } }
+function dbPut(d) { try { localStorage.setItem('rs_demo_db', JSON.stringify(d)); } catch (e) {} }
+function snap() {
+  var d = db();
+  return { success: true, team: '테스트조', version: 'demo-' + (d.v || 0),
+    members: NAMES.map(function (n, i) { return { employeeId: 'T000' + (i + 1), name: n, seq: String(i + 1), anchor: '2026-12-01', team: '테스트조', workStart: '' }; }),
+    dia: DIA.map(function (r, i) { return { id: i + 1, seq: r[0], dia: r[1], type: r[2], start: r[3], end: r[4], train1: r[5], train2: r[6], train3: '' }; }),
+    overrides: (d.ov || []).slice(), weekdayRules: {}, femaleRules: {}, females: [] };
+}
+function rpc(fn, p) {
+  var a = fn.replace(/^app_/, ''), d;
+  if (a === 'login') return { success: true, employeeId: ME, name: NAMES[0], token: 'demo' };
+  if (a === 'getsnapshot' || a === 'getteamsnapshot') return snap();
+  if (a === 'getteams') { var t = {}; NAMES.forEach(function (n, i) { t['T000' + (i + 1)] = '테스트조'; }); return { success: true, teams: t, list: ['테스트조'], mine: '테스트조' }; }
+  if (a === 'setmyteam') return { success: true, team: '테스트조' };
+  if (a === 'savescheduleoverride') {
+    d = db(); d.ov = (d.ov || []).filter(function (r) { return !(r[0] === ME && r[1] === p.date); });
+    var ty = p.type, dia = p.dia || '', st = p.status || '';
+    if (ty !== 'delete' && ty !== 'clear' && ty !== 'reset' && (dia || st)) d.ov.push([ME, p.date, dia ? 'dia' : 'status', dia, st, new Date().toISOString(), '', '', p.dutyStatus || '']);
+    d.v = (d.v || 0) + 1; dbPut(d); return { success: true };
+  }
+  if (a === 'schedule') {
+    d = db(); d.sch = d.sch || [];
+    if (p.op === 'list') return { success: true, items: d.sch, canEdit: true };
+    if (p.op === 'save') { var it = { id: p.id || ('d' + Date.now()), title: p.title, memo: p.memo, start: p.start, end: p.end, color: p.color, timeFrom: p.timeFrom, timeTo: p.timeTo, place: p.place, category: p.category, owner: ME };
+      d.sch = d.sch.filter(function (x) { return x.id !== it.id; }); d.sch.push(it); dbPut(d); return { success: true, id: it.id }; }
+    if (p.op === 'delete') { d.sch = d.sch.filter(function (x) { return x.id !== p.id; }); dbPut(d); return { success: true }; }
+  }
+  if (/^(deleteaccount|resetalldata|backupdata|backupsettings|restoredata|restoresettings|adminrestore|adminbackups|swapschedulerange|revertswaprange|signup|verifycode|accesslog|errlist|widget|push|pycfg_save|passcfg_save|saveroute|saveprofile|setworkstart|foodsave|fooddelete|foodrate|quizput|teamboard|board)/.test(a) && !/^(teamboard|board)$/.test(a)) return { success: false, errorCode: 'DEMO', message: MSG };
+  if (a === 'teamboard' || a === 'board') return /^(list|get|comments)$/.test(String(p.op || '')) ? { success: true, items: [], posts: [], list: [], comments: [], total: 0 } : { success: false, errorCode: 'DEMO', message: MSG };
+  if (/^(get|hof|quiztop|foodlist|passcfg_get|restorecheck|widgetinfo|pushlog|errlog|seen)/.test(a)) return { success: true, items: [], list: [], posts: [], rows: [], data: [], members: [], overrides: [], history: [], routes: [] };
+  return { success: false, errorCode: 'DEMO', message: MSG };   /* Fable F-09: 목록에 없는 저장 요청은 '저장됨'처럼 보이지 않게 */
+}
+function edge(url, body) {
+  var p = {}; try { p = JSON.parse(body || '{}'); } catch (e) {}
+  if (/auth-gate/.test(url) && p.op === 'legacy_status') return { success: true, registered: false };
+  return { success: false, errorCode: 'DEMO', message: MSG };
+}
+function reply(obj) { return new Promise(function (res) { setTimeout(function () { res(new Response(JSON.stringify(obj), { status: 200, headers: { 'Content-Type': 'application/json' } })); }, 120); }); }
+var rf = window.fetch;
+window.fetch = function (input, init) {
+  var url = typeof input === 'string' ? input : (input && input.url) || '';
+  if (/supabase\.co/.test(url)) {
+    var m = url.match(/\/rest\/v1\/rpc\/([a-z_0-9]+)/i), body = init && typeof init.body === 'string' ? init.body : '';
+    if (m) { var p = {}; try { p = (JSON.parse(body || '{}') || {}).p || {}; } catch (e) {} return reply(rpc(m[1].toLowerCase(), p)); }
+    return reply(edge(url, body));
+  }
+  return rf.apply(this, arguments);
+};
+var xo = XMLHttpRequest.prototype.open, xs = XMLHttpRequest.prototype.send;
+XMLHttpRequest.prototype.open = function (m, u) { this.__rsDemoBlock = /supabase\.co/.test(String(u || '')); return xo.apply(this, arguments); };
+XMLHttpRequest.prototype.send = function () { if (this.__rsDemoBlock) { var x = this; setTimeout(function () { try { x.onerror && x.onerror(new Event('error')); } catch (e) {} }, 50); return; } return xs.apply(this, arguments); };
+try { if (navigator.sendBeacon) { var sb = navigator.sendBeacon.bind(navigator); navigator.sendBeacon = function (u) { return /supabase\.co/.test(String(u || '')) ? true : sb.apply(null, arguments); }; } } catch (e) {}
+/* 휴대폰 진짜 알람 · 위젯 · CREW 는 건드리지 않음 (Fable F-02 · F-08: 원래 브리지가 있을 때만 같은 이름으로 가림) */
+var oa = window.RsApp;
+if (oa) { var st = {}, pass = { openUrl: 1, vibrate: 1, perms: 1, askPerm: 1, canInstall: 1, bgStatus: 1, version: 1 };
+  ['askPerm', 'bgStatus', 'bgTest', 'bgWatch', 'canInstall', 'installUpdate', 'notify', 'openUrl', 'perms', 'pinWidget', 'ring', 'setAlarms', 'stopRing', 'version', 'vibrate'].forEach(function (f) {
+    if (typeof oa[f] !== 'function') return;
+    st[f] = pass[f] ? function () { return oa[f].apply(oa, arguments); } : function () {}; });
+  try { Object.defineProperty(window, 'RsApp', { value: st, configurable: true, writable: true }); } catch (e) {} }
+if (window.RsWidget) try { Object.defineProperty(window, 'RsWidget', { value: { update: function () {} }, configurable: true, writable: true }); } catch (e) {}
+if (window.CrewBridge) try { Object.defineProperty(window, 'CrewBridge', { value: { requestRoster: function () {} }, configurable: true, writable: true }); } catch (e) {}
+} catch (err) {   /* Fable F-04: 체험 준비가 실패하면 서버로 새지 않게 바로 원래대로 */
+  try { window.__rsDemoRestore(); } catch (e) { try { localStorage.removeItem('rs_demo'); } catch (e2) {} }
+  location.reload();
+}
+})();
+</script>
 <script>/* ERRLOG-001: 화면 오류를 먼저 받아 두기 (보내기는 아래 errlog-js) */window.__rsErrQ=[];window.addEventListener("error",function(e){if(window.__rsErrQ)window.__rsErrQ.push(e)});window.addEventListener("unhandledrejection",function(e){if(window.__rsErrQ)window.__rsErrQ.push(e)});</script>
 <script>/* 로딩 중 흰색 노출 방지: 다크·밤이면 첫 화면부터 어두운 바탕 */
 (function(){try{var h=document.documentElement,o={};try{o=JSON.parse(localStorage.getItem('rs_ui')||'{}')||{}}catch(e){}
@@ -3535,6 +3624,12 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
 #ldfx-panel .ldfx-list small{display:block;font-size:12px;opacity:.72;margin-top:2px;line-height:1.35;word-break:keep-all}
 #ldfx-panel .ldfx-list button[aria-checked="true"]{border-color:#2f6fd6;background:rgba(47,111,214,.12);box-shadow:0 0 0 1px #2f6fd6 inset}
 html.ui-dark #ldfx-panel .ldfx-list button{background:rgba(255,255,255,.06)}
+/* LDFX-GLASS-001: 반투명 테마에서 효과 칸도 유리처럼 (회색 판 대신) */
+html.wbg-on:not(.theme-day):not(#lx1):not(#lx2):not(#lx3):not(#lx4):not(#lx5):not(#lx6):not(#lx7):not(#lx8):not(#lx9):not(#lx10):not(#lx11):not(#lx12):not(#lx13):not(#lx14):not(#lx15):not(#lx16) body #ldfx-panel .ldfx-list button{background:rgba(255,255,255,.1)!important;border-color:rgba(255,255,255,.2)!important;color:#f3f5ff!important;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+html.wbg-on:not(.theme-day):not(#lx1):not(#lx2):not(#lx3):not(#lx4):not(#lx5):not(#lx6):not(#lx7):not(#lx8):not(#lx9):not(#lx10):not(#lx11):not(#lx12):not(#lx13):not(#lx14):not(#lx15):not(#lx16) body #ldfx-panel .ldfx-list button[aria-checked="true"]{background:rgba(77,163,255,.22)!important;border-color:#4da3ff!important;box-shadow:inset 0 0 0 1px #4da3ff!important}
+html.wbg-on:not(.theme-day):not(#lx1):not(#lx2):not(#lx3):not(#lx4):not(#lx5):not(#lx6):not(#lx7):not(#lx8):not(#lx9):not(#lx10):not(#lx11):not(#lx12):not(#lx13):not(#lx14):not(#lx15):not(#lx16) body #ldfx-panel .ldfx-list small{color:#c9d3e6!important;opacity:1!important}
+html.wbg-on.theme-day:not(#lx1):not(#lx2):not(#lx3):not(#lx4):not(#lx5):not(#lx6):not(#lx7):not(#lx8):not(#lx9):not(#lx10):not(#lx11):not(#lx12):not(#lx13):not(#lx14):not(#lx15):not(#lx16) body #ldfx-panel .ldfx-list button{background:rgba(255,255,255,.42)!important;border-color:rgba(255,255,255,.75)!important;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+html.wbg-on.theme-day:not(#lx1):not(#lx2):not(#lx3):not(#lx4):not(#lx5):not(#lx6):not(#lx7):not(#lx8):not(#lx9):not(#lx10):not(#lx11):not(#lx12):not(#lx13):not(#lx14):not(#lx15):not(#lx16) body #ldfx-panel .ldfx-list button[aria-checked="true"]{background:rgba(47,111,214,.16)!important;border-color:#2f6fd6!important;box-shadow:inset 0 0 0 1px #2f6fd6!important}
 html body #settings-section .setting-grid .set-tile #ldfx-sub{margin-right:22px!important}
 </style>
 <script id="ldfx-js">/* LDFX-001: 로딩화면 효과 고르기 (rs_splash_fx = random | signal | ticket, 기본 승차권) */
@@ -31134,7 +31229,7 @@ rest = rr.known ? (rr.min || 0) : 0; restKnown = !!rr.known;
 if (min && rest) min = Math.max(0, min - rest);
 var planMin = min; min = 0;   /* 실제 근무시간은 XROIS 개인근무명세서가 있는 날만 (아래에서 채움) · 없으면 근무표 예정시간(STATS-PLAN-001) */
 } else if (tp === '비') { g = 'off'; lab = '비'; }
-else if (tp === '휴') { g = 'rest'; lab = '휴'; }
+else if (tp === '휴' || tp === '휴무' || tp === '휴일') { g = 'rest'; lab = '휴'; }   /* STATS-REST-001: 휴무 = 휴 */
 else if (tp === 'X') { g = 'x'; lab = 'X'; }
 else lab = tp;
 }
@@ -44322,5 +44417,44 @@ var MG03Engine = (function () {
 })();
 </script>
 
+<style id="demo-css">#rs-demo-btn{display:block;width:100%;margin-top:10px;padding:12px;border-radius:12px;border:1.5px dashed #8aa6d8;background:transparent;color:#2f6fd6;font-weight:700;font-size:15px}
+html.ui-dark #rs-demo-btn,html.wbg-night #rs-demo-btn{color:#9cc3ff;border-color:#5b78a8}
+#rs-demo-bar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 4px);z-index:2147483000;display:flex;gap:8px;align-items:center;padding:5px 6px 5px 12px;border-radius:999px;background:rgba(255,140,0,.92);color:#fff;font-size:12px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#rs-demo-bar button{border:0;border-radius:999px;padding:4px 10px;background:#fff;color:#c25e00;font-weight:800;font-size:12px}</style>
+<script id="demo-ui">/* DEMO-001: 체험하기 버튼 · 체험 중 표시 · 나가기 */
+(function () {
+function enter() {
+  if (window.RS_DEMO) return;   /* Fable F-05 */
+  if (!confirm('체험 모드로 들어갈까요?\n\n· 가상 \'테스트조\'로 앱을 둘러봐요\n· 서버에는 아무것도 저장되지 않아요\n· 실제 회원 정보는 보이지 않아요\n· 위쪽 \'나가기\'를 누르면 원래대로 돌아와요')) return;
+  try { var bak = {}; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); bak[k] = localStorage.getItem(k); }
+    var js = JSON.stringify(bak); localStorage.setItem('rs_demo_bak', js);
+    if (localStorage.getItem('rs_demo_bak') !== js) throw new Error('bak');
+    /* Fable F-01: 실제 캐시 · 설정이 체험 안에 남지 않게 비우고, 화면 테마만 다시 넣음 */
+    var ks = []; for (var j = 0; j < localStorage.length; j++) ks.push(localStorage.key(j));
+    ks.forEach(function (k) { if (k !== 'rs_demo_bak' && !/^(rs_ui|rs_wbg|rs_wbg_dn|rs_icon_theme|rs_iconArr)$/.test(k)) localStorage.removeItem(k); });
+    try { sessionStorage.clear(); } catch (e) {}
+    localStorage.setItem('rs_demo', '1'); } catch (e) { try { localStorage.removeItem('rs_demo_bak'); } catch (e2) {} alert('이 폰에서는 체험 모드를 열 수 없어요.'); return; }
+  location.reload();
+}
+function exit() {
+  if (!confirm('체험 모드를 끝낼까요? 체험 중 바꾼 내용은 모두 지워져요.')) return;
+  try { window.__rsDemoRestore(); } catch (e) { try { localStorage.removeItem('rs_demo'); localStorage.removeItem('railwaySecretaryUser'); } catch (e2) {} }
+  location.reload();
+}
+window.rsDemoEnter = enter; window.rsDemoExit = exit;
+window.addEventListener('storage', function (e) { if (e.key === 'rs_demo' || e.key === null) location.reload(); });   /* Fable F-06: 다른 탭에서 체험을 켜고 끄면 이 탭도 맞춤 */
+if (window.RS_DEMO) window.onCrewRoster = function () {};   /* Fable F-02: 체험 중 실제 승무표를 받지 않음 */
+function ui() {
+  if (window.RS_DEMO) {
+    if (!document.getElementById('rs-demo-bar')) { var b = document.createElement('div'); b.id = 'rs-demo-bar'; b.innerHTML = '🧪 체험 모드 <button type="button" onclick="rsDemoExit()">나가기</button>'; document.body.appendChild(b); }
+    try { var u = JSON.parse(localStorage.getItem('railwaySecretaryUser') || 'null'); if (!u || u.employeeId !== 'T0001') setTimeout(function () { try { doLogin('T0001', '체험회원', false); } catch (e) {} }, 300); } catch (e) {}
+  } else {
+    var f = document.getElementById('login-form'), s = f && f.querySelector('.signup-link-btn');
+    if (s && !document.getElementById('rs-demo-btn')) { var k = document.createElement('button'); k.type = 'button'; k.id = 'rs-demo-btn'; k.textContent = '🧪 체험하기 (가상 테스트조)'; k.onclick = enter; s.parentNode.insertBefore(k, s.nextSibling); }
+  }
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ui); else ui();
+})();
+</script>
 </body>
 </html>
