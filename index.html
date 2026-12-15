@@ -42452,11 +42452,48 @@ var st = document.getElementById('hof-stage'); st.innerHTML = '<div style="posit
 document.getElementById('hof-info').innerHTML = '';
 var u = null; try { u = getCurrentUser(); } catch (e) {}
 if (!u || !u.token) { last = { success: false }; play(last); return; }
-api({ action: 'hof', employeeId: u.employeeId, token: u.token }, function (r) { last = r; if (onPage()) play(r); });
+(typeof window.hofWorkSync === 'function' ? window.hofWorkSync : function (f, cb) { cb(); })(true, function () { api({ action: 'hof', employeeId: u.employeeId, token: u.token }, function (r) { last = r; if (onPage()) play(r); }); });   /* HOF-003: 내 이번 달 근무 통계를 먼저 보낸 뒤 점수 받기 */
 };
 window.hofRules = function () { var b = document.getElementById('hof-rules'), k = document.getElementById('hof-rules-btn'); if (!b) return; b.hidden = !b.hidden; if (k) k.classList.toggle('on', !b.hidden); if (!b.hidden) try { b.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} };
 window.hofReplay = function () { try { window.scrollTo(0, 0); } catch (e) {} play(last); };
 window.closeHallOfFame = function () { clearTimeout(timer); var st = document.getElementById('hof-stage'); if (st) st.innerHTML = ''; if (!onPage()) return; var prev = (typeof appSectionHistory !== 'undefined' && appSectionHistory.length) ? appSectionHistory.pop() : 'main-section'; if (prev === 'hof-section') prev = 'main-section'; suppressSectionHistory = true; try { switchSection(prev); } finally { suppressSectionHistory = false; } };
+})();
+</script>
+<script id="hof-work-js">/* HOF-003 (사용자 승인 2026-12-15): 명예의 전당 '일 많이 함' 점수용 — 이번 달(오늘까지) 근무일 · 야간 · 총 근무시간 · 가장 많이 일한 7일 합계를 근무통계와 같은 계산(st27Day)으로 구해 서버(app_hofwork)에 보냄.
+   보내는 값은 숫자 5개(이름 · 다이아 · 날짜 없음 · 사번별 근무 일수·시간이므로 서버 표는 직접 읽기 불가). 같은 값이면 6시간 안에 다시 보내지 않음. 서버는 이번 달 · 값 범위만 받음. */
+(function () {
+function calc() {
+if (typeof st27Day !== 'function' || typeof findMyMember !== 'function' || typeof snapshotUsable !== 'function' || !snapshotUsable()) return null;
+var mb = findMyMember(); if (!mb) return null;
+var t = todayKST(), y = t.y, m = t.m, memo = {};
+function q(dt) { var k = getDateKey(dt.getFullYear(), dt.getMonth(), dt.getDate()); if (!(k in memo)) { var r = null; try { r = st27Day(k, mb); } catch (e) {} memo[k] = r; } return memo[k]; }
+var wd = 0, nd = 0, tm = 0, pd = 0, wk = 0;
+for (var d = 1; d <= t.d; d++) {
+var x = q(new Date(y, m, d));
+if (x && (x.g === 'day' || x.g === 'night')) { wd++; if (x.g === 'night') nd++; tm += +x.min || 0; if (x.plan) pd++; }
+var sum = 0; for (var i = 0; i < 7; i++) { var z = q(new Date(y, m, d - i)); if (z && z.min) sum += +z.min || 0; }   /* 이 날로 끝나는 7일 (지난달 날 포함) */
+if (sum > wk) wk = sum;
+}
+return { ym: y + '-' + (m < 9 ? '0' : '') + (m + 1), workDays: wd, nightDays: nd, totalMin: Math.round(tm), weekMaxMin: Math.round(wk), planDays: pd };
+}
+window.hofWorkCalc = calc;
+window.hofWorkSync = function (force, cb) {
+var called = false; function fin() { if (called) return; called = true; if (typeof cb === 'function') try { cb(); } catch (e) {} }
+try {
+var u = getCurrentUser(); if (!u || !u.token) return fin();
+var v = calc(); if (!v) return fin();
+var key = 'rs_hofwork_sig_' + u.employeeId, sig = JSON.stringify(v), old = null;
+try { old = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) {}
+if (old && old.s === sig && Date.now() - (+old.t || 0) < (force ? 60000 : 6 * 3600000)) return fin();
+setTimeout(fin, 2500);   /* 서버가 늦어도 명예의 전당은 2.5초 안에 열림 */
+api({ action: 'hofwork', employeeId: u.employeeId, token: u.token, ym: v.ym, workDays: v.workDays, nightDays: v.nightDays, totalMin: v.totalMin, weekMaxMin: v.weekMaxMin, planDays: v.planDays }, function (r) {
+if (r && r.success) try { localStorage.setItem(key, JSON.stringify({ s: sig, t: Date.now() })); } catch (e) {}
+fin();
+});
+} catch (e) { fin(); }
+};
+window.addEventListener('load', function () { setTimeout(function () { try { window.hofWorkSync(false); } catch (e) {} }, 30000); });
+document.addEventListener('visibilitychange', function () { if (document.hidden) return; setTimeout(function () { try { if (!document.hidden) window.hofWorkSync(false); } catch (e) {} }, 8000); });   /* Fable H3-02: 앱으로 돌아올 때도 (같은 값이면 6시간 안에 다시 안 보냄) */
 })();
 </script>
 <script id="fam-icons-2026-12-13">/* ICON-FAM-002~004 (사용자 요청 2026-12-13): 기본(패밀리) 낮 아이콘 86개 모두 사용자가 준 새 그림 (철도퀴즈 ? 그림 대신 새 그림)
