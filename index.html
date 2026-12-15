@@ -1199,6 +1199,7 @@ html.rs-early-dark #app-splash .sp-fl,html.ui-dark #app-splash .sp-fl,html.wbg-o
 @keyframes spflOut{to{opacity:0}}@keyframes spflIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#app-splash .spfl-arm{animation:none;transform:rotate(-168deg)}#app-splash .spfl-cloth,#app-splash .spfl-wait{animation:none}#app-splash .spfl-wait{opacity:0}#app-splash .spfl-go{animation:none;opacity:1}}
 </style>
+<style id="xr-chg-css">#xr-chg-pop .xr-chg-row{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:9px 4px;border-top:1px solid rgba(127,140,160,.25)}#xr-chg-pop .xr-chg-row span{text-align:right}#xr-chg-pop .xr-chg-row small{grid-column:1/-1;font-size:12px}#xr-chg-pop small.ok{color:#17a85a}#xr-chg-pop small.ask{color:#2563eb}#xr-chg-pop small.warn{color:#d97706;font-weight:700}#xr-chg-pop .xr-pw-btns{margin-top:12px}</style>
 </head>
 <body>
 
@@ -15546,6 +15547,20 @@ var t = todayKST(), ymInfo = xrRosterMonthsAndCrewDates(), yms = ymInfo.yms;
 var pv = new Date(t.y, t.m - 1, 1), specYms = [pv.getFullYear() + String(pv.getMonth() + 1).padStart(2, '0'), yms[0]];
 return { action: 'xrRoster', yms: yms, crewDates: ymInfo.crewDates, specYms: specYms, withMid: true };
 }
+/* XR-FAST-001 / MID-IOS-001 (사용자 승인 2026-12-15): 중간출무를 XROIS 조회가 비는 즉시 이어서 가져오기 · 아이폰 홈 화면 앱처럼 '돌아오기'로 여는 경우도 30분이 지났으면 다시 가져오고, 켜 둔 동안 1시간마다 */
+var midIdleN = 0;
+function midAfterIdle(freshMs) {
+try {
+if (window.rsBgMode || !getMidCfg().on || !getCrewPw()) return;
+var xm = xrGet('meta', {}); if (xm.fail && xm.pwSig === xrSig(getCrewPw())) return;   /* 비밀번호 틀림 멈춤 */
+if ((typeof xrBusy !== 'undefined' && xrBusy) || (typeof cbLoginBusy !== 'undefined' && cbLoginBusy) || (typeof cbBusy !== 'undefined' && cbBusy) || midFetching) { if (++midIdleN <= 100) setTimeout(function () { midAfterIdle(freshMs); }, 300); return; }
+midIdleN = 0;
+var mm = xrGet('midMeta', {}); if (mm && mm.ok && mm.at && Date.now() - mm.at < freshMs) return;
+midFetchNow(false);
+} catch (e) {}
+}
+document.addEventListener('visibilitychange', function () { if (document.hidden) return; setTimeout(function () { try { if (!document.hidden) midAfterIdle(30 * 60000); } catch (e) {} }, 1500); });
+setInterval(function () { try { if (!document.hidden) midAfterIdle(60 * 60000); } catch (e) {} }, 5 * 60000);
 function midFetchNow(manual) {
 if (midFetching || typeof xrCall !== 'function') return;
 if (manual && !getCrewPw()) { showToast('마이페이지에서 CREW(XROIS) 연동을 먼저 해주세요.'); return; }
@@ -19918,7 +19933,7 @@ cbFetch(false, true);
 loadSeqRules();            /* 순서별 다이아 규칙(여자 16번 = 12937) 서버에서 받기 */   /* CREW 연동: 승무원 자동 불러오기 (관리자만) */
 nxLoginCheck(gen);         /* 열차 운휴: 로그인할 때마다 즉시 결과 팝업 */
 briefingLoginCheck(gen);   /* 오늘의 브리핑: 켠 사용자만 하루 첫 접속 때 */
-setTimeout(function () { try { if (gen === loginPopupGen && getMidCfg().on && getCrewPw()) midFetchNow(false); } catch (e) {} }, 3500);   /* 출무현황(중간출무): 로그인할 때마다 자동으로 가져옴 */
+setTimeout(function () { try { if (gen === loginPopupGen && getMidCfg().on && getCrewPw()) midAfterIdle(120000); } catch (e) {} }, 500);   /* XR-FAST-001: 근무표 조회에 중간출무가 같이 오므로, 끝난 뒤 2분 안에 받았으면 다시 안 가져옴 */   /* 출무현황(중간출무): 로그인할 때마다 자동으로 가져옴 */
 noticeCheckNew(gen);       /* 새 공지사항: 사용자별 최초 1회 (운휴 팝업 위에 표시) */
 setTimeout(function () { permAutoPrompt(gen); }, 4000);   /* 알림 권한(소리·진동·팝업): 처음 한 번 안내 */
 setTimeout(function () { try { if (getNotiPrefs().retry) nkSyncServer(); } catch (e) {} }, 6000);   /* 다시 알림 설정을 서버 구독에 맞춰 둠 */
@@ -26020,12 +26035,14 @@ var xsEnd = xsRangeEnd(), xsDone = {};
 var lvReg = xrLeaveReg(emp), lvN = { add: 0, del: 0 };   /* XR-LEAVE-001 */
 var ownSw = [];   /* SWAP-XR-003: 내가 교환한 날 — 내 근무표 ↔ 내 XROIS */
 var xrRows = [];   /* XR-SYNC-001 */
+var lastV = xrGet('lastv', {}), xrChg = [];   /* XR-CHG-001 (사용자 요청 2026-12-15): XROIS에서 지난번과 달라진 날 → 알림 팝업 */
 keys.forEach(function (k) {
 var x = uniq[k], dia = xrNorm(x.dia);
 if (k >= today && /^[0-9A-Z]{3,8}$/.test(dia)) {   /* XR-HS-001: 승무근무표 현황이 최우선 — 현황의 내 줄 다이아가 월간승무표와 다르면 현황 다이아 · 시각 · 열차로 */
 var hsMe = xsStatusMine(crewMap, k, myName);
 if (hsMe && hsMe.dia !== dia && !rsDiaSame(hsMe.dia, dia)) { x = uniq[k] = Object.assign({}, x, { dia: hsMe.dia, start: hsMe.start || '', end: hsMe.end || '', trains: hsMe.trains.length ? hsMe.trains : [hsMe.t1, hsMe.t2].filter(Boolean), hsDia: 1, uncertain: 1 }); dia = hsMe.dia;   /* XR-ORCH-002: 가린 이름 1명으로만 판단 → 불확실 */ }
 }
+try { if (k >= today && !x.uncertain) { var lvV = dia + '|' + String(x.off || ''); if (lastV[k] && lastV[k] !== lvV) xrChg.push({ date: k, from: lastV[k], to: lvV }); lastV[k] = lvV; } } catch (e) {}   /* XR-CHG-001: 본인 줄이 확실한 날만 */
 var prevI = info[k] || null, prevSame = !!(prevI && xrNorm(prevI.dia) === dia && !prevI.est);
 var hs = xsStatusRow(crewMap, k, dia);                            /* 2순위: 승무근무현황 열차번호1·2 (없으면 null = 확인 불가) */
 var nI = { dia: dia, start: xsHm(x.start), end: xsHm(x.end), trains: x.trains || [], off: x.off || '' };   /* 1순위: 당월승무근무표 (시각 형식 통일) */
@@ -26122,6 +26139,7 @@ kept = xrGet('kept', {}); Object.keys(kept).forEach(function (k) { if (k < today
 ['keptV', 'keptR', 'dsig'].forEach(function (nm) { var o = xrGet(nm, {}), ch = false; Object.keys(o).forEach(function (k) { if (k < today) { delete o[k]; ch = true; } }); if (ch) xrPut(nm, o); });
 /* XROIS-PAST-001: 지난 날짜의 다이아 정보 · 승무원 정보는 지우지 않고 보관 (저장공간이 모자라면 xrPut이 다시 받을 수 있는 캐시부터 정리) */
 xrPut('seen', seen); xrPut('info', info); xrPut('roster', roster);
+try { Object.keys(lastV).forEach(function (k) { if (k < today) delete lastV[k]; }); xrPut('lastv', lastV); } catch (e) {}
 try { xrSyncFlush(emp, xrRows); } catch (e) {}   /* XR-SYNC-001 */
 try { xrSwapNotify(emp, uniq, today); } catch (e) {}   /* SWAP-XR-001 (꺼짐) */
 try { xsOwnSwapShow(emp, ownSw); } catch (e) {}   /* SWAP-XR-003 */
@@ -26139,6 +26157,7 @@ try { renderDayDetail(); } catch (e) {}
 (XROIS와 다이아가 달라서 물어보는 날은 고른 뒤에 채우므로 여기서는 뺌) */
 if (!recheck) { try { xrFillWeekChanged(mine, pend); } catch (e) {} }
 if (!recheck && !rsLeaderXrOnly()) { try { xsWeekDetailCheck(mine, pend); } catch (e) {} }   /* WELCOME-004: XROIS 방식은 비교 팝업 없음 */               /* 7일 안: 승무다이아 상세 비교 (다 끝나면 알아서 팝업) */
+if (xrChg.length) { try { var chgP = {}; pend.forEach(function (p) { chgP[p.date] = 1; }); setTimeout(function () { try { xrChgPopup(xrChg, chgP); } catch (e) {} }, 700); } catch (e) {} }   /* XR-CHG-001: 근무표에 이미 반영됐어도 무엇이 바뀌었는지 알림 */
 var noMeShown = false; if (noMeN) { try { var mn = xrGet('meta', {}); mn.noMe = noMeN; if (mn.noMeDay !== today || manual) { mn.noMeDay = today; noMeShown = true; } xrPut('meta', mn); } catch (e) {} }   /* Fable F23-02 · M-1: 두 방식 모두 안내 (하루 1번, 직접 최신화는 매번) */
 if (noMeShown) try { showToast('XROIS가 본인 줄 표시를 주지 않은 날 ' + noMeN + '일이 있어요. 그날은 자동으로 바꾸지 않으니 근무를 직접 확인해 주세요.'); } catch (e) {}
 if (rsLeaderXrOnly()) { try { myMonth = null; loadMyMonth(); renderCalendar(); renderDayDetail(); } catch (e) {} try { xrRefreshAll(); } catch (e) {} if (!pend.length) { if (manual && !noMeShown) showToast('XROIS 근무를 근무표에 넣었어요.'); return; } }   /* XR-ORCH-002: XROIS 방식도 직접 수정·교환·휴가·불확실 날은 아래에서 팝업 */   /* WELCOME-004 */
@@ -27882,8 +27901,8 @@ try {
 if (typeof crewLinked === 'function' && crewLinked() && typeof xrAutoSync === 'function') {
 var m = xrGet('meta', {});
 var badPw = typeof xrPwBlocked === 'function' && xrPwBlocked(m, xrSig(getCrewPw()));   /* 비밀번호 틀림 → 계정 잠김 방지로 다시 시도 안 함 */
-if (!badPw) setTimeout(function () { try { xrAutoSync(true, false); } catch (e) {} }, 300);
-if (!badPw) setTimeout(function () { try { cbLoginRefresh(); } catch (e) {} }, 3000);   /* 승무근무표 현황: 오늘 ~ 앞으로 */
+if (!badPw) setTimeout(function () { try { xrAutoSync(true, false); } catch (e) {} }, 0);   /* XR-FAST-001: 바로 시작 (예전 0.3초) */
+if (!badPw) setTimeout(function () { try { cbLoginRefresh(); } catch (e) {} }, 400);   /* 승무근무표 현황: 오늘 ~ 앞으로 · XR-FAST-001: 근무표 조회가 끝나는 즉시 이어서 (예전 3초 고정) */
 }
 } catch (e) {}
 return r;
@@ -30982,6 +31001,25 @@ return out;
 /* XR-R02 (사용자 지시 2026-12-14): XROIS 비밀번호가 틀려 자동 확인이 멈추면 메인 오늘 카드에 안내 · 누르면 CREW 연동(마이페이지) */
 function xrPwStopped() { try { var pw = getCrewPw(); if (!pw) return null; var m = xrGet('meta', {}); return (m && m.fail && m.pwSig === xrSig(pw)) ? m : null; } catch (e) { return null; } }
 (function () { var o = xrWarnHtml; window.xrWarnHtml = xrWarnHtml = function (dk) { var r = o.apply(this, arguments); if (dk) return r; var m = xrPwStopped(); if (!m) return r; return '<div class="xr-warn xr-pw" onclick="event.stopPropagation();openCrewSetting()"><i>🔒</i><span><b>XROIS 비밀번호가 틀렸어요</b> — 근무 확인 멈춤' + (m.stamp ? '(마지막 ' + esc(String(m.stamp)) + ')' : '') + '. 눌러서 다시 저장</span></div>' + r; }; })();
+function xrChgPopup(list, pendD) {   /* XR-CHG-001 (사용자 요청 2026-12-15): XROIS 근무가 지난번 확인 때와 달라지면 — 근무표에 이미 반영됐어도 — 무엇이 바뀌었는지 팝업으로 */
+if (window.rsBgMode || !list || !list.length) return;
+var mb = null; try { mb = findMyMember(); } catch (e) {}
+function lab(v) { var p = String(v || '').split('|'), d = p[0] || '', o = p[1] || ''; if (o) return o; if (d === 'S' || /^휴/.test(d)) return '휴무'; if (d === '~' || d === '-' || /^비/.test(d)) return '비번'; if (/~$/.test(d)) return d.replace(/~$/, '') + ' 다음 날(비번)'; var l = ''; try { l = xrLab(d) || ''; } catch (e) {} if (l === '휴') return '휴무'; if (l === '비') return '비번'; return l || d || '-'; }
+function wd(k) { var p = k.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]); return (+p[1]) + '/' + (+p[2]) + '(' + '일월화수목금토'.charAt(d.getDay()) + ')'; }
+var rows = list.slice(0, 12).map(function (c) {
+var st = '근무표에 반영됨', cls = 'ok';
+if (pendD && pendD[c.date]) { st = '바꿀지 아래 팝업에서 골라 주세요'; cls = 'ask'; }
+else { try { var info = mb ? snapDayWithAuto(c.date, mb, snapshot.raw.dia || [], snapshot.ovMap) : null, to = String(c.to || '').split('|'), my = info ? xrNorm(info.dia || '') : '', myL = info ? String(info.status || info.type || info.label || '') : '';
+var same = to[1] ? (myL.indexOf(to[1].replace(/휴가$/, '')) >= 0) : (my && (my === to[0] || rsDiaSame(my, to[0]))) || (!my && /^(휴|비)/.test(lab(c.to)) && /^(휴|비)/.test(myL));
+if (!same) { st = '근무표는 그대로예요 · 확인해 주세요'; cls = 'warn'; } } catch (e) {} }
+return '<div class="xr-chg-row"><b>' + esc(wd(c.date)) + '</b><span>' + esc(lab(c.from)) + ' → <b>' + esc(lab(c.to)) + '</b></span><small class="' + cls + '">' + esc(st) + '</small></div>';
+}).join('') + (list.length > 12 ? '<div class="ns-note">그 밖에 ' + (list.length - 12) + '일</div>' : '');
+var el = document.getElementById('xr-chg-pop');
+if (!el) { el = document.createElement('div'); el.id = 'xr-chg-pop'; el.className = 'dia-modal'; el.onclick = function (e) { if (e.target === el) el.classList.remove('active'); }; document.body.appendChild(el); }
+el.innerHTML = '<div class="dia-dialog ns-dialog"><div class="dia-dialog-title">🔔 XROIS 근무가 바뀌었어요</div><div class="ns-note" style="margin:0 2px 10px">지난번 확인 때와 달라진 날이에요.</div>' + rows +
+'<div class="xr-pw-btns"><button type="button" class="xr-pw-b xr-pw-go" onclick="document.getElementById(\'xr-chg-pop\').classList.remove(\'active\')">확인</button></div></div>';
+el.classList.add('active');
+}
 function xrPwClosePop() { var el = document.getElementById('xr-pw-pop'); if (el) el.classList.remove('active'); }
 function xrPwPopup() {   /* XR-R02b (사용자 요청: 팝업으로): 앱을 켤 때마다 · 새로 실패할 때 한 번 */
 try {
@@ -38006,12 +38044,13 @@ html:not(#b15x1):not(#b15x2):not(#b15x3):not(#b15x4):not(#b15x5):not(#b15x6):not
 
 <script id="batch15-js">/* 2026-11-29 사용자 요청 2차 묶음 */
 /* ----- 8) 승무근무표 현황 자동 최신화 ----- */
-var cbLoginBusy = false, cbAutoTried = {};
+var cbLoginBusy = false, cbAutoTried = {}, cbWaitN = 0;
 function cbLoginRefresh(force) {
 if (cbLoginBusy || window.rsBgMode || typeof crewLinked !== 'function' || !crewLinked()) return;
 var u = getCurrentUser(); if (!u || !u.token) return;
 var m = xrGet('meta', {}); if (typeof xrPwBlocked === 'function' ? xrPwBlocked(m, xrSig(getCrewPw())) : (m.fail && m.pwSig === xrSig(getCrewPw()))) return;   /* 비밀번호 틀림 멈춤 → 계정 잠김 방지 */
-if (typeof xrBusy !== 'undefined' && xrBusy) { setTimeout(function () { cbLoginRefresh(force); }, 15000); return; }   /* 근무표 확인(XROIS 로그인)이 끝난 뒤 차례로 */
+if ((typeof xrBusy !== 'undefined' && xrBusy) || (typeof cbBusy !== 'undefined' && cbBusy)) { cbWaitN = (cbWaitN || 0) + 1; setTimeout(function () { cbLoginRefresh(force); }, cbWaitN <= 80 ? 300 : 15000); return; }   /* XR-FAST-001: 0.3초마다 확인 → 끝나면 바로 (같은 XROIS 계정 동시 로그인은 계속 피함) */
+cbWaitN = 0;   /* 근무표 확인(XROIS 로그인)이 끝난 뒤 차례로 */
 if (!force && Date.now() - (xrGet('boardAutoAt', 0) || 0) < 10 * 60000) return;   /* 방금(10분 안) 가져왔으면 건너뜀 */
 xrPut('boardAutoAt', Date.now());
 var t = todayKST(), dates = [];
