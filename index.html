@@ -21,19 +21,52 @@ try {
 var ME = 'T0001', MSG = '체험 모드에서는 사용할 수 없어요.';
 try { if (!localStorage.getItem('crewPw_T0001')) localStorage.setItem('crewPw_T0001', btoa('demo')); } catch (e) {}   /* DEMO-003: 체험 중에는 가상 XROIS가 연결된 것으로 (진짜 비밀번호 아님) */
 var NAMES = ['체험회원', '김철도', '이선로', '박기적', '최신호', '정역무', '강차장', '조열차'];
-var DIA = [['1', 'T01', '주', '07:30', '16:30', '9101', '9104'], ['2', 'T02', '주', '09:00', '18:00', '9203', '9206'], ['3', 'T03', '야', '18:00', '09:00', '9351', '9356'], ['4', '', '비', '', '', '', ''],
-  ['5', '', '휴', '', '', '', ''], ['6', 'T06', '주', '08:00', '17:00', '9611', '9614'], ['7', 'T07', '야', '19:00', '08:00', '9771', '9776'], ['8', '', '비', '', '', '', '']];
-/* DEMO-003: 가상 XROIS (clever-action) — 근무표 · 승무근무표 현황 · 중간출무 · 개인근무명세서 · 다이아 정보 */
-var XST = ['서울', '영등포', '수원', '평택', '천안', '조치원', '대전'], XGAP = [9, 22, 18, 14, 16, 17];
+var DIA = [['1', 'T01', '주', '07:30', '16:30'], ['2', 'T02', '주', '09:00', '18:00'], ['3', 'T03', '야', '18:00', '09:00'], ['4', '', '비', '', ''],
+  ['5', '', '휴', '', ''], ['6', 'T06', '주', '08:00', '17:00'], ['7', 'T07', '야', '19:00', '08:00'], ['8', '', '비', '', ''],
+  ['', 'T08', '주', '06:30', '15:00'], ['', 'T09', '주', '10:00', '19:00'], ['', 'T10', '야', '20:00', '09:00'], ['', 'T11', '주', '08:30', '17:30'], ['', 'T12', '주', '07:00', '15:30']];   /* 앞 8줄 = 교대 순서, 뒤 5줄 = 근무 변경용 */
+/* DEMO-005: 다양한 가상 행로표 — 노선 5개 · 운전 · 편승(전철/KTX) · 대기 · 입환 · 숙박 · 교육 */
+var LINES = {
+  '경부': [['서울', 0], ['영등포', 9], ['수원', 31], ['평택', 49], ['천안', 63], ['조치원', 79], ['대전', 96]],
+  '호남': [['대전', 0], ['서대전', 10], ['논산', 35], ['익산', 55], ['김제', 68], ['정읍', 83], ['광주송정', 113]],
+  '중앙': [['청량리', 0], ['덕소', 20], ['양평', 45], ['용문', 60], ['원주', 95], ['제천', 125]],
+  '경춘': [['청량리', 0], ['평내호평', 25], ['가평', 45], ['남춘천', 63], ['춘천', 68]],
+  '장항': [['천안', 0], ['아산', 8], ['온양온천', 14], ['예산', 34], ['홍성', 52], ['대천', 74]]
+};
+/* [구분, 노선 또는 장소, 출발역 또는 시간(분), 도착역 또는 설명, 열차, 출근 뒤 몇 분] */
+var PLANS = {
+  T01: [['운전', '경부', '서울', '대전', '9101', 40], ['대기', '대전', 55, '', '', 140], ['운전', '경부', '대전', '천안', '9104', 205], ['편승', '경부', '천안', '서울', 'K', 270], ['입환', '서울', 60, '서울 차량기지', '', 350]],
+  T02: [['편승', '경춘', '청량리', '춘천', 'K', 30], ['운전', '경춘', '춘천', '청량리', '9203', 120], ['대기', '청량리', 40, '', '', 200], ['운전', '중앙', '청량리', '용문', '9206', 250], ['운전', '중앙', '용문', '청량리', '9209', 330]],
+  T03: [['운전', '호남', '대전', '광주송정', '9351', 40], ['숙박', '광주송정', 540, '숙박 휴게', '', 170], ['운전', '호남', '광주송정', '대전', '9354', 760]],
+  T06: [['편승', '경부', '서울', '천안', '1203', 30], ['운전', '장항', '천안', '대천', '9611', 100], ['대기', '대천', 50, '', '', 180], ['운전', '장항', '대천', '천안', '9614', 235], ['입환', '천안', 40, '천안 구내', '', 320], ['편승', '경부', '천안', '서울', 'K', 380]],
+  T07: [['운전', '중앙', '청량리', '제천', '9771', 40], ['숙박', '제천', 420, '숙박 휴게', '', 170], ['운전', '중앙', '제천', '청량리', '9776', 600], ['입환', '청량리', 30, '청량리 구내', '', 730]],
+  T08: [['운전', '경부', '서울', '수원', '9801', 30], ['운전', '경부', '수원', '서울', '9802', 80], ['운전', '경부', '서울', '천안', '9805', 150], ['편승', '경부', '천안', '서울', 'K', 230], ['입환', '서울', 50, '서울 차량기지', '', 330]],
+  T09: [['편승', '경부', '서울', '대전', '117', 30], ['운전', '호남', '대전', '익산', '9911', 150], ['대기', '익산', 60, '', '', 210], ['운전', '호남', '익산', '대전', '9914', 280], ['편승', '경부', '대전', '서울', '138', 400]],
+  T10: [['운전', '경춘', '청량리', '춘천', '9071', 40], ['숙박', '춘천', 540, '숙박 휴게', '', 120], ['운전', '경춘', '춘천', '청량리', '9076', 690], ['대기', '청량리', 20, '', '', 760]],
+  T11: [['대기', '서울', 240, '예비 대기 (서울)', '', 30], ['편승', '경부', '서울', '평택', 'K', 300], ['운전', '경부', '평택', '서울', '9123', 380], ['대기', '서울', 60, '', '', 450]],
+  T12: [['교육', '천안', 180, '안전 교육', '', 30], ['운전', '장항', '천안', '홍성', '9631', 240], ['운전', '장항', '홍성', '천안', '9634', 330], ['편승', '경부', '천안', '서울', 'K', 410]]
+};
+var XST = LINES['경부'].map(function (x) { return x[0]; }), XGAP = [];
 function xm(s) { var a = /^(\d{1,2}):(\d{2})/.exec(String(s || '')); return a ? +a[1] * 60 + +a[2] : NaN; }
 function xhm(m) { m = ((m % 1440) + 1440) % 1440; return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); }
-function xLegs(r) {   /* r = DIA 줄 [seq, dia, type, start, end, t1, t2] → 가는 열차 · 오는 열차 */
-  var s = xm(r[3]), e = xm(r[4]); if (isNaN(s) || !r[5]) return [];
-  if (e <= s) e += 1440; var tot = XGAP.reduce(function (a, b) { return a + b; }, 0), d1 = s + 40, d2 = r[2] === '야' ? e - 40 - tot : d1 + tot + 70;
-  return [{ train: r[5], dir: 1, dep: d1 }, { train: r[6], dir: -1, dep: d2 }].filter(function (x) { return x.train; });
+function xPlan(dia) {   /* 하루 행로 전체 (출근~퇴근 사이 모든 줄) */
+  var r = DIA.filter(function (x) { return x[1] === String(dia || '').toUpperCase(); })[0], P = r && PLANS[r[1]]; if (!P) return [];
+  var s = xm(r[3]);
+  return P.map(function (p) {
+    var dep = s + p[5];
+    if (p[0] === '운전' || p[0] === '편승') {
+      var L = LINES[p[1]], a = -1, b = -1; L.forEach(function (x, i) { if (x[0] === p[2]) a = i; if (x[0] === p[3]) b = i; });
+      var dir = b > a ? 1 : -1, stops = [];
+      for (var i = a; dir > 0 ? i <= b : i >= b; i += dir) stops.push({ name: L[i][0], t: dep + Math.abs(L[i][1] - L[a][1]) });
+      return { kind: p[0], line: p[1], train: p[4], from: p[2], to: p[3], dep: dep, arr: stops[stops.length - 1].t, stops: stops };
+    }
+    return { kind: p[0], line: '', train: '', from: p[1], to: '', label: p[3] || '', dep: dep, arr: dep + p[2], stops: [] };
+  });
 }
-function xStops(L) { var out = [], t = L.dep; for (var k = 0; k < XST.length; k++) { var i = L.dir > 0 ? k : XST.length - 1 - k; out.push({ name: XST[i], t: t }); if (k < XGAP.length) t += XGAP[L.dir > 0 ? k : XGAP.length - 1 - k]; } return out; }
-window.__rsDemo = { ST: XST, GAP: XGAP, legs: function (dia) { var r = DIA.filter(function (x) { return x[1] === String(dia || '').toUpperCase(); })[0]; return r ? xLegs(r) : []; }, stops: xStops };
+function xTrains(dia) { return xPlan(dia).filter(function (x) { return x.kind === '운전'; }).map(function (x) { return x.train; }).slice(0, 3); }
+DIA.forEach(function (r) { var t = xTrains(r[1]); r[5] = t[0] || ''; r[6] = t[1] || ''; r[7] = t[2] || ''; });
+function xLegs(r) { return xPlan(r[1]).filter(function (x) { return x.stops.length && /^\d+$/.test(x.train); }); }
+function xStops(L) { return L.stops; }
+window.__rsDemo = { lines: LINES, plan: xPlan, legs: function (dia) { return xPlan(dia).filter(function (x) { return x.stops.length && /^\d+$/.test(x.train); }); }, stops: xStops };
 function dk(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function kstToday() { var n = new Date(Date.now() + 9 * 3600000); return new Date(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()); }
 function rowFor(seq, key) {   /* 순서 seq(1~8)의 그날 다이아 줄 (기준일 2026-12-01에 seq번) */
@@ -46,15 +79,16 @@ function code(r) { return r[1] || (r[2] === '휴' ? 'S' : r[2] === '비' ? '~' :
 function mask(n) { try { return typeof crewMask === 'function' ? crewMask(n) : n; } catch (e) { return n; } }
 function board(key) { return NAMES.map(function (n, i) { var r = rowFor(i + 1, key); return { dia: code(r), start: r[3], end: r[4], t1: r[5], t2: r[6], trains: [r[5], r[6]].filter(Boolean), crew: [mask(n)] }; }).filter(function (x) { return /\d/.test(x.dia); }); }
 function ymDays(ym) { var y = +String(ym).slice(0, 4), m = +String(ym).slice(4, 6), out = []; for (var d = 1; d <= new Date(y, m, 0).getDate(); d++) out.push(dk(new Date(y, m - 1, d))); return out; }
-function midList() { var t = kstToday(), out = []; for (var k = 0; k < 7; k++) { var key = dk(new Date(t.getFullYear(), t.getMonth(), t.getDate() + k)), r = rowFor(1, key), L = xLegs(r)[1]; if (!L) continue; var st = xStops(L), s = st[2], day = new Date(t.getFullYear(), t.getMonth(), t.getDate() + k + (s.t >= 1440 ? 1 : 0)); out.push({ at: dk(day) + ' ' + xhm(s.t), kind: '도중출무', info: L.train }); } return out; }
+function midList() { var t = kstToday(), out = []; for (var k = 0; k < 7; k++) { var key = dk(new Date(t.getFullYear(), t.getMonth(), t.getDate() + k)), r = rowFor(1, key), LL = xLegs(r).filter(function (x) { return x.stops.length >= 3; }), L = LL[LL.length - 1]; if (!L) continue; var st = xStops(L), s = st[Math.floor(st.length / 2)], day = new Date(t.getFullYear(), t.getMonth(), t.getDate() + k + (s.t >= 1440 ? 1 : 0)); out.push({ at: dk(day) + ' ' + xhm(s.t), kind: '도중출무', info: L.train }); } return out; }
 function spec(yms) { var out = {}, today = dk(kstToday()); (yms || []).forEach(function (ym) { ymDays(ym).forEach(function (key) { if (key >= today) return; var r = rowFor(1, key); if (!r[1]) return; var s = xm(r[3]), e = xm(r[4]); if (e <= s) e += 1440; out[key] = { tot: e - s - 60, rest: 60, hldy: 0 }; }); }); return out; }
 function diaRes(it) {
   var key = it.date || dk(kstToday()), want = String(it.dia || '').toUpperCase(), r = want ? DIA.filter(function (x) { return x[1] === want; })[0] : rowFor(1, key);
   if (!r || !r[1]) return { ok: false, rows: [], crew: board(key) };
-  var rows = [{ kind: '출근', train: '', from: XST[0], to: '', dep: r[3], arr: '' }];
-  xLegs(r).forEach(function (L) { var s = xStops(L); rows.push({ kind: '운전', train: L.train, from: s[0].name, to: s[s.length - 1].name, dep: xhm(s[0].t), arr: xhm(s[s.length - 1].t) }); });
-  rows.push({ kind: '퇴근', train: '', from: '', to: XST[0], dep: '', arr: r[4] });
-  return { ok: true, dia: r[1], date: key, rows: rows, work: { match: true, start: r[3], end: r[4], trains: [r[5], r[6]].filter(Boolean) }, crew: board(key) };
+  var PL = xPlan(r[1]), first = PL[0] || {}, last = PL[PL.length - 1] || {};
+  var rows = [{ kind: '출근', train: '', from: first.from || '', to: '', dep: r[3], arr: '' }];
+  PL.forEach(function (x) { rows.push({ kind: x.kind, train: x.train === 'K' ? '전철' : x.train, from: x.from, to: x.to || x.label || '', dep: xhm(x.dep), arr: xhm(x.arr) }); });
+  rows.push({ kind: '퇴근', train: '', from: '', to: last.to || last.from || '', dep: '', arr: r[4] });
+  return { ok: true, dia: r[1], date: key, rows: rows, work: { match: true, start: r[3], end: r[4], trains: [r[5], r[6], r[7]].filter(Boolean) }, crew: board(key) };
 }
 function xrois(p) {
   var a = p.action, t = kstToday();
@@ -76,7 +110,7 @@ function snap() {
   var d = db();
   return { success: true, team: '테스트조', version: 'demo-' + (d.v || 0),
     members: NAMES.map(function (n, i) { return { employeeId: 'T000' + (i + 1), name: n, seq: String(i + 1), anchor: '2026-12-01', team: '테스트조', workStart: '' }; }),
-    dia: DIA.map(function (r, i) { return { id: i + 1, seq: r[0], dia: r[1], type: r[2], start: r[3], end: r[4], train1: r[5], train2: r[6], train3: '' }; }),
+    dia: DIA.map(function (r, i) { return { id: i + 1, seq: r[0], dia: r[1], type: r[2], start: r[3], end: r[4], train1: r[5], train2: r[6], train3: r[7] || '' }; }),
     overrides: (d.ov || []).slice(), weekdayRules: {}, femaleRules: {}, females: [] };
 }
 function rpc(fn, p) {
@@ -44533,7 +44567,7 @@ var ST = ['서울', '영등포', '수원', '평택', '천안', '조치원', '대
 var GAP = [9, 22, 18, 14, 16, 17];   /* 역 사이 분 */
 function hm(m) { m = ((m % 1440) + 1440) % 1440; return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); }
 function mins(s) { var a = /^(\d{1,2}):(\d{2})/.exec(String(s || '')); return a ? +a[1] * 60 + +a[2] : NaN; }
-function legs(dia) { return (window.__rsDemo ? window.__rsDemo.legs(dia) : []).map(function (L) { return { train: L.train, dir: L.dir, dep: L.dep, nextDay: L.dep >= 1440 }; }); }
+function legs(dia) { return (window.__rsDemo ? window.__rsDemo.legs(dia) : []).map(function (L) { return { train: L.train, kind: L.kind, dep: L.dep, nextDay: L.dep >= 1440, stops: L.stops }; }); }
 function legsOld(dia) {
   var d = (typeof diaByNumber === 'function' && diaByNumber(dia)) || null; if (!d) return [];
   var s = mins(d.start), e = mins(d.end); if (isNaN(s)) return [];
@@ -44542,27 +44576,42 @@ function legsOld(dia) {
   var d1 = s + 40, d2 = night ? e - 40 - tot : d1 + tot + 70;
   return [{ train: t1, from: 0, dir: 1, dep: d1, nextDay: false }, { train: t2, from: ST.length - 1, dir: -1, dep: d2, nextDay: night && d2 >= 1440 }].filter(function (x) { return x.train; });
 }
-function legStops(L) { var out = [], t = L.dep; for (var k = 0; k < ST.length; k++) { var i = L.dir > 0 ? k : ST.length - 1 - k; out.push({ name: ST[i], t: t }); if (k < GAP.length) t += GAP[L.dir > 0 ? k : GAP.length - 1 - k]; } return out; }
+function legStops(L) { return L.stops || []; }
 function findLeg(train) { var dl = (window.diaList || []); for (var i = 0; i < dl.length; i++) { var L = legs(dl[i].dia); for (var j = 0; j < L.length; j++) if (L[j].train === String(train)) return { dia: dl[i].dia, leg: L[j] }; } return null; }
 /* ① 가상 행로표 그림 */
 function routeSvg(dia) {
-  var L = legs(dia), d = diaByNumber(dia) || {}, W = 672, rows = [];
-  L.forEach(function (x) { var s = legStops(x); rows.push(['운전', x.train, s[0].name, hm(s[0].t), s[s.length - 1].name, hm(s[s.length - 1].t)]); });
-  var H = 120 + rows.length * 44 + 130;
-  var esc2 = function (v) { return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+  var P = (window.__rsDemo ? window.__rsDemo.plan(dia) : []), d = diaByNumber(dia) || {}, W = 720; if (!P.length) return null;
+  var e = function (v) { return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+  var C = { '운전': '#1f5fc4', '편승': '#16a34a', '대기': '#9aa5b8', '입환': '#ea8a0c', '숙박': '#7c3aed', '교육': '#db2777' };
+  var night = String(d.type) === '야', s0 = mins(d.start), e0 = mins(d.end); if (e0 <= s0) e0 += 1440;
+  var rows = P.map(function (x) { return [x.kind, x.train === 'K' ? '전철' : x.train, x.from, hm(x.dep), x.to || x.label || '', hm(x.arr), x.line]; });
+  var lines = []; P.forEach(function (x) { if (x.line && lines.indexOf(x.line) < 0) lines.push(x.line); });
+  var y = 112, rowH = 40, tblH = 34 + rows.length * rowH, barY = y + tblH + 46, mapY = barY + 70, H = mapY + lines.length * 78 + 26;
   var g = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" font-family="sans-serif">' +
-    '<rect width="100%" height="100%" fill="#fff"/><rect x="0" y="0" width="' + W + '" height="56" fill="#1f5fc4"/>' +
-    '<text x="20" y="36" fill="#fff" font-size="22" font-weight="700">DIA ' + esc2(dia) + ' 행로표</text>' +
+    '<rect width="100%" height="100%" fill="#fff"/><rect x="0" y="0" width="' + W + '" height="56" fill="' + (night ? '#2b2f6b' : '#1f5fc4') + '"/>' +
+    '<text x="20" y="36" fill="#fff" font-size="22" font-weight="700">DIA ' + e(dia) + ' 행로표</text>' +
     '<text x="' + (W - 20) + '" y="36" fill="#ffe08a" font-size="15" font-weight="700" text-anchor="end">체험용 가상</text>' +
-    '<text x="20" y="88" fill="#1f2a44" font-size="16">출근 ' + esc2(d.start || '-') + '  ·  퇴근 ' + esc2(d.end || '-') + '  ·  ' + (String(d.type) === '야' ? '야간' : '주간') + '</text>';
-  var cols = [20, 90, 170, 280, 360, 470], heads = ['구분', '열차', '출발역', '출발', '도착역', '도착'], y = 112;
+    '<text x="20" y="88" fill="#1f2a44" font-size="16">출근 ' + e(d.start || '-') + '  ·  퇴근 ' + e(d.end || '-') + '  ·  ' + (night ? '야간 (다음날 퇴근)' : '주간') + '  ·  ' + e(lines.join(' · ')) + '선</text>';
+  var cols = [20, 92, 172, 296, 372, 520, 600], heads = ['구분', '열차', '출발', '시각', '도착 · 내용', '시각', '노선'];
   g += '<rect x="12" y="' + y + '" width="' + (W - 24) + '" height="34" fill="#eef3fb"/>';
-  heads.forEach(function (h, i) { g += '<text x="' + cols[i] + '" y="' + (y + 23) + '" font-size="15" font-weight="700" fill="#33415c">' + h + '</text>'; });
-  rows.forEach(function (r, k) { var yy = y + 34 + k * 44; g += '<line x1="12" x2="' + (W - 12) + '" y1="' + (yy + 44) + '" y2="' + (yy + 44) + '" stroke="#d6deea"/>';
-    r.forEach(function (c, i) { g += '<text x="' + cols[i] + '" y="' + (yy + 29) + '" font-size="17" fill="#1f2a44"' + (i === 1 ? ' font-weight="700"' : '') + '>' + esc2(c) + '</text>'; }); });
-  var ly = y + 34 + rows.length * 44 + 60, x0 = 40, x1 = W - 40;
-  g += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + ly + '" y2="' + ly + '" stroke="#1f5fc4" stroke-width="4"/>';
-  ST.forEach(function (s, i) { var x = x0 + (x1 - x0) * i / (ST.length - 1); g += '<circle cx="' + x + '" cy="' + ly + '" r="7" fill="#fff" stroke="#1f5fc4" stroke-width="3"/><text x="' + x + '" y="' + (ly + 30) + '" font-size="14" text-anchor="middle" fill="#33415c">' + s + '</text>'; });
+  heads.forEach(function (h, i) { g += '<text x="' + cols[i] + '" y="' + (y + 23) + '" font-size="14" font-weight="700" fill="#33415c">' + h + '</text>'; });
+  rows.forEach(function (r, k) { var yy = y + 34 + k * rowH, c = C[r[0]] || '#334155';
+    g += '<line x1="12" x2="' + (W - 12) + '" y1="' + (yy + rowH) + '" y2="' + (yy + rowH) + '" stroke="#e2e8f0"/>';
+    g += '<rect x="' + (cols[0] - 4) + '" y="' + (yy + 9) + '" width="52" height="24" rx="6" fill="' + c + '"/><text x="' + (cols[0] + 22) + '" y="' + (yy + 26) + '" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">' + e(r[0]) + '</text>';
+    for (var i = 1; i < 7; i++) g += '<text x="' + cols[i] + '" y="' + (yy + 26) + '" font-size="' + (i === 6 ? 13 : 16) + '" fill="' + (i === 6 ? '#64748b' : '#1f2a44') + '"' + (i === 1 ? ' font-weight="700"' : '') + '>' + e(r[i] || '') + '</text>'; });
+  /* 하루 시간 막대 */
+  var bx0 = 20, bx1 = W - 20, span = Math.max(60, e0 - s0), X = function (m) { return bx0 + (bx1 - bx0) * Math.max(0, Math.min(1, (m - s0) / span)); };
+  g += '<text x="20" y="' + (barY - 12) + '" font-size="14" font-weight="700" fill="#33415c">하루 흐름</text><rect x="' + bx0 + '" y="' + barY + '" width="' + (bx1 - bx0) + '" height="22" rx="6" fill="#f1f5f9"/>';
+  P.forEach(function (x) { var a = X(x.dep), b = X(x.arr); g += '<rect x="' + a + '" y="' + barY + '" width="' + Math.max(3, b - a) + '" height="22" rx="4" fill="' + (C[x.kind] || '#334155') + '"/>'; });
+  for (var h = Math.ceil(s0 / 120) * 120; h <= e0; h += 120) g += '<text x="' + X(h) + '" y="' + (barY + 40) + '" font-size="11" fill="#64748b" text-anchor="middle">' + hm(h).slice(0, 2) + '시</text>';
+  /* 노선 그림 (탄 구간 진하게) */
+  lines.forEach(function (ln, li) {
+    var L = window.__rsDemo.lines[ln], yy = mapY + li * 78, x0 = 40, x1 = W - 40, n = L.length, px = function (i) { return x0 + (x1 - x0) * i / (n - 1); };
+    g += '<text x="20" y="' + (yy - 10) + '" font-size="13" font-weight="700" fill="#33415c">' + e(ln) + '선</text><line x1="' + x0 + '" x2="' + x1 + '" y1="' + (yy + 10) + '" y2="' + (yy + 10) + '" stroke="#cbd5e1" stroke-width="4"/>';
+    P.forEach(function (x) { if (x.line !== ln) return; var a = -1, b = -1; L.forEach(function (s, i) { if (s[0] === x.from) a = i; if (s[0] === x.to) b = i; }); if (a < 0 || b < 0) return;
+      g += '<line x1="' + px(Math.min(a, b)) + '" x2="' + px(Math.max(a, b)) + '" y1="' + (yy + 10) + '" y2="' + (yy + 10) + '" stroke="' + C[x.kind] + '" stroke-width="6" stroke-linecap="round" opacity=".85"/>'; });
+    L.forEach(function (s, i) { g += '<circle cx="' + px(i) + '" cy="' + (yy + 10) + '" r="6" fill="#fff" stroke="#475569" stroke-width="2.5"/><text x="' + px(i) + '" y="' + (yy + 36) + '" font-size="12.5" text-anchor="middle" fill="#33415c">' + e(s[0]) + '</text>'; });
+  });
   g += '</svg>';
   return { url: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(g), w: W, h: H };
 }
@@ -44605,7 +44654,7 @@ function fire(kind) {
   try {
     if (kind === 'nx') { nxShowRing([{ date: it.date, train: it.train }], false); logPush('nx', '열차 운휴 알림', nxDateText(it.date) + ' ' + it.train + '열차 운휴'); }
     else if (kind === 'alarm') { var dm = diaByNumber(it.dia) || {}; fireAlarm({ dia: it.dia, type: dm.type || '주', start: it.start || dm.start || '' }, 'demo', 60); $('alarm-ring-panel').classList.add('active'); logPush('alarm', '출근 알람', it.dia + ' · 출근 ' + (it.start || '')); }
-    else { var st = legStops(it), s = pick(st.slice(1, -1)); var body = nxDateText(it.date) + ' ' + s.name + ' ' + hm(s.t) + ' · ' + it.train + '열차 중간출무';
+    else { var st = legStops(it), s = pick(st.slice(1, -1)) || st[st.length - 1] || { name: '', t: 0 }; var body = nxDateText(it.date) + ' ' + s.name + ' ' + hm(s.t) + ' · ' + it.train + '열차 중간출무';
       try { closeAlarmRing(); } catch (e) {}   /* 앞 알람의 자동 종료 타이머가 이 창을 닫지 않게 */
       try { alarmBeep('alarm'); } catch (e) {} try { appVibrate([400, 200, 400], 'alarm'); } catch (e) {} $('alarm-ring-body').innerHTML = '중간출무가 다가오고 있어요.<br><b>' + esc(body) + '</b>'; try { $('alarm-ring-panel').querySelector('.dia-dialog-title').textContent = '중간출무 알림'; } catch (e) {} $('alarm-ring-panel').classList.add('active');
       try { appNotify('중간출무 알림', { nk: 'alarm', body: body, tag: 'mid-demo' }); } catch (e) {} logPush('mid', '중간출무 알림', body); }
