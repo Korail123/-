@@ -40753,6 +40753,9 @@ html:not(.rs-admin) .rs-admin-only{display:none!important}   /* DIAG-ADMIN-001 *
 #el-pop .el-row.open pre{display:block}
 #el-pop .el-row .c{margin-top:4px;border:0;background:none;color:#2f6fd6;font:inherit;font-size:12px;font-weight:800;padding:0}
 #el-pop .el-msg{font-size:13px;color:#667085;text-align:center;padding:14px 0}
+#el-pop .el-tools{display:flex;gap:6px;margin:0 0 8px}#el-pop .el-tools button{flex:1;height:30px;border:1px solid #d6dce5;border-radius:9px;background:#fff;font:inherit;font-size:12px;font-weight:800;color:#344054;white-space:nowrap}#el-pop .el-tools button.on{background:#2f6fd6;border-color:#2f6fd6;color:#fff}#el-pop .el-tools button.del{flex:1.6;color:#d92d20;border-color:#f3c3be}
+#el-pop .el-row .c.x{margin-left:12px;color:#d92d20}
+html.ui-dark #el-pop .el-tools button{background:#232a35;color:#e4e7ec;border-color:#2f3744}html.ui-dark #el-pop .el-tools button.on{background:#2f6fd6;color:#fff}
 html.ui-dark #el-pop .el-tabs button,html.ui-dark #el-pop .el-sum div,html.ui-dark #el-pop .el-row pre{background:#232a35;color:#e4e7ec;border-color:#2f3744}
 html.ui-dark #el-pop .el-tabs button.on{background:#2f6fd6;color:#fff}
 html.ui-dark #el-pop .el-row{border-color:#2f3744}
@@ -40810,7 +40813,8 @@ var el = $e('el-pop'); if (el) return el;
 el = document.createElement('div'); el.id = 'el-pop'; el.className = 'dia-modal'; el.setAttribute('onclick', 'if(event.target===this)errLogClose()');
 el.innerHTML = '<div class="dia-dialog el-card"><div class="dia-dialog-title">오류 · 진단 기록</div>'
 + '<div class="el-tabs" id="el-tabs"><button type="button" data-k="" class="on">전체</button><button type="button" data-k="js">앱 오류</button><button type="button" data-k="fn">기능 오류</button><button type="button" data-k="srv">알림 미수신</button><button type="button" data-k="etc">기타</button><button type="button" data-k="diag">진단 복사</button></div>'
-+ '<div class="el-sum"><div><small>최근 7일</small><b id="el-n">-</b></div><div><small>사람</small><b id="el-p">-</b></div><div><small>오늘</small><b id="el-t">-</b></div></div>'
++ '<div class="el-tools"><button type="button" id="el-d7" class="on" onclick="errLogDays(7)">최근 7일</button><button type="button" id="el-d30" onclick="errLogDays(30)">최근 30일</button><button type="button" class="del" onclick="errLogDelAll()">보이는 기록 모두 삭제</button></div>'
++ '<div class="el-sum"><div><small id="el-nl">최근 7일</small><b id="el-n">-</b></div><div><small>사람</small><b id="el-p">-</b></div><div><small>오늘</small><b id="el-t">-</b></div></div>'
 + '<div id="el-list" class="el-list"></div>'
 + '<div class="dia-dialog-actions"><button type="button" class="dia-text-btn" onclick="errLogLoad()">새로고침</button><button type="button" class="dia-text-btn" onclick="errLogClose()">닫기</button></div></div>';
 document.body.appendChild(el);
@@ -40832,12 +40836,30 @@ $e('el-list').innerHTML = rows.length ? rows.map(function (x, i) {
 var nm = nameOf(x.emp) || '이름 모름';
 return '<div class="el-row" id="el-r' + i + '"><div class="h"><span class="k' + (x.kind === 'diag' ? ' d' : x.kind === 'fn' ? ' f' : x.kind === 'srv' ? ' v' : x.kind === 'etc' ? ' e' : '') + '">' + ({ diag: '진단', fn: '기능', srv: '알림', etc: '기타' }[x.kind] || '오류') + '</span><b>' + E(nm) + '</b><span class="w">' + at(x.at) + ' · ' + E(x.ver || '') + '</span></div>'
 + '<div class="m">' + E(x.msg || '') + '</div>' + (x.src ? '<div class="s">' + E(x.src) + '</div>' : '')
-+ '<button type="button" class="c" onclick="errLogMore(' + i + ')">자세히 · 복사</button><pre>' + E(JSON.stringify({ at: at(x.at), kind: x.kind, msg: x.msg, src: x.src, ver: x.ver, ua: x.ua, info: x.info }, null, 1)) + '</pre></div>';
-}).join('') : '<div class="el-msg">최근 7일 동안 들어온 기록이 없어요.</div>';
++ '<button type="button" class="c" onclick="errLogMore(' + i + ')">자세히 · 복사</button><button type="button" class="c x" onclick="errLogDel(' + i + ')">삭제</button><pre>' + E(JSON.stringify({ at: at(x.at), kind: x.kind, msg: x.msg, src: x.src, ver: x.ver, ua: x.ua, info: x.info }, null, 1)) + '</pre></div>';
+}).join('') : '<div class="el-msg">최근 ' + days + '일 동안 들어온 기록이 없어요.</div>';
+var nl = $e('el-nl'); if (nl) nl.textContent = '최근 ' + days + '일';
 });
 }
 window.errLogOpen = function () { pop().classList.add('active'); load(); try { gfLoadAll(function () { var el = document.getElementById('el-pop'); if (el && el.classList.contains('active')) load(); }); } catch (e) {} };
 window.errLogLoad = load;
+/* ERRLOG-DEL-001 (사용자 요청 2026-12-16): 관리자 기간 고르기(7 · 30일) · 한 줄 삭제 · 보이는 기록 모두 삭제 (서버 app_errdel · 관리자만 · 삭제 기록은 서버 private 감사표에 남음) */
+window.errLogDays = function (d) { days = d === 30 ? 30 : 7; ['el-d7', 'el-d30'].forEach(function (id) { var b = $e(id); if (b) b.classList.toggle('on', id === 'el-d' + days); }); load(); };
+function del(body, done) {
+var u = user(); if (!u) return;
+body.action = 'errdel'; body.employeeId = u.employeeId; body.token = u.token;
+api(body, function (r) {
+if (!r || !r.success) { showToast((r && r.message) || '삭제하지 못했어요.'); return; }
+showToast((r.deleted || 0) + '건 삭제했어요.'); if (done) done(); load();
+});
+}
+window.errLogDel = function (i) { var x = rows[i]; if (!x || x.id == null) return; if (!confirm('이 기록 1건을 삭제할까요?\n삭제하면 되돌릴 수 없어요.')) return; del({ ids: [x.id] }); };
+window.errLogDelAll = function () {
+if (!rows.length) { showToast('지울 기록이 없어요.'); return; }
+var ids = rows.map(function (x) { return x.id; }).filter(function (v) { return v != null; });
+if (!confirm('지금 보이는 기록 ' + ids.length + '건을 모두 삭제할까요?\n삭제하면 되돌릴 수 없어요.')) return;
+del({ ids: ids });
+};
 window.errLogClose = function () { var el = $e('el-pop'); if (el) el.classList.remove('active'); };
 window.errLogMore = function (i) {   /* 펼치고 복사(이름 · 사번은 빼고) */
 var r = $e('el-r' + i); if (!r) return; var open = !r.classList.contains('open'); r.classList.toggle('open', open);
