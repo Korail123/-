@@ -108,6 +108,13 @@ function edge(url, body) {
   var p = {}; try { p = JSON.parse(body || '{}'); } catch (e) {}
   if (/auth-gate/.test(url) && p.op === 'legacy_status') return { success: true, registered: false };
   if (/clever-action/.test(url)) return xrois(p);
+  if (/\/functions\/v1\/subway/.test(url)) {   /* DEMO-004: 가상 편승 안내 (전철 · 일반열차 시간) */
+    var k0 = new Date(Date.now() + 9 * 3600000), nm0 = k0.getUTCHours() * 60 + k0.getUTCMinutes();
+    var T0 = function (m) { m = (nm0 + m) % 1440; return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); };
+    if (p.rail) return { success: true, trains: [{ grade: 'ITX-새마을', no: '9101', dep: T0(18), arr: T0(116) }, { grade: '무궁화', no: '1561', dep: T0(41), arr: T0(150) }, { grade: 'KTX', no: '107', dep: T0(63), arr: T0(112) }] };
+    if (p.plan) return { success: true, now: Date.now(), trips: [3, 7, 12, 16, 21, 25].map(function (d, i) { return { dep: d, arrive: T0(d + 17), legs: [{ line: '1호선', terminus: ['인천', '광명', '서동탄', '천안', '인천', '구로'][i], express: i === 1, from: p.plan.from || '청량리' }] }; }) };
+    return { success: false, errorCode: 'DEMO', message: MSG };
+  }
   return { success: false, errorCode: 'DEMO', message: MSG };
 }
 function reply(obj) { return new Promise(function (res) { setTimeout(function () { res(new Response(JSON.stringify(obj), { status: 200, headers: { 'Content-Type': 'application/json' } })); }, 120); }); }
@@ -44470,6 +44477,19 @@ var MG03Engine = (function () {
 <style id="demo-css">#rs-demo-btn{display:block;width:100%;margin-top:10px;padding:12px;border-radius:12px;border:1.5px dashed #8aa6d8;background:transparent;color:#2f6fd6;font-weight:700;font-size:15px}
 html.ui-dark #rs-demo-btn,html.wbg-night #rs-demo-btn{color:#9cc3ff;border-color:#5b78a8}
 #rs-demo-bar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 4px);z-index:2147483000;display:flex;gap:8px;align-items:center;padding:5px 6px 5px 12px;border-radius:999px;background:rgba(255,140,0,.92);color:#fff;font-size:12px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#rs-demo-pp{position:fixed;inset:0;z-index:2147483001;background:rgba(10,16,30,.45);display:flex;align-items:flex-end;justify-content:center}
+#rs-demo-pp .pp-box{width:min(440px,100%);max-height:88vh;overflow:auto;background:#fff;color:#1f2a44;border-radius:18px 18px 0 0;padding:16px 16px calc(14px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 30px rgba(0,0,0,.25)}
+#rs-demo-pp .pp-h{font-weight:800;font-size:17px;margin-bottom:8px}#rs-demo-pp .pp-h small{font-size:11px;color:#d97706;margin-left:6px}
+#rs-demo-pp .pp-late{display:flex;gap:6px;align-items:center;font-size:13px;margin:0 0 10px}#rs-demo-pp .pp-late small{color:#6b7280;font-size:11px}
+#rs-demo-pp .pp-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#rs-demo-pp .pp-list button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:11px 10px;border-radius:12px;border:1px solid #dbe3ef;background:#f5f8fd;color:#1f2a44;font-size:14px;min-height:62px}
+#rs-demo-pp .pp-list button small{font-size:11px;color:#6b7280;line-height:1.3}
+#rs-demo-pp .pp-perm{width:100%;margin-top:10px;padding:10px;border-radius:12px;border:1.5px dashed #2f6fd6;background:transparent;color:#2f6fd6;font-weight:700}
+#rs-demo-pp .pp-n{font-size:11.5px;color:#6b7280;margin:10px 2px}
+#rs-demo-pp .pp-x{width:100%;padding:11px;border-radius:12px;border:0;background:#1f5fc4;color:#fff;font-weight:800;font-size:15px}
+html.ui-dark #rs-demo-pp .pp-box,html.wbg-night #rs-demo-pp .pp-box{background:#172033;color:#eef2fb}
+html.ui-dark #rs-demo-pp .pp-list button,html.wbg-night #rs-demo-pp .pp-list button{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.14);color:#eef2fb}
+html.ui-dark #rs-demo-pp .pp-list button small,html.wbg-night #rs-demo-pp .pp-list button small,html.ui-dark #rs-demo-pp .pp-n,html.wbg-night #rs-demo-pp .pp-n{color:#a9b4c8}
 #rs-demo-bar button{border:0;border-radius:999px;padding:4px 10px;background:#fff;color:#c25e00;font-weight:800;font-size:12px}</style>
 <script id="demo-ui">/* DEMO-001: 체험하기 버튼 · 체험 중 표시 · 나가기 */
 (function () {
@@ -44586,14 +44606,50 @@ function fire(kind) {
     if (kind === 'nx') { nxShowRing([{ date: it.date, train: it.train }], false); logPush('nx', '열차 운휴 알림', nxDateText(it.date) + ' ' + it.train + '열차 운휴'); }
     else if (kind === 'alarm') { var dm = diaByNumber(it.dia) || {}; fireAlarm({ dia: it.dia, type: dm.type || '주', start: it.start || dm.start || '' }, 'demo', 60); $('alarm-ring-panel').classList.add('active'); logPush('alarm', '출근 알람', it.dia + ' · 출근 ' + (it.start || '')); }
     else { var st = legStops(it), s = pick(st.slice(1, -1)); var body = nxDateText(it.date) + ' ' + s.name + ' ' + hm(s.t) + ' · ' + it.train + '열차 중간출무';
+      try { closeAlarmRing(); } catch (e) {}   /* 앞 알람의 자동 종료 타이머가 이 창을 닫지 않게 */
       try { alarmBeep('alarm'); } catch (e) {} try { appVibrate([400, 200, 400], 'alarm'); } catch (e) {} $('alarm-ring-body').innerHTML = '중간출무가 다가오고 있어요.<br><b>' + esc(body) + '</b>'; try { $('alarm-ring-panel').querySelector('.dia-dialog-title').textContent = '중간출무 알림'; } catch (e) {} $('alarm-ring-panel').classList.add('active');
       try { appNotify('중간출무 알림', { nk: 'alarm', body: body, tag: 'mid-demo' }); } catch (e) {} logPush('mid', '중간출무 알림', body); }
   } catch (e) {}
 }
 window.rsDemoPush = fire;
+/* DEMO-004: 알림 시험 창 — 종류를 골라 바로 (또는 5초 뒤) 보내 보기 */
+function hmNow(add) { var k = new Date(Date.now() + 9 * 3600000 + (add || 0) * 60000); return ('0' + k.getUTCHours()).slice(-2) + ':' + ('0' + k.getUTCMinutes()).slice(-2); }
+var TESTS = [
+  ['alarm', '⏰ 출근 알람', '알람 화면 · 소리 · 휴대폰 알림', function () { fire('alarm'); }],
+  ['mid', '🚉 중간출무 알림', '도중 출무 역 · 시각 안내', function () { fire('mid'); }],
+  ['nx', '⛔ 열차 운휴 알림', '내 근무 열차 운휴 팝업', function () { fire('nx'); }],
+  ['py', '🚇 편승열차 안내', '전철 편승 · 다음 열차 시간', function () { try { pySheetOpen({ id: 'demo-py-' + Date.now(), from: '청량리', to: '서울', dep: hmNow(5), depAt: Date.now() + 5 * 60000, train: 'K', arr: '' }); appNotify('편승열차 안내', { nk: 'alarm', body: '청량리 → 서울 · ' + hmNow(5) + ' 편승', tag: 'py-demo' }); logPush('py', '편승열차 안내', '청량리 → 서울 · ' + hmNow(5)); } catch (e) {} }],
+  ['pyt', '🚆 편승열차 안내 (일반열차)', '다이아 편승 열차 · 같은 구간 열차', function () { try { pySheetOpen({ id: 'demo-pyt-' + Date.now(), from: '서울', to: '대전', dep: hmNow(18), depAt: Date.now() + 18 * 60000, train: '9101', arr: '' }); logPush('py', '편승열차 안내', '서울 → 대전 · 9101열차'); } catch (e) {} }],
+  ['xr', '🔔 XROIS 근무 변경', '근무가 바뀌었을 때 뜨는 팝업', function () { try { var t = tqParse(nowKst().key), d = new Date(t.y, t.m, t.d + 3), k = getDateKey(d.getFullYear(), d.getMonth(), d.getDate()); xrChgPopup([{ date: k, from: 'T01|', to: 'T06|' }], []); logPush('xr', 'XROIS 근무 변경', k + ' T01 → T06'); } catch (e) {} }],
+  ['os', '📱 휴대폰 알림만', '화면 팝업 없이 알림창에만', function () { try { appNotify('철도비서 시험 알림', { nk: 'alarm', body: '체험 모드에서 보낸 시험 알림이에요.', tag: 'demo-os-' + Date.now() }, true); logPush('os', '휴대폰 알림', '시험 알림'); } catch (e) {} }],
+  ['rand', '🎲 랜덤', '위 알림 중 아무거나', function () { fire(); }]
+];
+function closePanel() { var e = document.getElementById('rs-demo-pp'); if (e) e.remove(); }
+function openPanel() {
+  closePanel();
+  var perm = ('Notification' in window) ? Notification.permission : 'none';
+  var w = document.createElement('div'); w.id = 'rs-demo-pp';
+  w.innerHTML = '<div class="pp-box" role="dialog" aria-label="알림 시험"><div class="pp-h">🔔 알림 시험 <small>체험 모드</small></div>' +
+    '<label class="pp-late"><input type="checkbox" id="rs-demo-pp-late"> 5초 뒤에 보내기 <small>(화면을 끄거나 다른 앱으로 가서 확인)</small></label>' +
+    '<div class="pp-list">' + TESTS.map(function (t, i) { return '<button type="button" data-i="' + i + '"><b>' + t[1] + '</b><small>' + t[2] + '</small></button>'; }).join('') + '</div>' +
+    (perm === 'granted' || rsAppHasNotify() ? '' : '<button type="button" class="pp-perm" id="rs-demo-pp-perm">휴대폰 알림 권한 켜기</button>') +
+    '<div class="pp-n">서버로는 아무것도 보내지 않아요. 휴대폰 알림은 이 폰에만 떠요.</div>' +
+    '<button type="button" class="pp-x" id="rs-demo-pp-x">닫기</button></div>';
+  document.body.appendChild(w);
+  w.addEventListener('click', function (ev) {
+    if (ev.target === w || ev.target.id === 'rs-demo-pp-x') { closePanel(); return; }
+    if (ev.target.id === 'rs-demo-pp-perm') { try { Notification.requestPermission().then(function () { openPanel(); }); } catch (e) {} return; }
+    var b = ev.target.closest('button[data-i]'); if (!b) return;
+    var t = TESTS[+b.getAttribute('data-i')], late = document.getElementById('rs-demo-pp-late').checked;
+    closePanel();
+    if (late) { try { showToast('5초 뒤에 ' + t[1].replace(/^\S+\s/, '') + '을(를) 보낼게요'); } catch (e) {} setTimeout(t[3], 5000); } else t[3]();
+  });
+}
+function rsAppHasNotify() { try { return !!(window.RsApp && typeof RsApp.notify === 'function'); } catch (e) { return false; } }
+window.rsDemoPushPanel = openPanel;
 var tmr = null;
 function loop(first) { clearTimeout(tmr); tmr = setTimeout(function () { if (!document.hidden && (document.querySelector('.page-view.active') || {}).id !== 'login-section' && !document.querySelector('.dia-modal.active,#alarm-ring-panel.active,#nx-ring-panel.active')) fire(); loop(false); }, first ? 45000 : (180 + Math.random() * 240) * 1000); }
-function start() { addRoutes(); loop(true); var b = document.getElementById('rs-demo-bar'); if (b && !document.getElementById('rs-demo-push')) { var k = document.createElement('button'); k.type = 'button'; k.id = 'rs-demo-push'; k.textContent = '🔔 알림'; k.onclick = function () { fire(); }; b.insertBefore(k, b.lastChild); } }
+function start() { addRoutes(); loop(true); var b = document.getElementById('rs-demo-bar'); if (b && !document.getElementById('rs-demo-push')) { var k = document.createElement('button'); k.type = 'button'; k.id = 'rs-demo-push'; k.textContent = '🔔 알림 시험'; k.onclick = function () { openPanel(); }; b.insertBefore(k, b.lastChild); } }
 setInterval(addRoutes, 3000);   /* 근무표를 다시 받아도 가상 행로표가 늘 있게 (이미 있으면 건너뜀) */
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 800); }); else setTimeout(start, 800);
 })();
