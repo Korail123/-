@@ -3201,7 +3201,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
         <input type="range" id="mid-range" class="alarm-range ns-range" min="0" max="5" step="1" value="0" oninput="midUiUpdate()" onchange="midAutoSave(false)">
         <div class="alarm-scale"><span>1시간 전</span><span>10분 전</span></div>
         <div id="mid-list" class="mid-list"></div>
-        <div class="mid-acts"><button type="button" id="mid-fetch" onclick="midFetchNow(true)">지금 가져오기</button><button type="button" id="mid-diag" class="rs-admin-only" onclick="midCopyDiag()">진단 내용 복사</button></div>
+        <div class="mid-acts"><button type="button" id="mid-fetch" onclick="midFetchNow(true)">지금 가져오기</button><button type="button" id="mid-diag" class="rs-admin-only" onclick="midCopyDiag()" style="display:none!important">진단 내용 복사</button></div>
       </div>
       <div class="ns-row">
         <span class="ns-k"><img class="ns-ico" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="팝업알림" alt="" aria-hidden="true"><span><b class="ns-t">휴대폰 팝업</b><small>상단 팝업·잠금화면 · 앱 꺼짐 알림 포함</small></span></span>
@@ -15011,7 +15011,7 @@ if (old) return;
 var host = document.getElementById('settings-section'); if (!host) return;
 /* 사용자 요청: 환경설정 '카테고리'로 · 관리자만 · 제목 '인증코드 발급' · 문구는 짧게 */
 var sec = document.createElement('section'); sec.className = 'settings-category ac-sec'; sec.id = 'admin-code-sec';
-sec.innerHTML = '<h2 class="settings-category-title"><span class="settings-category-mark other"></span>관리자</h2><div class="setting-grid"><button type="button" class="set-tile" id="ac-open" onclick="adminCodeOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="비밀번호" alt="" aria-hidden="true"><span class="set-label">인증코드 발급</span></button><button type="button" class="set-tile" id="al-open" onclick="accessLogOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="근무통계" alt="" aria-hidden="true"><span class="set-label">접속 이력 확인</span></button><button type="button" class="set-tile" id="el-open" onclick="errLogOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="알림소리" alt="" aria-hidden="true"><span class="set-label">오류 · 진단 기록</span></button><button type="button" class="set-tile" id="rt-open" onclick="railTestOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="열차운행조회" alt="" aria-hidden="true"><span class="set-label">KTX·일반 시간표 시험</span></button></div>';   /* RAIL-TEST-001 */   /* ACCESS-LOG-001 */
+sec.innerHTML = '<h2 class="settings-category-title"><span class="settings-category-mark other"></span>관리자</h2><div class="setting-grid"><button type="button" class="set-tile" id="ac-open" onclick="adminCodeOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="비밀번호" alt="" aria-hidden="true"><span class="set-label">인증코드 발급</span></button><button type="button" class="set-tile" id="al-open" onclick="accessLogOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="근무통계" alt="" aria-hidden="true"><span class="set-label">접속 이력 확인</span></button><button type="button" class="set-tile" id="el-open" onclick="errLogOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="알림소리" alt="" aria-hidden="true"><span class="set-label">오류 · 진단 기록</span></button><button type="button" class="set-tile" id="dg-open" onclick="rsDiagPanelOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="알림소리" alt="" aria-hidden="true"><span class="set-label">진단 내용 복사</span></button><button type="button" class="set-tile" id="rt-open" onclick="railTestOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="열차운행조회" alt="" aria-hidden="true"><span class="set-label">KTX·일반 시간표 시험</span></button></div>';   /* RAIL-TEST-001 */   /* ACCESS-LOG-001 */
 var ver = document.getElementById('app-version'); if (ver && ver.parentNode === host) host.insertBefore(sec, ver); else host.appendChild(sec);
 if (!document.getElementById('admin-code-pop')) {   /* 팝업은 한 번만 만들고 다시 쓰기 (입력 중인 칸이 지워지지 않게 · 같은 id 두 개 방지) */
 var pop = document.createElement('div'); pop.id = 'admin-code-pop'; pop.className = 'dia-modal'; pop.setAttribute('onclick', 'if(event.target===this)adminCodeClose()');
@@ -40101,11 +40101,21 @@ try { navigator.clipboard.writeText(t).then(done, function () { prompt('아래 �
 });
 };
 window.midCopyDiag = function () { rsDiagCopy('mid'); };
+window.rsDiagPanelOpen = function () {   /* DIAG-ADMIN-002: 관리자 화면에서 종류를 골라 복사 (복사하면 '오류 · 진단 기록'에도 남음) */
+var p = document.getElementById('dg-pop');
+if (!p) { p = document.createElement('div'); p.id = 'dg-pop'; p.className = 'dia-modal'; p.style.zIndex = 440; p.onclick = function (e) { if (e.target === p) p.classList.remove('active'); };
+  p.innerHTML = '<div class="dia-dialog"><div class="dia-dialog-title">진단 내용 복사</div><div class="dg-list" style="display:flex;flex-direction:column;gap:8px;margin:6px 0 12px"></div><div class="dia-dialog-actions"><button type="button" class="dia-text-btn">닫기</button></div></div>';
+  var box = p.querySelector('.dg-list');
+  Object.keys(NAME).forEach(function (k) { var b = document.createElement('button'); b.type = 'button'; b.className = 'dia-text-btn'; b.style.width = '100%'; b.textContent = NAME[k]; b.onclick = function () { rsDiagCopy(k); }; box.appendChild(b); });
+  p.querySelector('.dia-dialog-actions button').onclick = function () { p.classList.remove('active'); };
+  document.body.appendChild(p); }
+p.classList.add('active');
+};
 [['group-info-panel', 'group'], ['perm-panel', 'alarm'], ['nx-panel', 'nx'], ['pass-panel', 'pass'], ['py-panel', 'py']].forEach(function (x) {
 var p = document.getElementById(x[0]); if (!p) return;
 var a = p.querySelector('.dia-dialog-actions'), c = a ? a.firstChild : p.querySelector('button[onclick^="closePySettings"]'); if (!a && c) a = c.parentNode; if (!a) return;
 var b = document.createElement('button'); b.type = 'button'; b.className = 'dia-text-btn rs-admin-only'; b.textContent = '진단 내용 복사';   /* DIAG-ADMIN-001: 관리자에게만 */
-b.onclick = function () { rsDiagCopy(x[1]); }; a.insertBefore(b, c);
+b.onclick = function () { rsDiagCopy(x[1]); }; if (0) a.insertBefore(b, c);   /* DIAG-ADMIN-002 (사용자 요청 2026-12-16): 각 화면의 '진단 내용 복사'는 없애고 환경설정 › 관리자 › '진단 내용 복사'에서만 */
 });
 })();
 </script>
