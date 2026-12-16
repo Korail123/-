@@ -15011,7 +15011,7 @@ if (old) return;
 var host = document.getElementById('settings-section'); if (!host) return;
 /* 사용자 요청: 환경설정 '카테고리'로 · 관리자만 · 제목 '인증코드 발급' · 문구는 짧게 */
 var sec = document.createElement('section'); sec.className = 'settings-category ac-sec'; sec.id = 'admin-code-sec';
-sec.innerHTML = '<h2 class="settings-category-title"><span class="settings-category-mark other"></span>관리자</h2><div class="setting-grid"><button type="button" class="set-tile" id="ac-open" onclick="adminCodeOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="비밀번호" alt="" aria-hidden="true"><span class="set-label">인증코드 발급</span></button><button type="button" class="set-tile" id="al-open" onclick="accessLogOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="근무통계" alt="" aria-hidden="true"><span class="set-label">접속 이력 확인</span></button><button type="button" class="set-tile" id="el-open" onclick="errLogOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="알림소리" alt="" aria-hidden="true"><span class="set-label">오류 · 진단 기록</span></button><button type="button" class="set-tile" id="dg-open" onclick="rsDiagPanelOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="알림소리" alt="" aria-hidden="true"><span class="set-label">진단 내용 복사</span></button><button type="button" class="set-tile" id="rt-open" onclick="railTestOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="열차운행조회" alt="" aria-hidden="true"><span class="set-label">KTX·일반 시간표 시험</span></button></div>';   /* RAIL-TEST-001 */   /* ACCESS-LOG-001 */
+sec.innerHTML = '<h2 class="settings-category-title"><span class="settings-category-mark other"></span>관리자</h2><div class="setting-grid"><button type="button" class="set-tile" id="ac-open" onclick="adminCodeOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="비밀번호" alt="" aria-hidden="true"><span class="set-label">인증코드 발급</span></button><button type="button" class="set-tile" id="al-open" onclick="accessLogOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="근무통계" alt="" aria-hidden="true"><span class="set-label">접속 이력 확인</span></button><button type="button" class="set-tile" id="el-open" onclick="errLogOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="알림소리" alt="" aria-hidden="true"><span class="set-label">오류 · 진단 기록</span></button><button type="button" class="set-tile" id="rt-open" onclick="railTestOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="열차운행조회" alt="" aria-hidden="true"><span class="set-label">KTX·일반 시간표 시험</span></button></div>';   /* RAIL-TEST-001 */   /* ACCESS-LOG-001 */
 var ver = document.getElementById('app-version'); if (ver && ver.parentNode === host) host.insertBefore(sec, ver); else host.appendChild(sec);
 if (!document.getElementById('admin-code-pop')) {   /* 팝업은 한 번만 만들고 다시 쓰기 (입력 중인 칸이 지워지지 않게 · 같은 id 두 개 방지) */
 var pop = document.createElement('div'); pop.id = 'admin-code-pop'; pop.className = 'dia-modal'; pop.setAttribute('onclick', 'if(event.target===this)adminCodeClose()');
@@ -40082,7 +40082,7 @@ group: function () { return { now: window.__piDiag || '근무그룹에서 사람
 py: function () { return { cfg: safe(pyCfg), segs: safe(function () { return pyTodaySegs(2).map(function (x) { return { day: x.key, dia: x.dia, dep: x.dep, arr: x.arr, from: x.from, to: x.to, train: x.train }; }); }), upload: safe(function () { var o = JSON.parse(localStorage.getItem('rsPyUp_' + getCurrentUser().employeeId) || 'null'); return o ? { at: kst(o.at), same: true } : '아직 안 올림'; }), shown: safe(function () { return Object.keys(JSON.parse(localStorage.getItem('rsPyShown_' + getCurrentUser().employeeId) || '{}')); }) }; }
 };
 var NAME = { group: '근무그룹 행로표 · 실시간 위치', alarm: '출근 알람', mid: '중간출무', nx: '운휴 알림', pass: '통과 · 도착 알림', py: '편승 알림' };
-window.rsDiagCopy = function (kind) {
+window.rsDiagRun = function (kind, cb) {   /* DIAG-MERGE-001: 진단만 만들어 '오류 · 진단 기록'에 보내기 (복사는 rsDiagCopy) */
 var u = safe(getCurrentUser) || {};
 var base = { what: NAME[kind] || kind, at: kst(Date.now()), web: location.host, app: safe(rsAppVersion) || '(웹/PWA)', nativeAlarm: safe(rsAppIn),
 ua: navigator.userAgent.replace(/\(([^)]*)\)/, function (m, x) { return '(' + x.split(';').slice(0, 2).join(';') + ')'; }).slice(0, 160),
@@ -40094,8 +40094,14 @@ base.lastPush = r[1] ? { at: kst(r[1].at), title: r[1].title } : null;
 base.pushStage = r[2] ? { at: kst(r[2].at), stage: r[2].stage, kind: r[2].kind, error: r[2].error } : null;
 base.swPrefs = r[3] ? { popup: r[3].popup, sound: r[3].sound, vib: r[3].vib, vol: r[3].vol, dnd: !!r[3].dnd, kinds: r[3].kinds } : null;
 base.detail = PART[kind] ? safe(PART[kind]) : null;
-var t = JSON.stringify(base, null, 1);
 try { if (window.rsErrSend) rsErrSend({ kind: 'diag', msg: String(base.what || kind), src: String(kind), info: base }); } catch (e) {}   /* ERRLOG-001: 관리자 '오류 · 진단 기록'에도 */
+if (cb) cb(base);
+});
+};
+window.rsDiagNames = NAME;
+window.rsDiagCopy = function (kind) {
+rsDiagRun(kind, function (base) {
+var t = JSON.stringify(base, null, 1);
 var done = function () { showToast('진단 내용을 복사했어요. 채팅에 붙여 넣어 주세요.'); };
 try { navigator.clipboard.writeText(t).then(done, function () { prompt('아래 내용을 복사해 주세요', t); }); } catch (e) { prompt('아래 내용을 복사해 주세요', t); }
 });
@@ -40755,6 +40761,8 @@ html:not(.rs-admin) .rs-admin-only{display:none!important}   /* DIAG-ADMIN-001 *
 #el-pop .el-msg{font-size:13px;color:#667085;text-align:center;padding:14px 0}
 #el-pop .el-tools{display:flex;gap:6px;margin:0 0 8px}#el-pop .el-tools button{flex:1;height:30px;border:1px solid #d6dce5;border-radius:9px;background:#fff;font:inherit;font-size:12px;font-weight:800;color:#344054;white-space:nowrap}#el-pop .el-tools button.on{background:#2f6fd6;border-color:#2f6fd6;color:#fff}#el-pop .el-tools button.del{flex:1.6;color:#d92d20;border-color:#f3c3be}
 #el-pop .el-row .c.x{margin-left:12px;color:#d92d20}
+#el-pop .el-chk{border:1px solid #e3e8ef;border-radius:12px;padding:8px;margin:0 0 8px}#el-pop .el-chk-t{font-weight:800;font-size:13px;margin-bottom:6px}#el-pop .el-chk-t small{display:block;font-weight:500;font-size:11px;color:#667085}#el-pop .el-chk-b{display:flex;flex-wrap:wrap;gap:5px}#el-pop .el-chk-b button{border:1px solid #d6dce5;border-radius:99px;background:#fff;font:inherit;font-size:12px;font-weight:700;padding:4px 9px;color:#344054}#el-pop .el-chk-r{margin-top:8px;font-size:12.5px}#el-pop .el-chk-h{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#el-pop .el-chk-h .c{margin-left:auto;border:0;background:none;color:#2f6fd6;font:inherit;font-size:12px;font-weight:800}#el-pop .el-chk-h .ok{color:#16a34a;font-weight:800}#el-pop .el-chk-h .bad{color:#d92d20;font-weight:800}#el-pop .el-say{list-style:none;margin:4px 0 0;padding:0;font-size:12.5px;line-height:1.5}#el-pop .el-say li.bad{color:#b42318;font-weight:700}
+html.ui-dark #el-pop .el-chk{border-color:#2f3744}html.ui-dark #el-pop .el-chk-b button{background:#232a35;color:#e4e7ec;border-color:#2f3744}html.ui-dark #el-pop .el-say li.bad{color:#ff8a80}
 html.ui-dark #el-pop .el-tools button{background:#232a35;color:#e4e7ec;border-color:#2f3744}html.ui-dark #el-pop .el-tools button.on{background:#2f6fd6;color:#fff}
 html.ui-dark #el-pop .el-tabs button,html.ui-dark #el-pop .el-sum div,html.ui-dark #el-pop .el-row pre{background:#232a35;color:#e4e7ec;border-color:#2f3744}
 html.ui-dark #el-pop .el-tabs button.on{background:#2f6fd6;color:#fff}
@@ -40812,14 +40820,42 @@ function pop() {
 var el = $e('el-pop'); if (el) return el;
 el = document.createElement('div'); el.id = 'el-pop'; el.className = 'dia-modal'; el.setAttribute('onclick', 'if(event.target===this)errLogClose()');
 el.innerHTML = '<div class="dia-dialog el-card"><div class="dia-dialog-title">오류 · 진단 기록</div>'
-+ '<div class="el-tabs" id="el-tabs"><button type="button" data-k="" class="on">전체</button><button type="button" data-k="js">앱 오류</button><button type="button" data-k="fn">기능 오류</button><button type="button" data-k="srv">알림 미수신</button><button type="button" data-k="etc">기타</button><button type="button" data-k="diag">진단 복사</button></div>'
++ '<div class="el-tabs" id="el-tabs"><button type="button" data-k="" class="on">전체</button><button type="button" data-k="js">앱 오류</button><button type="button" data-k="fn">기능 오류</button><button type="button" data-k="srv">알림 미수신</button><button type="button" data-k="etc">기타</button><button type="button" data-k="diag">기기 점검</button></div>'
++ '<div class="el-chk"><div class="el-chk-t">내 기기 점검 <small>누르면 이 폰을 점검해서 결과를 보여 주고 아래 기록에도 남겨요</small></div><div class="el-chk-b" id="el-chk-b"></div><div id="el-chk-r" class="el-chk-r" hidden></div></div>'
 + '<div class="el-tools"><button type="button" id="el-d7" class="on" onclick="errLogDays(7)">최근 7일</button><button type="button" id="el-d30" onclick="errLogDays(30)">최근 30일</button><button type="button" class="del" onclick="errLogDelAll()">보이는 기록 모두 삭제</button></div>'
 + '<div class="el-sum"><div><small id="el-nl">최근 7일</small><b id="el-n">-</b></div><div><small>사람</small><b id="el-p">-</b></div><div><small>오늘</small><b id="el-t">-</b></div></div>'
 + '<div id="el-list" class="el-list"></div>'
 + '<div class="dia-dialog-actions"><button type="button" class="dia-text-btn" onclick="errLogLoad()">새로고침</button><button type="button" class="dia-text-btn" onclick="errLogClose()">닫기</button></div></div>';
 document.body.appendChild(el);
+try { var NM = window.rsDiagNames || {}, cb = el.querySelector('#el-chk-b'); Object.keys(NM).forEach(function (k) { var b = document.createElement('button'); b.type = 'button'; b.textContent = NM[k]; b.onclick = function () { chk(k); }; cb.appendChild(b); }); } catch (e) {}
 Array.prototype.forEach.call(el.querySelectorAll('#el-tabs button'), function (b) { b.onclick = function () { kind = b.getAttribute('data-k'); Array.prototype.forEach.call(el.querySelectorAll('#el-tabs button'), function (x) { x.classList.toggle('on', x === b); }); load(); }; });
 return el;
+}
+/* DIAG-MERGE-001 (사용자 요청 2026-12-16): '진단 내용 복사'를 이 창으로 합침 · 진단 결과를 쉬운 말로 풀어서 보여 줌 */
+function say(i) {
+if (!i || typeof i !== 'object') return [];
+var o = [], ok = function (t) { o.push(['ok', t]); }, bad = function (t) { o.push(['bad', t]); };
+if (i.login === false) bad('로그인이 안 돼 있어요'); else if (i.login) ok('로그인 됨');
+if (i.online === false) bad('인터넷이 끊겨 있어요'); else if (i.online) ok('인터넷 연결됨');
+if (i.perm === 'granted') ok('알림 권한 허용됨'); else if (i.perm === 'denied') bad('알림 권한이 꺼져 있어요 (폰 설정 › 알림에서 켜야 해요)'); else if (i.perm === 'default') bad('알림 권한을 아직 허용하지 않았어요'); else if (i.perm === 'none') bad('이 브라우저는 알림을 지원하지 않아요');
+var ps = i.push || {};
+if (ps.err) bad('알림 등록 확인 실패: ' + ps.err); else if (ps.sw === false) bad('앱 백그라운드 기능(서비스워커)이 없어요'); else if (ps.subscribed === false) bad('이 폰이 알림 받기 등록이 안 돼 있어요 (알림 설정을 다시 켜 보세요)'); else if (ps.subscribed) ok('알림 받기 등록됨');
+if (i.swPrefs && i.swPrefs.dnd) bad('방해금지(조용히)가 켜져 있어요');
+if (i.pushStage && i.pushStage.error) bad('최근 알림 처리 오류 (' + (i.pushStage.at || '') + '): ' + i.pushStage.error);
+if (i.lastPush && i.lastPush.at) ok('마지막으로 받은 알림: ' + i.lastPush.at + (i.lastPush.title ? ' · ' + i.lastPush.title : '')); else if (i.push) bad('받은 알림 기록이 없어요');
+o.push(['inf', (i.app && i.app !== '(웹/PWA)' ? '앱 ' + i.app : '웹 · PWA') + (i.standalone ? ' · 홈 화면 설치' : '')]);
+return o;
+}
+function sayHtml(i) { var L = say(i); return L.length ? '<ul class="el-say">' + L.map(function (x) { return '<li class="' + x[0] + '">' + (x[0] === 'ok' ? '✅ ' : x[0] === 'bad' ? '⚠️ ' : 'ℹ️ ') + E(x[1]) + '</li>'; }).join('') + '</ul>' : ''; }
+function chk(k) {
+var r = $e('el-chk-r'); if (!r || typeof rsDiagRun !== 'function') return;
+r.hidden = false; r.innerHTML = '<div class="el-msg">점검하는 중…</div>';
+rsDiagRun(k, function (b) {
+var bad = say(b).filter(function (x) { return x[0] === 'bad'; }).length;
+r.innerHTML = '<div class="el-chk-h"><b>' + E(b.what || k) + '</b> · ' + (bad ? '<span class="bad">확인할 것 ' + bad + '개</span>' : '<span class="ok">문제 없음</span>') + '<button type="button" class="c" id="el-chk-cp">전체 내용 복사</button></div>' + sayHtml(b);
+var cp = $e('el-chk-cp'); if (cp) cp.onclick = function () { try { navigator.clipboard.writeText(JSON.stringify(b, null, 1)).then(function () { showToast('복사했어요.'); }, function () {}); } catch (e) {} };
+setTimeout(load, 5000);   /* 기록 전송(약 4초 뒤) 후 목록 새로 */
+});
 }
 function load() {
 var u = user(); if (!u) return;
@@ -40835,7 +40871,7 @@ $e('el-n').textContent = rows.length + '건'; $e('el-p').textContent = Object.ke
 $e('el-list').innerHTML = rows.length ? rows.map(function (x, i) {
 var nm = nameOf(x.emp) || '이름 모름';
 return '<div class="el-row" id="el-r' + i + '"><div class="h"><span class="k' + (x.kind === 'diag' ? ' d' : x.kind === 'fn' ? ' f' : x.kind === 'srv' ? ' v' : x.kind === 'etc' ? ' e' : '') + '">' + ({ diag: '진단', fn: '기능', srv: '알림', etc: '기타' }[x.kind] || '오류') + '</span><b>' + E(nm) + '</b><span class="w">' + at(x.at) + ' · ' + E(x.ver || '') + '</span></div>'
-+ '<div class="m">' + E(x.msg || '') + '</div>' + (x.src ? '<div class="s">' + E(x.src) + '</div>' : '')
++ '<div class="m">' + E(x.msg || '') + '</div>' + (x.src ? '<div class="s">' + E(x.src) + '</div>' : '') + (x.kind === 'diag' ? sayHtml(x.info) : '')
 + '<button type="button" class="c" onclick="errLogMore(' + i + ')">자세히 · 복사</button><button type="button" class="c x" onclick="errLogDel(' + i + ')">삭제</button><pre>' + E(JSON.stringify({ at: at(x.at), kind: x.kind, msg: x.msg, src: x.src, ver: x.ver, ua: x.ua, info: x.info }, null, 1)) + '</pre></div>';
 }).join('') : '<div class="el-msg">최근 ' + days + '일 동안 들어온 기록이 없어요.</div>';
 var nl = $e('el-nl'); if (nl) nl.textContent = '최근 ' + days + '일';
