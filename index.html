@@ -1438,7 +1438,9 @@ if (!el) return;
 var spFx = 'ticket';
 var SP_ALL = ['ticket', 'signal', 'train', 'board', 'flag'];   /* LDFX-002 */
 try { if (!localStorage.getItem('rs_splash_fx_v2')) { localStorage.setItem('rs_splash_fx', 'random'); localStorage.setItem('rs_splash_fx_v2', '1'); }   /* LDFX-003: 모든 회원 기본 랜덤 (한 번 랜덤으로 맞춘 뒤에는 각자 고른 대로) */
-spFx = localStorage.getItem('rs_splash_fx') || 'random'; if (spFx === 'random') spFx = SP_ALL[Math.floor(Math.random() * SP_ALL.length)]; if (SP_ALL.indexOf(spFx) < 0) spFx = 'ticket'; } catch (e0) {}
+spFx = localStorage.getItem('rs_splash_fx') || 'random'; if (spFx === 'random') { spFx = SP_ALL[Math.floor(Math.random() * SP_ALL.length)];
+try { var spLast = String(sessionStorage.getItem('rs_splash_last') || '').split('|'); if (SP_ALL.indexOf(spLast[0]) >= 0 && Date.now() - (+spLast[1] || 0) < 30000) spFx = spLast[0]; } catch (e7) {} }   /* LDFX-ONE-001: 켜자마자 업데이트 등으로 다시 열리면(30초 안) 랜덤이어도 같은 로딩화면 그대로 */
+if (SP_ALL.indexOf(spFx) < 0) spFx = 'ticket'; try { sessionStorage.setItem('rs_splash_last', spFx + '|' + Date.now()); } catch (e8) {} } catch (e0) {}
 el.setAttribute('data-fx', spFx);   /* LDFX-001 */
 var t0 = Date.now(), MIN_MS = ({ train: 1900, board: 1250, flag: 1500 })[spFx] || 250, MAX_MS = 9000, done = false;
 try { if (spFx === 'train') {   /* LDFX-002: 증기기관차 빼고 KTX · 산천 · 이음 · 청룡 · SRT · ITX · 무궁화 중 랜덤 */
