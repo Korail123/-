@@ -39,7 +39,7 @@
       } catch (e) {
         fails++; if (fails === 3) opts.onError && opts.onError('연결이 불안정해요. 다시 시도하는 중…');
       } finally { busy = false; }
-      if (!stopped) timer = setTimeout(poll, document.hidden ? 5000 : Math.min(1200 * Math.max(1, fails), 8000));
+      if (!stopped) timer = setTimeout(poll, document.hidden ? 5000 : Math.min(800 * Math.max(1, fails), 8000));
     }
     function start() { stopped = false; clearTimeout(timer); poll(); }
     function stop() { stopped = true; clearTimeout(timer); }

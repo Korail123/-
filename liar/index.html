@@ -443,6 +443,9 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
 #onlIn .seatGrid::before,#onlIn #onMemo{width:100%!important;max-width:108px;height:auto!important;aspect-ratio:1/1;box-sizing:border-box}
 #onlIn #onMemo{font-size:12px!important}#onlIn #onMemo b{font-size:20px!important}
 #onlIn #onKRow .seg button img.full{width:76px!important;height:104px!important;border-radius:12px!important;object-fit:contain;background:radial-gradient(ellipse at 50% 70%,#4a3020,#1a100a)}
+#meBub{position:fixed;left:50%;top:auto;bottom:calc(env(safe-area-inset-bottom) + 160px);transform:translate(-50%,0) scale(.92);max-width:82%;padding:12px 18px;border-radius:16px;background:#f2e6cc;color:#3b2a1a;font-size:19px;line-height:1.35;text-align:center;box-shadow:0 6px 18px #000a;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:40;word-break:keep-all}
+#meBub.on{opacity:1;transform:translate(-50%,0) scale(1)}
+#meBub::after{content:'';position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#f2e6cc}
 </style>
 <div id="cr">
   <div id="crTop"><button class="tb" id="crClose">닫기</button><h2>캐릭터 만들기</h2><button class="tb" id="crReset">초기화</button><button class="tb save" id="crSave">저장</button></div>
@@ -494,7 +497,7 @@ body.myTurn::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:no
 <script src="rules.js?v=e8f42d80"></script>
 <script src="avatar.js?v=2678349d"></script>
 <script src="words.js?v=5cfaf21e"></script>
-<script src="net.js?v=cfc4faf2"></script>
+<script src="net.js?v=48913acb"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -897,7 +900,8 @@ function layoutSeats(plan) {
   const m = plan.length;
   for (let i = 1; i < seatG.length; i++) seatG[i].visible = plan.includes(i);
   plan.forEach((s, j) => {
-    const a = (180 + (j - (m - 1) / 2) * SEAT_STEP) * D, rr = SEAT_R + (j % 2 ? SEAT_STAG : 0), g = seatG[s];
+    const step = ({ 1: 0, 2: 56, 3: 46, 4: 37 })[m] || SEAT_STEP;   /* 사람이 적으면 의자 간격을 넓혀 반원에 고르게 */
+    const a = (180 + (j - (m - 1) / 2) * step) * D, rr = SEAT_R + (m > 3 && j % 2 ? SEAT_STAG : 0), g = seatG[s];
     g.position.set(rr * Math.sin(a), 0, rr * Math.cos(a)); g.rotation.y = Math.atan2(-g.position.x, -g.position.z);
   });
 }
@@ -966,8 +970,13 @@ function logMsg(cls, who, text) {
   if (who) { const b = document.createElement('b'); b.textContent = who; d.appendChild(b); }
   d.appendChild(document.createTextNode(text)); const box = $('#msgs'); box.appendChild(d); box.scrollTop = box.scrollHeight;
 }
+function meBubble(text) {   /* 나는 1인칭이라 이름표가 없음: 화면 아래쪽 가운데에 내 말풍선 */
+  let b = document.getElementById('meBub'); if (!b) { b = document.createElement('div'); b.id = 'meBub'; document.body.appendChild(b); }
+  b.textContent = text; b.classList.add('on'); clearTimeout(b._t);
+  b._t = setTimeout(() => b.classList.remove('on'), Math.min(6000, 3000 + String(text).length * 60));
+}
 function bubble(p, text) {
-  if (!p.tag) return;
+  if (!p.tag) { if (p.me) meBubble(text); return; }
   const old = p.tag.querySelector('.bub'); if (old) old.remove();
   const b = document.createElement('div'); b.className = 'bub'; b.textContent = text; p.tag.prepend(b);
   setTimeout(() => b.remove(), Math.min(6000, 3000 + String(text).length * 60));   /* V1 R31: 길이에 따라 3~6초(전체 문장은 대화 기록에 남음) */
@@ -2318,7 +2327,8 @@ document.addEventListener('pointercancel', layEnd);
 document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) { last = performance.now(); fpsT = last; fpsN = 0; requestAnimationFrame(frame); } });
 buildChars().then(() => {
   $('#load').style.opacity = 0; setTimeout(() => $('#load').remove(), 700);
-  lobbySeat();
+  /* 3D를 다 불러오기 전에 방에 들어왔으면 연습 봇을 앉히지 않고 방 사람들로 다시 배치(캐릭터 겹침 방지) */
+  if (G.online && ON.view) { ON.avKey = ''; try { onLayout(ON.view); } catch (e) { console.error(e); } } else lobbySeat();
   /* KK-04: 캐릭터 얼굴 그림을 만들어 고르기 버튼에 붙임 */
   LiarAvatar.makeThumbs();
   $('#oK').querySelectorAll('button').forEach(b => { const u = LiarAvatar.THUMB[b.dataset.v]; if (u && !b.querySelector('img')) { const im = new Image(); im.src = u; im.alt = ''; b.prepend(im); } });
