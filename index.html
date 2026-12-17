@@ -35045,7 +35045,7 @@ document.documentElement.classList.toggle('theme-day', !night && onMain());
 bake();
 }
 function onMain() { return wbgOn(); }   /* 모든 화면 (환경설정 › 애니메이션 효과에서 켜고 끔) */
-function active() { return onMain() && !document.hidden; }
+function active() { return onMain() && !document.hidden && !(function () { var f = document.getElementById('food-section'); return f && f.classList.contains('active'); })(); }   /* FOOD-CRASH-001: 맛집지도(카카오맵)를 보는 동안은 바탕 눈 · 불빛 그림을 멈춰 폰 그래픽 메모리를 아낌 (지도 확대 때 앱이 꺼지던 문제) */
 var snowTiltTarget = 0, snowTiltX = 0;
 function frame(now) {
 requestAnimationFrame(frame);
@@ -44835,6 +44835,22 @@ function go(k, sw) {
   obs.observe(p, { attributes: true, attributeFilter: ['class'] });
 }
 window.openNotiCenter = function (k) { detach(); go(k || 'perm', false); };
+})();
+</script>
+<script id="food-crash-js">/* FOOD-CRASH-001 (사용자 요청 2026-12-17): 맛집지도에서 확대하다 앱이 꺼지는지 확인용 흔적.
+   맛집지도를 보는 동안만 'rs_food_live'에 시각을 적고, 정상으로 나가거나(다른 화면 · 앱 뒤로 보내기 · 창 닫기) 지우면 사라짐.
+   다음에 앱을 켰을 때 흔적이 남아 있으면 '갑자기 꺼짐(추정)'으로 관리자 '오류 · 진단 기록'에 1건 보냄. 위치 · 이름은 넣지 않음 */
+(function () {
+var K = 'rs_food_live';
+function onFood() { var f = document.getElementById('food-section'); return !!(f && f.classList.contains('active')); }
+function mark() { try { if (onFood() && !document.hidden) localStorage.setItem(K, JSON.stringify({ t: Date.now(), lv: (window.FOOD && FOOD.map && FOOD.map.getLevel) ? FOOD.map.getLevel() : null, n: (window.FOOD && FOOD.marks) ? FOOD.marks.length : 0 })); else localStorage.removeItem(K); } catch (e) {} }
+try {
+  var old = JSON.parse(localStorage.getItem(K) || 'null'); localStorage.removeItem(K);
+  if (old && old.t && Date.now() - old.t < 30 * 60000) setTimeout(function () { try { if (window.rsErrSend) rsErrSend({ kind: 'js', msg: '맛집지도를 보다가 앱이 갑자기 꺼진 것 같아요 (다음 실행 때 확인)', src: 'food-crash', info: { ago_s: Math.round((Date.now() - old.t) / 1000), level: old.lv, markers: old.n, mem: navigator.deviceMemory || null, dpr: window.devicePixelRatio || null, wbg: document.documentElement.classList.contains('wbg-on') } }); } catch (e) {} }, 6000);
+} catch (e) {}
+setInterval(mark, 3000);
+document.addEventListener('visibilitychange', function () { if (document.hidden) { try { localStorage.removeItem(K); } catch (e) {} } else mark(); });
+window.addEventListener('pagehide', function () { try { localStorage.removeItem(K); } catch (e) {} });
 })();
 </script>
 </body>
