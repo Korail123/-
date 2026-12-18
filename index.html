@@ -45038,6 +45038,10 @@ function load(k, force) {
   var no = k.split('|')[0], dk = k.split('|')[1];
   var u = {}; try { u = getCurrentUser() || {}; } catch (e) {}
   if (!u.employeeId || !u.token || u.employeeId === 'guest') { busy[k] = 0; msg(c, k, '로그인한 사용자만 볼 수 있어요.', true); return; }
+  try {   /* CONSIST-008: 서버는 오늘 앞뒤 7일만 조회함 → 그 밖의 날짜는 서버에 묻지 않고 바로 안내 */
+    var t7 = todayKST(), dd = Math.round((Date.UTC(+dk.slice(0, 4), +dk.slice(5, 7) - 1, +dk.slice(8, 10)) - Date.UTC(t7.y, t7.m, t7.d)) / 86400000);
+    if (Math.abs(dd) > 7) { busy[k] = 0; msg(c, k, '열차조성은 오늘 앞뒤 7일 안의 날짜만 볼 수 있어요. (' + md(dk) + '은 ' + Math.abs(dd) + '일 ' + (dd < 0 ? '전' : '뒤') + ')', false); return; }
+  } catch (e) {}
   var h = { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY, 'x-region': 'ap-northeast-2' };
   if (/^eyJ/.test(SUPABASE_KEY)) h['Authorization'] = 'Bearer ' + SUPABASE_KEY;
   var ctl = null; try { ctl = new AbortController(); } catch (e) {}
@@ -45048,6 +45052,8 @@ function load(k, force) {
   .then(function (j) {
     clearTimeout(tm); busy[k] = 0; if (my !== seq || shown !== k) return;
     var c2 = card(); if (!c2) return;
+    var EXPECT = { CS_DAY: 1, CS_USER_LIMIT: 1, RATE_LIMIT: 1, CS_ADMIN_ONLY: 1, LOGIN_PAUSED: 1 };   /* 정해 둔 제한 · 이미 기록된 실패의 후속 → 오류 기록 안 함 */
+    if (j && !j.success && EXPECT[j.code]) { msg(c2, k, j.message || '지금은 열차조성을 볼 수 없어요.', false); return; }
     if (!j || !j.success) { msg(c2, k, (j && j.message) || '열차조성을 가져오지 못했어요.', true); try { if (window.rsErrSend) rsErrSend({ kind: 'js', msg: '열차조성 조회 실패: ' + String((j && (j.code || j.message)) || '?').slice(0, 80), src: 'consist', info: { train: no, day: dk, detail: j && j.detail } }); } catch (e) {} return; }
     memo[k] = { at: Date.now(), j: j }; draw(c2, k, j);
   })
