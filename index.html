@@ -16246,6 +16246,8 @@ passRoute(train, dateKey, false, function (j) {
 var ok = j && j.success && Array.isArray(j.stations) && j.stations.length;
 var zoneTxt = [j && j.zone, j && j.status, j && j.message].filter(Boolean).join(' ');
 if (ok || /(?:열차\s*)?운휴|운행\s*중지|운행중지/.test(zoneTxt)) { cb('ok', '', j); return; }
+var isFr = false; try { isFr = passTrainType('', String(train || '')) === 'freight'; } catch (e) {}
+if (isFr && j && j.message) { cb('err', String(j.message), j); return; }   /* LOGIS-MSG-001: 화물열차는 물류정보(logis) 쪽 실패 이유를 그대로 보여 줌 (여객열차 조회 멈춤 안내가 섞이지 않게) */
 passCheckCancelled(train, dateKey, function (state, why) { cb(state, why, j); });
 });
 }
