@@ -44915,8 +44915,9 @@ function load(no, dk) {
     if (!rows.length) { body.innerHTML = '<div class="cs-msg">' + E(j.alert || j.noData || '이 날짜에 조성 기록이 없어요.') + '</div>'; return; }
     var n = 0; rows.forEach(function (r) { n = Math.max(n, r.length); });
     var head = cols.length ? cols : []; while (head.length < n) head.push('');
-    body.innerHTML = '<table><thead><tr>' + head.map(function (c) { return '<th>' + E(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      rows.map(function (r) { return '<tr>' + head.map(function (_, i) { return '<td>' + E(r[i]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    var keep = head.map(function (c, i) { return i; }).filter(function (i) { return String(head[i] || '').replace(/\s+/g, '') !== '열차번호'; });   /* 열차번호 칸은 제목에 있으니 뺌 */
+    body.innerHTML = '<table><thead><tr>' + keep.map(function (i) { return '<th>' + E(head[i]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr>' + keep.map(function (i) { return '<td>' + E(r[i]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
     p.querySelector('#cs-sub').textContent = dk.replace(/^\d{4}-/, '').replace('-', '.') + ' · ' + rows.length + '줄 · logis ' + (j.menu || '열차조성') + (j.cached ? ' · 3분 내 저장본' : '');
   })
   .catch(function () { clearTimeout(tm); if (my !== seq) return; body.innerHTML = '<div class="cs-msg err">서버에 연결하지 못했어요. 잠시 뒤 다시 조회해 주세요.</div>'; });
