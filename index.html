@@ -44854,53 +44854,166 @@ document.addEventListener('visibilitychange', function () { if (document.hidden)
 window.addEventListener('pagehide', function () { try { localStorage.removeItem(K); } catch (e) {} });
 })();
 </script>
-<style id="consist-css">/* CONSIST-001 (사용자 요청 2026-12-18): 열차운행정보 '열차시간표' 옆 '열차조성' (화물열차 · logis 열차조성) */
-#pass-pop-panel:not(.ppf) .pp-b-cs{display:none!important}
+<style id="consist-css">/* CONSIST-001 · CONSIST-004 (사용자 요청 2026-12-18): 열차운행정보 조회(전체 화면)에서 화물열차면 logis 열차조성을 '운행 정보' 아래에 바로 보여 줌 */
+#pass-pop-panel:not(.ppf) .pp-b-cs,#pass-pop-panel:not(.ppf) #cs-card{display:none!important}
 #pass-pop-panel.ppf .pp-b-cs:not([hidden]){flex:1!important;display:block}
 #pass-pop-panel .pp-b-cs{background:#2f6fd6!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border:0!important;box-shadow:0 2px 6px rgba(47,111,214,.3)!important}
-#cs-panel .dia-dialog{max-width:560px;width:calc(100vw - 24px);max-height:86vh;display:flex;flex-direction:column}
-#cs-panel .cs-h{font-size:18px;font-weight:900;color:#173257;margin:0 0 2px}
-#cs-panel .cs-sub{font-size:12px;color:#667085;margin:0 0 10px}
-#cs-panel .cs-body{flex:1 1 auto;min-height:80px;overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid #e3e8ef;border-radius:12px;background:#fff}
-#cs-panel table{border-collapse:collapse;font-size:12.5px;min-width:100%}
-#cs-panel th{position:sticky;top:0;background:#eef3fb;color:#1d3557;font-weight:800;white-space:nowrap;padding:7px 8px;border-bottom:1px solid #d6dce5;text-align:left}
-#cs-panel td{padding:6px 8px;border-bottom:1px solid #eef1f5;white-space:nowrap;color:#25324a}
-#cs-panel tr:nth-child(even) td{background:#fafbfd}
-#cs-panel .cs-msg{padding:22px 14px;text-align:center;color:#475467;font-size:13.5px;line-height:1.55}
-#cs-panel .cs-msg.err{color:#b42318}
-#cs-panel .cs-foot{display:flex;gap:8px;margin-top:10px}
-#cs-panel .cs-foot button{flex:1;height:42px;border:0;border-radius:12px;font:inherit;font-weight:800;font-size:14px}
-#cs-panel .cs-re{background:#e6efff;color:#1d4fae}
-#cs-panel .cs-x{background:#3b9bea;color:#fff}
-html.ui-dark #cs-panel .cs-h{color:#e8eef8}html.ui-dark #cs-panel .cs-body{background:#1b2433;border-color:#2f3744}
-html.ui-dark #cs-panel th{background:#243049;color:#dbe6f7;border-color:#2f3744}html.ui-dark #cs-panel td{color:#e4e7ec;border-color:#263044}html.ui-dark #cs-panel tr:nth-child(even) td{background:#1f2939}
+#cs-card{margin:14px 0 4px}
+#cs-card[hidden]{display:none!important}
+#cs-card .cs-hd{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+#cs-card .cs-hd b{font-size:16px;font-weight:900;color:#13294b}
+#cs-card .cs-hd small{font-size:11.5px;color:#667085;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cs-card .cs-re{flex:none;height:30px;padding:0 11px;border:0;border-radius:999px;background:#e6efff;color:#1d4fae;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
+#cs-card .cs-sum{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 10px}
+#cs-card .cs-k{background:#fff;border:1px solid #e3e8ef;border-radius:14px;padding:10px 12px;min-width:0}
+#cs-card .cs-k span{display:block;font-size:11.5px;font-weight:800;color:#667085;margin-bottom:2px}
+#cs-card .cs-k b{display:block;font-size:22px;font-weight:900;color:#13294b;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cs-card .cs-k b em{font-style:normal;font-size:13px;font-weight:800;color:#475467;margin-left:2px}
+#cs-card .cs-k.w{grid-column:1/-1}
+#cs-card .cs-k.w b{font-size:16px}
+#cs-card .cs-goods{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+#cs-card .cs-goods span{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:800;background:#f1f5fb;color:#1d3557}
+#cs-card .cs-goods i{width:10px;height:10px;border-radius:3px;display:inline-block}
+#cs-card .cs-train{display:flex;align-items:flex-end;gap:3px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:4px 2px 8px;margin:0 0 8px;scrollbar-width:thin}
+#cs-card .cs-loco{flex:none;width:34px;height:30px;border-radius:9px 4px 4px 4px;background:#2f6fd6;color:#fff;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center}
+#cs-card .cs-car{flex:none;min-width:30px;height:26px;padding:0 3px;border-radius:5px;color:#fff;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;border:0;cursor:pointer;font-family:inherit}
+#cs-card .cs-car.on{outline:3px solid #f5a524;outline-offset:1px}
+#cs-card .cs-tw{border:1px solid #e3e8ef;border-radius:14px;overflow:hidden;background:#fff}
+#cs-card table{border-collapse:collapse;width:100%;font-size:13px}
+#cs-card th{background:#eef3fb;color:#1d3557;font-weight:800;padding:8px 6px;border-bottom:1px solid #d6dce5;text-align:center;white-space:nowrap;font-size:12px}
+#cs-card td{padding:8px 6px;border-bottom:1px solid #eef1f5;text-align:center;color:#25324a;white-space:nowrap}
+#cs-card td.no{font-weight:900;color:#2f6fd6;width:30px}
+#cs-card td.car{font-weight:900;font-variant-numeric:tabular-nums}
+#cs-card td.q{font-weight:800;font-variant-numeric:tabular-nums}
+#cs-card td.rt{font-size:12px;color:#475467;line-height:1.35}
+#cs-card td.gd{white-space:normal;word-break:keep-all;font-weight:700}
+#cs-card tr:nth-child(even) td{background:#f6fbf6}
+#cs-card tr.on td{background:#fff4d6!important}
+#cs-card .cs-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+#cs-card .cs-msg{padding:20px 14px;text-align:center;color:#475467;font-size:13.5px;line-height:1.55;background:#fff;border:1px solid #e3e8ef;border-radius:14px}
+#cs-card .cs-msg.err{color:#b42318}
+#cs-card .cs-note{margin:8px 2px 0;font-size:11.5px;color:#8a96a8;line-height:1.5}
+html.ui-dark #cs-card .cs-hd b,html.wbg-on.wbg-night #cs-card .cs-hd b{color:#e8edf5}
+html.ui-dark #cs-card .cs-k,html.ui-dark #cs-card .cs-tw,html.ui-dark #cs-card .cs-msg,html.wbg-on.wbg-night #cs-card .cs-k,html.wbg-on.wbg-night #cs-card .cs-tw,html.wbg-on.wbg-night #cs-card .cs-msg{background:#1b2433;border-color:#2f3744}
+html.ui-dark #cs-card .cs-k b,html.wbg-on.wbg-night #cs-card .cs-k b{color:#e8edf5}
+html.ui-dark #cs-card .cs-k b em,html.ui-dark #cs-card .cs-k span,html.wbg-on.wbg-night #cs-card .cs-k b em,html.wbg-on.wbg-night #cs-card .cs-k span{color:#a9b4c6}
+html.ui-dark #cs-card .cs-goods span,html.wbg-on.wbg-night #cs-card .cs-goods span{background:#243049;color:#dbe6f7}
+html.ui-dark #cs-card th,html.wbg-on.wbg-night #cs-card th{background:#243049;color:#dbe6f7;border-color:#2f3744}
+html.ui-dark #cs-card td,html.wbg-on.wbg-night #cs-card td{color:#e4e7ec;border-color:#263044}
+html.ui-dark #cs-card td.rt,html.wbg-on.wbg-night #cs-card td.rt{color:#b6c1d3}
+html.ui-dark #cs-card tr:nth-child(even) td,html.wbg-on.wbg-night #cs-card tr:nth-child(even) td{background:#1f2939}
+html.ui-dark #cs-card tr.on td,html.wbg-on.wbg-night #cs-card tr.on td{background:#4a3d16!important}
+html.ui-dark #cs-card .cs-re,html.wbg-on.wbg-night #cs-card .cs-re{background:#243a63;color:#cfe0ff}
 </style>
-<script id="consist-js">/* CONSIST-001: 화물열차만 · 모든 로그인 사용자 (서버 Secret LOGIS_CONSIST_PUBLIC=off면 관리자만) · 서버 freight 함수의 열차조성 조회(logis, 코레일 담당부서 허락 범위) · 결과 표를 그대로 보여 줌 */
+<script id="consist-js">/* CONSIST-001 · CONSIST-004: 화물열차만 · 모든 로그인 사용자 (서버 Secret LOGIS_CONSIST_PUBLIC=off면 관리자만) · 서버 freight 함수의 열차조성 조회(logis, 코레일 담당부서 허락 범위)
+열차운행정보 조회(전체 화면)를 열면 '운행 정보' 아래 카드에 바로 불러옴: 연결차수(줄 수) · 환산 합계 · 품명별 · 구간 · 차량 그림 · 표
+같은 열차·날짜는 3분 동안 다시 묻지 않음(서버도 3분 저장) · 사람·회사·금액 칸은 서버에서 버림 */
 (function () {
 function freightNo(no) { try { return passTrainType('', String(no || '')) === 'freight'; } catch (e) { var n = +String(no || '').replace(/^[A-Z]/i, ''); return (n >= 3000 && n < 4000) || (n >= 5000 && n < 8000); } }
-function sync() { try { var b = document.querySelector('#pass-pop-panel .pp-b-cs'), d = window.passPopData || {}; if (b) b.hidden = !(d.train && freightNo(d.train) && d.kind !== 'err'); } catch (e) {} }   /* 2026-12-18 사용자 결정: 모든 사용자 (사람 · 회사 · 금액 칸은 서버에서 버림) */
+function E(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+var memo = {}, busy = {}, shown = '', seq = 0;
+var COLORS = ['#2f8f5b', '#d9822b', '#6b5bd6', '#c2410c', '#0e7490', '#b42318', '#7a5c2e', '#475467'];
+function keyOf() {
+  var d = window.passPopData || {}; if (!d.train || !freightNo(d.train) || d.kind === 'err' || d.kind === 'cancel') return '';
+  var t = todayKST(), dk = /^\d{4}-\d{2}-\d{2}$/.test(String(d.date || '')) ? String(d.date) : getDateKey(t.y, t.m, t.d);
+  return String(d.train).toUpperCase() + '|' + dk;
+}
+function card() {
+  var zone = document.getElementById('pp-zone'); if (!zone || !zone.parentNode) return null;
+  var c = document.getElementById('cs-card');
+  if (!c) { c = document.createElement('div'); c.id = 'cs-card'; c.hidden = true; }
+  if (c.parentNode !== zone.parentNode || c.previousSibling !== zone) zone.parentNode.insertBefore(c, zone.nextSibling);
+  return c;
+}
+function full() { var p = document.getElementById('pass-pop-panel'); return !!(p && p.classList.contains('ppf') && p.classList.contains('active')); }
+function sync() {
+  try {
+    var k = keyOf(), b = document.querySelector('#pass-pop-panel .pp-b-cs'), c = card();
+    if (b) b.hidden = !k;
+    if (!c) return;
+    if (!k) { c.hidden = true; shown = ''; return; }
+    c.hidden = false;
+    if (k === shown && (c.firstChild)) return;            /* 실시간 새로고침마다 다시 그리지 않음 */
+    if (memo[k] && Date.now() - memo[k].at < 180000) { shown = k; draw(c, k, memo[k].j); return; }
+    if (full()) load(k, false);                          /* 전체 화면(열차운행정보 조회)일 때만 자동으로 불러옴 */
+    else setTimeout(function () { if (keyOf() === k && full() && shown !== k) load(k, false); }, 450);   /* 그리고 나서 창이 열리는 경우 */
+  } catch (e) {}
+}
 var o = window.passDraw;
 if (typeof o === 'function') window.passDraw = passDraw = function () { var r = o.apply(this, arguments); sync(); return r; };
-function E(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-function panel() {
-  var p = document.getElementById('cs-panel'); if (p) return p;
-  p = document.createElement('div'); p.id = 'cs-panel'; p.className = 'dia-modal'; p.style.zIndex = 430;
-  p.innerHTML = '<div class="dia-dialog"><div class="cs-h" id="cs-h">열차조성</div><div class="cs-sub" id="cs-sub"></div><div class="cs-body" id="cs-body"></div><div class="cs-foot"><button type="button" class="cs-re" id="cs-re">다시 조회</button><button type="button" class="cs-x" id="cs-x">닫기</button></div></div>';
-  p.onclick = function (e) { if (e.target === p) p.classList.remove('active'); };
-  document.body.appendChild(p);
-  p.querySelector('#cs-x').onclick = function () { p.classList.remove('active'); };
-  return p;
+function num(v) { var t = String(v == null ? '' : v).trim().replace(/\s/g, ''); if (/^\d+,\d{1,2}$/.test(t)) t = t.replace(',', '.'); else t = t.replace(/,/g, ''); var n = parseFloat(t); return isFinite(n) ? n : null; }
+function col(head, re) { for (var i = 0; i < head.length; i++) if (re.test(String(head[i] || '').replace(/\s+/g, ''))) return i; return -1; }
+function md(dk) { return dk.replace(/^\d{4}-/, '').replace('-', '.'); }
+function draw(c, k, j) {
+  var no = k.split('|')[0], dk = k.split('|')[1];
+  var top = '<div class="cs-hd"><b>열차조성</b><small>' + E(md(dk)) + ' · logis ' + E(j.menu || '열차조성정보') + (j.cached ? ' · 3분 내 저장본' : '') + '</small><button type="button" class="cs-re">다시 조회</button></div>';
+  var cols = j.columns || [], rows = (j.rows || []).filter(function (r) { return Array.isArray(r) && r.some(function (x) { return String(x || '').trim(); }); });
+  if (!rows.length) { c.innerHTML = top + '<div class="cs-msg">' + E(j.alert || j.noData || '이 날짜에 조성 기록이 없어요.') + '</div>'; bind(c, k); return; }
+  var n = 0; rows.forEach(function (r) { n = Math.max(n, r.length); });
+  var head = cols.slice(); while (head.length < n) head.push('');
+  var iPos = col(head, /^위치$/), iCar = col(head, /^차호$/), iGd = col(head, /^품명$/), iFr = col(head, /^출발역$/), iTo = col(head, /^도착역$/),
+      iCo = col(head, /^연결역$/), iRe = col(head, /^해방역$/), iQ = col(head, /^환산/), iTn = col(head, /^열차번호$/);
+  /* 요약: 연결차수 = 줄 수 · 환산 = 환산 칸 합계 · 구간 = 가장 많은 출발→도착 · 품명별 수 */
+  var qs = 0, qn = 0, goods = {}, gOrder = [], route = {};
+  rows.forEach(function (r) {
+    if (iQ >= 0) { var q = num(r[iQ]); if (q != null) { qs += q; qn++; } }
+    var g = iGd >= 0 ? String(r[iGd] || '').trim() || '(품명 없음)' : ''; if (g) { if (!goods[g]) { goods[g] = 0; gOrder.push(g); } goods[g]++; }
+    if (iFr >= 0 && iTo >= 0) { var rt = String(r[iFr] || '').trim() + ' → ' + String(r[iTo] || '').trim(); route[rt] = (route[rt] || 0) + 1; }
+  });
+  var color = {}; gOrder.forEach(function (g, i) { color[g] = COLORS[i % COLORS.length]; });
+  var mainRt = Object.keys(route).sort(function (a, b) { return route[b] - route[a]; })[0] || '';
+  var h = top + '<div class="cs-sum"><div class="cs-k"><span>연결량수</span><b>' + rows.length + '<em>량</em></b></div>' +
+    '<div class="cs-k"><span>환산량</span><b>' + (qn ? (Math.round(qs * 10) / 10).toFixed(1) : '-') + (qn ? '<em>량</em>' : '') + '</b></div>' +
+    (mainRt ? '<div class="cs-k w"><span>구간' + (Object.keys(route).length > 1 ? ' (가장 많은 차량)' : '') + '</span><b>' + E(mainRt) + '</b></div>' : '') + '</div>';
+  if (gOrder.length) h += '<div class="cs-goods">' + gOrder.map(function (g) { return '<span><i style="background:' + color[g] + '"></i>' + E(g) + ' ' + goods[g] + '</span>'; }).join('') + '</div>';
+  h += '<div class="cs-train" aria-label="차량 순서"><div class="cs-loco">' + E(no) + '</div>' + rows.map(function (r, i) {
+    var g = iGd >= 0 ? String(r[iGd] || '').trim() || '(품명 없음)' : '';
+    return '<button type="button" class="cs-car" data-i="' + i + '" style="background:' + (color[g] || '#667085') + '" title="' + E((iCar >= 0 ? r[iCar] : '') + ' ' + g) + '">' + E(iPos >= 0 && String(r[iPos] || '').trim() ? r[iPos] : i + 1) + '</button>';
+  }).join('') + '</div>';
+  var known = iPos >= 0 && iCar >= 0;
+  var tx = function (r, i) { return i >= 0 ? String(r[i] || '').trim() : ''; };
+  var showRt = Object.keys(route).length > 1 || (!mainRt && (iFr >= 0 || iTo >= 0));                         /* 모든 차가 같은 구간이면 위 요약에만 */
+  var showCo = rows.some(function (r) { return (iCo >= 0 && tx(r, iCo) !== tx(r, iFr)) || (iRe >= 0 && tx(r, iRe) !== tx(r, iTo)); });   /* 연결·해방역이 출발·도착과 다를 때만 */
+  if (known) {
+    h += '<div class="cs-tw"><div class="cs-scroll"><table><thead><tr><th>위치</th><th>차호</th>' + (iGd >= 0 ? '<th>품명</th>' : '') + (showRt ? '<th>출발 → 도착</th>' : '') +
+      (showCo ? '<th>연결 → 해방</th>' : '') + (iQ >= 0 ? '<th>환산</th>' : '') + '</tr></thead><tbody>' +
+      rows.map(function (r, i) {
+        return '<tr data-i="' + i + '"><td class="no">' + E(r[iPos]) + '</td><td class="car">' + E(r[iCar]) + '</td>' + (iGd >= 0 ? '<td class="gd">' + E(r[iGd]) + '</td>' : '') +
+          (showRt ? '<td class="rt">' + E(iFr >= 0 ? r[iFr] : '') + ' → ' + E(iTo >= 0 ? r[iTo] : '') + '</td>' : '') +
+          (showCo ? '<td class="rt">' + E(iCo >= 0 ? r[iCo] : '') + ' → ' + E(iRe >= 0 ? r[iRe] : '') + '</td>' : '') +
+          (iQ >= 0 ? '<td class="q">' + E(num(r[iQ]) != null ? num(r[iQ]).toFixed(1) : r[iQ]) + '</td>' : '') + '</tr>';
+      }).join('') + '</tbody></table></div></div>';
+  } else {   /* 칸 이름을 모를 때는 받은 표 그대로 (열차번호 칸만 뺌) */
+    var keep = head.map(function (x, i) { return i; }).filter(function (i) { return i !== iTn; });
+    h += '<div class="cs-tw"><div class="cs-scroll"><table><thead><tr>' + keep.map(function (i) { return '<th>' + E(head[i]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.map(function (r, x) { return '<tr data-i="' + x + '">' + keep.map(function (i) { return '<td>' + E(r[i]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></div>';
+  }
+  h += '<div class="cs-note">연결량수는 조성표 줄 수, 환산량은 환산 칸 합계예요.' + ((!showCo && (iCo >= 0 || iRe >= 0)) ? ' 연결역·해방역은 모두 출발역·도착역과 같아요.' : '') + ' 차량을 누르면 표에서 찾아 줘요.</div>';
+  c.innerHTML = h; bind(c, k);
 }
-var seq = 0;
-function load(no, dk) {
-  var p = panel(), body = p.querySelector('#cs-body'), my = ++seq;
-  p.querySelector('#cs-h').textContent = no + '열차 조성';
-  p.querySelector('#cs-sub').textContent = dk.replace(/^\d{4}-/, '').replace('-', '.') + ' · logis 철도물류정보 기준';
-  p.querySelector('#cs-re').onclick = function () { load(no, dk); };
-  body.innerHTML = '<div class="cs-msg">logis에서 열차조성을 불러오는 중…</div>';
-  p.classList.add('active');
+function bind(c, k) {
+  var re = c.querySelector('.cs-re'); if (re) re.onclick = function () { load(k, true); };
+  Array.prototype.forEach.call(c.querySelectorAll('.cs-car'), function (b) {
+    b.onclick = function () {
+      var i = b.getAttribute('data-i');
+      Array.prototype.forEach.call(c.querySelectorAll('.cs-car.on,tr.on'), function (x) { x.classList.remove('on'); });
+      b.classList.add('on'); var tr = c.querySelector('tr[data-i="' + i + '"]'); if (tr) { tr.classList.add('on'); try { tr.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }
+    };
+  });
+}
+function msg(c, k, text, err) {
+  c.innerHTML = '<div class="cs-hd"><b>열차조성</b><small>' + E(md(k.split('|')[1])) + ' · logis</small><button type="button" class="cs-re">다시 조회</button></div><div class="cs-msg' + (err ? ' err' : '') + '">' + E(text) + '</div>';
+  bind(c, k);
+}
+function load(k, force) {
+  var c = card(); if (!c) return;
+  if (busy[k] && !force) return;
+  if (!force && memo[k] && Date.now() - memo[k].at < 180000) { shown = k; draw(c, k, memo[k].j); return; }
+  var my = ++seq; busy[k] = 1; shown = k; c.hidden = false;
+  msg(c, k, 'logis에서 열차조성을 불러오는 중…');
+  var no = k.split('|')[0], dk = k.split('|')[1];
   var u = {}; try { u = getCurrentUser() || {}; } catch (e) {}
-  if (!u.employeeId || !u.token || u.employeeId === 'guest') { body.innerHTML = '<div class="cs-msg err">로그인한 사용자만 볼 수 있어요.</div>'; return; }
+  if (!u.employeeId || !u.token || u.employeeId === 'guest') { busy[k] = 0; msg(c, k, '로그인한 사용자만 볼 수 있어요.', true); return; }
   var h = { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY, 'x-region': 'ap-northeast-2' };
   if (/^eyJ/.test(SUPABASE_KEY)) h['Authorization'] = 'Bearer ' + SUPABASE_KEY;
   var ctl = null; try { ctl = new AbortController(); } catch (e) {}
@@ -44909,26 +45022,23 @@ function load(no, dk) {
     body: JSON.stringify({ employeeId: u.employeeId, token: u.token, consist: true, trainNo: no, ops_dd: dk.replace(/-/g, '') }) })
   .then(function (r) { return r.json(); })
   .then(function (j) {
-    clearTimeout(tm); if (my !== seq) return;
-    if (!j || !j.success) { body.innerHTML = '<div class="cs-msg err">' + E((j && j.message) || '열차조성을 가져오지 못했어요.') + '</div>'; try { if (window.rsErrSend) rsErrSend({ kind: 'js', msg: '열차조성 조회 실패: ' + String((j && (j.code || j.message)) || '?').slice(0, 80), src: 'consist', info: { train: no, day: dk, detail: j && j.detail } }); } catch (e) {} return; }
-    var cols = j.columns || [], rows = j.rows || [];
-    if (!rows.length) { body.innerHTML = '<div class="cs-msg">' + E(j.alert || j.noData || '이 날짜에 조성 기록이 없어요.') + '</div>'; return; }
-    var n = 0; rows.forEach(function (r) { n = Math.max(n, r.length); });
-    var head = cols.length ? cols : []; while (head.length < n) head.push('');
-    var keep = head.map(function (c, i) { return i; }).filter(function (i) { return String(head[i] || '').replace(/\s+/g, '') !== '열차번호'; });   /* 열차번호 칸은 제목에 있으니 뺌 */
-    body.innerHTML = '<table><thead><tr>' + keep.map(function (i) { return '<th>' + E(head[i]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      rows.map(function (r) { return '<tr>' + keep.map(function (i) { return '<td>' + E(r[i]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
-    p.querySelector('#cs-sub').textContent = dk.replace(/^\d{4}-/, '').replace('-', '.') + ' · ' + rows.length + '줄 · logis ' + (j.menu || '열차조성') + (j.cached ? ' · 3분 내 저장본' : '');
+    clearTimeout(tm); busy[k] = 0; if (my !== seq || shown !== k) return;
+    var c2 = card(); if (!c2) return;
+    if (!j || !j.success) { msg(c2, k, (j && j.message) || '열차조성을 가져오지 못했어요.', true); try { if (window.rsErrSend) rsErrSend({ kind: 'js', msg: '열차조성 조회 실패: ' + String((j && (j.code || j.message)) || '?').slice(0, 80), src: 'consist', info: { train: no, day: dk, detail: j && j.detail } }); } catch (e) {} return; }
+    memo[k] = { at: Date.now(), j: j }; draw(c2, k, j);
   })
-  .catch(function () { clearTimeout(tm); if (my !== seq) return; body.innerHTML = '<div class="cs-msg err">서버에 연결하지 못했어요. 잠시 뒤 다시 조회해 주세요.</div>'; });
+  .catch(function () { clearTimeout(tm); busy[k] = 0; if (my !== seq || shown !== k) return; var c2 = card(); if (c2) msg(c2, k, '서버에 연결하지 못했어요. 잠시 뒤 다시 조회해 주세요.', true); });
 }
-window.passConsist = function () {
+window.passConsist = function () {   /* 아래 '열차조성' 버튼: 카드로 이동 + 다시 조회 */
   var d = window.passPopData || {};
   if (!d.train) { showToast('열차번호를 알 수 없어요.'); return; }
   if (!freightNo(d.train)) { showToast('열차조성은 화물열차만 조회돼요.'); return; }
-  var t = todayKST(), dk = /^\d{4}-\d{2}-\d{2}$/.test(String(d.date || '')) ? String(d.date) : getDateKey(t.y, t.m, t.d);
-  load(String(d.train).toUpperCase(), dk);
+  var k = keyOf(); if (!k) return;
+  var c = card(); if (!c) return; c.hidden = false;
+  try { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {}
+  if (shown !== k || !memo[k]) load(k, false);
 };
+window.csConsistTest = { num: num, draw: function (k, j) { var c = card(); if (c) { c.hidden = false; shown = k; draw(c, k, j); } } };   /* 시험용 */
 sync();
 })();
 </script>
