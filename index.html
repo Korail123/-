@@ -3826,6 +3826,7 @@ if (document.readyState !== 'loading') paint(); else document.addEventListener('
     <div class="pp-btns3">
       <button type="button" class="pp-b pp-b-nx" onclick="passOpenNx()">NXLogis</button>
       <button type="button" class="pp-b pp-b-tt" onclick="passTimetable()">열차시간표</button>
+      <button type="button" class="pp-b pp-b-cs" onclick="passConsist()" hidden>열차조성</button>
       <button type="button" class="pp-b pp-b-x" onclick="closePassPop()">닫기</button>
     </div>
   </div>
@@ -44851,6 +44852,83 @@ try {
 setInterval(mark, 3000);
 document.addEventListener('visibilitychange', function () { if (document.hidden) { try { localStorage.removeItem(K); } catch (e) {} } else mark(); });
 window.addEventListener('pagehide', function () { try { localStorage.removeItem(K); } catch (e) {} });
+})();
+</script>
+<style id="consist-css">/* CONSIST-001 (사용자 요청 2026-12-18): 열차운행정보 '열차시간표' 옆 '열차조성' (화물열차 · logis 열차조성) */
+#pass-pop-panel:not(.ppf) .pp-b-cs{display:none!important}
+#pass-pop-panel.ppf .pp-b-cs:not([hidden]){flex:1!important;display:block}
+#pass-pop-panel .pp-b-cs{background:#2f6fd6!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border:0!important;box-shadow:0 2px 6px rgba(47,111,214,.3)!important}
+#cs-panel .dia-dialog{max-width:560px;width:calc(100vw - 24px);max-height:86vh;display:flex;flex-direction:column}
+#cs-panel .cs-h{font-size:18px;font-weight:900;color:#173257;margin:0 0 2px}
+#cs-panel .cs-sub{font-size:12px;color:#667085;margin:0 0 10px}
+#cs-panel .cs-body{flex:1 1 auto;min-height:80px;overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid #e3e8ef;border-radius:12px;background:#fff}
+#cs-panel table{border-collapse:collapse;font-size:12.5px;min-width:100%}
+#cs-panel th{position:sticky;top:0;background:#eef3fb;color:#1d3557;font-weight:800;white-space:nowrap;padding:7px 8px;border-bottom:1px solid #d6dce5;text-align:left}
+#cs-panel td{padding:6px 8px;border-bottom:1px solid #eef1f5;white-space:nowrap;color:#25324a}
+#cs-panel tr:nth-child(even) td{background:#fafbfd}
+#cs-panel .cs-msg{padding:22px 14px;text-align:center;color:#475467;font-size:13.5px;line-height:1.55}
+#cs-panel .cs-msg.err{color:#b42318}
+#cs-panel .cs-foot{display:flex;gap:8px;margin-top:10px}
+#cs-panel .cs-foot button{flex:1;height:42px;border:0;border-radius:12px;font:inherit;font-weight:800;font-size:14px}
+#cs-panel .cs-re{background:#e6efff;color:#1d4fae}
+#cs-panel .cs-x{background:#3b9bea;color:#fff}
+html.ui-dark #cs-panel .cs-h{color:#e8eef8}html.ui-dark #cs-panel .cs-body{background:#1b2433;border-color:#2f3744}
+html.ui-dark #cs-panel th{background:#243049;color:#dbe6f7;border-color:#2f3744}html.ui-dark #cs-panel td{color:#e4e7ec;border-color:#263044}html.ui-dark #cs-panel tr:nth-child(even) td{background:#1f2939}
+</style>
+<script id="consist-js">/* CONSIST-001: 화물열차만 · 모든 로그인 사용자 (서버 Secret LOGIS_CONSIST_PUBLIC=off면 관리자만) · 서버 freight 함수의 열차조성 조회(logis, 코레일 담당부서 허락 범위) · 결과 표를 그대로 보여 줌 */
+(function () {
+function freightNo(no) { try { return passTrainType('', String(no || '')) === 'freight'; } catch (e) { var n = +String(no || '').replace(/^[A-Z]/i, ''); return (n >= 3000 && n < 4000) || (n >= 5000 && n < 8000); } }
+function sync() { try { var b = document.querySelector('#pass-pop-panel .pp-b-cs'), d = window.passPopData || {}; if (b) b.hidden = !(d.train && freightNo(d.train) && d.kind !== 'err'); } catch (e) {} }   /* 2026-12-18 사용자 결정: 모든 사용자 (사람 · 회사 · 금액 칸은 서버에서 버림) */
+var o = window.passDraw;
+if (typeof o === 'function') window.passDraw = passDraw = function () { var r = o.apply(this, arguments); sync(); return r; };
+function E(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function panel() {
+  var p = document.getElementById('cs-panel'); if (p) return p;
+  p = document.createElement('div'); p.id = 'cs-panel'; p.className = 'dia-modal'; p.style.zIndex = 430;
+  p.innerHTML = '<div class="dia-dialog"><div class="cs-h" id="cs-h">열차조성</div><div class="cs-sub" id="cs-sub"></div><div class="cs-body" id="cs-body"></div><div class="cs-foot"><button type="button" class="cs-re" id="cs-re">다시 조회</button><button type="button" class="cs-x" id="cs-x">닫기</button></div></div>';
+  p.onclick = function (e) { if (e.target === p) p.classList.remove('active'); };
+  document.body.appendChild(p);
+  p.querySelector('#cs-x').onclick = function () { p.classList.remove('active'); };
+  return p;
+}
+var seq = 0;
+function load(no, dk) {
+  var p = panel(), body = p.querySelector('#cs-body'), my = ++seq;
+  p.querySelector('#cs-h').textContent = no + '열차 조성';
+  p.querySelector('#cs-sub').textContent = dk.replace(/^\d{4}-/, '').replace('-', '.') + ' · logis 철도물류정보 기준';
+  p.querySelector('#cs-re').onclick = function () { load(no, dk); };
+  body.innerHTML = '<div class="cs-msg">logis에서 열차조성을 불러오는 중…</div>';
+  p.classList.add('active');
+  var u = {}; try { u = getCurrentUser() || {}; } catch (e) {}
+  if (!u.employeeId || !u.token || u.employeeId === 'guest') { body.innerHTML = '<div class="cs-msg err">로그인한 사용자만 볼 수 있어요.</div>'; return; }
+  var h = { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY, 'x-region': 'ap-northeast-2' };
+  if (/^eyJ/.test(SUPABASE_KEY)) h['Authorization'] = 'Bearer ' + SUPABASE_KEY;
+  var ctl = null; try { ctl = new AbortController(); } catch (e) {}
+  var tm = setTimeout(function () { try { ctl && ctl.abort(); } catch (e) {} }, 30000);
+  fetch(SUPABASE_URL + '/functions/v1/freight', { method: 'POST', headers: h, cache: 'no-store', signal: ctl ? ctl.signal : undefined,
+    body: JSON.stringify({ employeeId: u.employeeId, token: u.token, consist: true, trainNo: no, ops_dd: dk.replace(/-/g, '') }) })
+  .then(function (r) { return r.json(); })
+  .then(function (j) {
+    clearTimeout(tm); if (my !== seq) return;
+    if (!j || !j.success) { body.innerHTML = '<div class="cs-msg err">' + E((j && j.message) || '열차조성을 가져오지 못했어요.') + '</div>'; try { if (window.rsErrSend) rsErrSend({ kind: 'js', msg: '열차조성 조회 실패: ' + String((j && (j.code || j.message)) || '?').slice(0, 80), src: 'consist', info: { train: no, day: dk, detail: j && j.detail } }); } catch (e) {} return; }
+    var cols = j.columns || [], rows = j.rows || [];
+    if (!rows.length) { body.innerHTML = '<div class="cs-msg">' + E(j.alert || j.noData || '이 날짜에 조성 기록이 없어요.') + '</div>'; return; }
+    var n = 0; rows.forEach(function (r) { n = Math.max(n, r.length); });
+    var head = cols.length ? cols : []; while (head.length < n) head.push('');
+    body.innerHTML = '<table><thead><tr>' + head.map(function (c) { return '<th>' + E(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr>' + head.map(function (_, i) { return '<td>' + E(r[i]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    p.querySelector('#cs-sub').textContent = dk.replace(/^\d{4}-/, '').replace('-', '.') + ' · ' + rows.length + '줄 · logis ' + (j.menu || '열차조성') + (j.cached ? ' · 3분 내 저장본' : '');
+  })
+  .catch(function () { clearTimeout(tm); if (my !== seq) return; body.innerHTML = '<div class="cs-msg err">서버에 연결하지 못했어요. 잠시 뒤 다시 조회해 주세요.</div>'; });
+}
+window.passConsist = function () {
+  var d = window.passPopData || {};
+  if (!d.train) { showToast('열차번호를 알 수 없어요.'); return; }
+  if (!freightNo(d.train)) { showToast('열차조성은 화물열차만 조회돼요.'); return; }
+  var t = todayKST(), dk = /^\d{4}-\d{2}-\d{2}$/.test(String(d.date || '')) ? String(d.date) : getDateKey(t.y, t.m, t.d);
+  load(String(d.train).toUpperCase(), dk);
+};
+sync();
 })();
 </script>
 </body>
