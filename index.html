@@ -2648,7 +2648,8 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
     <button type="button" class="menu-btn" data-tab="conv" onclick="openFoodMap()"><img class="menu-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="맛집지도" alt="" aria-hidden="true" decoding="async"><span>맛집지도</span></button>
     <button type="button" class="menu-btn" data-tab="conv" onclick="showBriefing(true)"><img class="menu-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="오늘의브리핑" alt="" aria-hidden="true" decoding="async"><span>브리핑</span></button>
     <button type="button" class="menu-btn" data-tab="conv" onclick="openHallOfFame()"><img class="menu-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="명예의전당" alt="" aria-hidden="true" decoding="async"><span>명예의 전당</span></button>
-    <button type="button" class="menu-btn menu-dev" data-tab="conv" onclick="openMiniGame()"><img class="menu-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="미니게임" alt="" aria-hidden="true" decoding="async"><span><b class="menu-one-line">미니게임</b><small class="dev-badge">개발 중</small></span></button>
+    <button type="button" class="menu-btn" data-tab="conv" onclick="openPyInfo()"><img class="menu-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="편승열차조회" alt="" aria-hidden="true" decoding="async"><span>편승열차 정보</span></button>
+    <button type="button" class="menu-btn menu-dev" data-tab="conv" onclick="openMiniGame()" hidden style="display:none" aria-hidden="true"><img class="menu-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="미니게임" alt="" aria-hidden="true" decoding="async"><span><b class="menu-one-line">미니게임</b><small class="dev-badge">개발 중</small></span></button>
     <button type="button" class="menu-btn" data-tab="my" onclick="mmOpenMy('profile')"><img class="menu-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="마이페이지" alt="" aria-hidden="true" decoding="async"><span>내 정보</span></button>
     <button type="button" class="menu-btn" data-tab="my" onclick="mmOpenMy('join')"><img class="menu-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="입사직급" alt="" aria-hidden="true" decoding="async"><span>입사·직급·조</span></button>
     <button type="button" class="menu-btn" data-tab="my" onclick="mmOpenMy('swaps')"><img class="menu-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="근무교환내역" alt="" aria-hidden="true" decoding="async"><span>근무교환 내역</span></button>
@@ -40062,6 +40063,72 @@ setTimeout(pyUpload, 9000); setTimeout(pyUpload, 40000);
 setInterval(function () { if (!document.hidden) pyUpload(); }, 15 * 60000);
 document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(pyUpload, 4000); });
 })();
+})();
+</script>
+<div id="pyi-panel" class="dia-modal" onclick="if(event.target===this)closePyInfo()">
+  <div class="dia-dialog" style="max-width:520px;width:calc(100vw - 24px);max-height:86vh;display:flex;flex-direction:column">
+    <div class="dia-dialog-title ico-title"><img class="title-ico" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="편승열차조회" alt="" aria-hidden="true">편승열차 정보</div>
+    <div id="pyi-sub" class="pyi-sub"></div>
+    <div id="pyi-list" class="pyi-list"></div>
+    <button type="button" class="dia-text-btn" onclick="closePyInfo()">닫기</button>
+  </div>
+</div>
+<style id="pyi-css">/* PY-INFO-001: 편의 › 편승열차 정보 — 오늘 다이아의 편승 */
+#pyi-panel .pyi-sub{font-size:13px;font-weight:700;color:#667085;margin:-4px 2px 10px}
+#pyi-panel .pyi-list{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+#pyi-panel .pyi-c{border:1px solid #e3e8ef;border-radius:16px;padding:12px 14px;background:#fff;display:flex;flex-direction:column;gap:8px}
+#pyi-panel .pyi-c.past{opacity:.55}
+#pyi-panel .pyi-top{display:flex;align-items:center;gap:8px}
+#pyi-panel .pyi-tm{font-size:22px;font-weight:900;color:#13294b;font-variant-numeric:tabular-nums}
+#pyi-panel .pyi-tm small{font-size:14px;font-weight:800;color:#667085;margin-left:4px}
+#pyi-panel .pyi-st{margin-left:auto;font-size:12px;font-weight:800;padding:4px 9px;border-radius:999px;background:#eef3fb;color:#1d4fae;white-space:nowrap}
+#pyi-panel .pyi-st.soon{background:#fff1e6;color:#c2410c}
+#pyi-panel .pyi-st.done{background:#f2f4f7;color:#667085}
+#pyi-panel .pyi-rt{font-size:17px;font-weight:800;color:#25324a;word-break:keep-all}
+#pyi-panel .pyi-rt i{font-style:normal;color:#98a2b3;margin:0 6px}
+#pyi-panel .pyi-mt{display:flex;flex-wrap:wrap;gap:6px}
+#pyi-panel .pyi-mt span{font-size:12px;font-weight:800;padding:3px 9px;border-radius:999px;background:#f1f5fb;color:#1d3557}
+#pyi-panel .pyi-go{height:42px;border:0;border-radius:12px;background:#2f6fd6;color:#fff;font:inherit;font-size:14px;font-weight:800;cursor:pointer}
+#pyi-panel .pyi-none{padding:26px 14px;text-align:center;color:#475467;font-size:14px;line-height:1.6;border:1px dashed #d0d5dd;border-radius:16px}
+html.ui-dark #pyi-panel .pyi-c,html.wbg-on.wbg-night #pyi-panel .pyi-c{background:#1b2433;border-color:#2f3744}
+html.ui-dark #pyi-panel .pyi-tm,html.ui-dark #pyi-panel .pyi-rt,html.wbg-on.wbg-night #pyi-panel .pyi-tm,html.wbg-on.wbg-night #pyi-panel .pyi-rt{color:#e8edf5}
+html.ui-dark #pyi-panel .pyi-mt span,html.wbg-on.wbg-night #pyi-panel .pyi-mt span{background:#243049;color:#dbe6f7}
+html.ui-dark #pyi-panel .pyi-st,html.wbg-on.wbg-night #pyi-panel .pyi-st{background:#243a63;color:#cfe0ff}
+html.ui-dark #pyi-panel .pyi-st.soon,html.wbg-on.wbg-night #pyi-panel .pyi-st.soon{background:#4a2a12;color:#ffc59a}
+html.ui-dark #pyi-panel .pyi-st.done,html.wbg-on.wbg-night #pyi-panel .pyi-st.done{background:#2a3140;color:#a9b4c6}
+html.ui-dark #pyi-panel .pyi-none,html.wbg-on.wbg-night #pyi-panel .pyi-none{color:#b6c1d3;border-color:#3a4458}
+html.ui-dark #pyi-panel .pyi-sub,html.wbg-on.wbg-night #pyi-panel .pyi-sub{color:#a9b4c6}
+</style>
+<script id="pyi-js">/* PY-INFO-001: 편의 › 편승열차 정보 — 오늘 다이아에 편승이 있으면 시각 · 구간 · 열차를 보여 주고 '실시간 보기'로 편승 전광판(pySheetOpen)을 엶 */
+(function () {
+function $p(id) { return document.getElementById(id); }
+function E(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function draw() {
+  var L = $p('pyi-list'), sub = $p('pyi-sub'); if (!L) return;
+  var t = todayKST(), dk = getDateKey(t.y, t.m, t.d), W = '일월화수목금토'.charAt(new Date(Date.UTC(t.y, t.m, t.d)).getUTCDay());
+  var segs = [], ok = true; try { ok = typeof snapshotUsable !== 'function' || snapshotUsable(); segs = pyTodaySegs() || []; } catch (e) { segs = []; }
+  segs = segs.slice().sort(function (a, b) { return a.depAt - b.depAt; });
+  var dias = []; segs.forEach(function (x) { if (x.dia && dias.indexOf(x.dia) < 0) dias.push(x.dia); });
+  if (!dias.length) { try { var mb = findMyMember(); var d = mb && snapDayWithAuto(dk, mb, (snapshot.raw && snapshot.raw.dia) || [], snapshot.ovMap); if (d && d.dia) dias.push(String(d.dia)); } catch (e) {} }
+  if (sub) sub.textContent = (t.m + 1) + '월 ' + t.d + '일 (' + W + ')' + (dias.length ? ' · 오늘 다이아 ' + dias.join(', ') : '');
+  if (!ok) { L.innerHTML = '<div class="pyi-none">근무표를 아직 불러오지 못했어요.<br>잠시 뒤 다시 열어 주세요.</div>'; return; }
+  if (!segs.length) { L.innerHTML = '<div class="pyi-none">오늘 다이아에 편승이 없어요.</div>'; return; }
+  var now = Date.now();
+  window.__pyiSegs = segs;
+  L.innerHTML = segs.map(function (s, i) {
+    var left = Math.round((s.depAt - now) / 60000), past = s.arrAt ? now > s.arrAt : now > s.depAt + 60 * 60000;
+    var st = past ? '<span class="pyi-st done">끝남</span>' : (left > 60 ? '<span class="pyi-st">' + Math.floor(left / 60) + '시간 ' + (left % 60) + '분 뒤</span>' : (left > 0 ? '<span class="pyi-st soon">' + left + '분 뒤</span>' : '<span class="pyi-st soon">편승 중</span>'));
+    var tr = (!s.train || s.train === 'K') ? '전철' : (s.train + '열차');
+    var yest = s.key && s.key !== dk;
+    return '<div class="pyi-c' + (past ? ' past' : '') + '"><div class="pyi-top"><span class="pyi-tm">' + E(s.dep) + (s.arr ? '<small>→ ' + E(s.arr) + '</small>' : '') + '</span>' + st + '</div>' +
+      '<div class="pyi-rt">' + E(s.from) + '<i>→</i>' + E(s.to) + '</div>' +
+      '<div class="pyi-mt"><span>' + E(tr) + '</span>' + (s.dia ? '<span>다이아 ' + E(s.dia) + (yest ? ' (전날 야간)' : '') + '</span>' : '') + '</div>' +
+      (past ? '' : '<button type="button" class="pyi-go" onclick="pyInfoLive(' + i + ')">실시간 보기</button>') + '</div>';
+  }).join('');
+}
+window.openPyInfo = function () { var p = $p('pyi-panel'); if (!p) return; draw(); p.classList.add('active'); };
+window.closePyInfo = function () { var p = $p('pyi-panel'); if (p) p.classList.remove('active'); };
+window.pyInfoLive = function (i) { var s = (window.__pyiSegs || [])[i]; if (!s) return; closePyInfo(); try { pySheetOpen(s); } catch (e) { showToast('편승 안내를 열지 못했어요.'); } };
 })();
 </script>
 <script id="diag-copy-js">/* DIAG-COPY-001: 알림 설정마다 '진단 내용 복사' — 원인 찾기용. 사번 · 이름 · 토큰 · 푸시 주소(endpoint)는 넣지 않음 */
