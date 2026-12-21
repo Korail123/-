@@ -15011,6 +15011,7 @@ var old = document.getElementById('admin-code-sec');
 if (!(r && r.success)) return;   /* 연결 실패 · 잠깐 오류면 그대로 둠 (열려 있는 발급 팝업이 사라지지 않게) */
 document.documentElement.classList.toggle('rs-admin', !!r.isAdmin);   /* DIAG-ADMIN-001: '진단 내용 복사'는 관리자만 */
 if (!r.isAdmin) { if (old) old.remove(); var op = document.getElementById('admin-code-pop'); if (op) op.remove(); return; }
+try { if (r.isAdmin === true) rsAdminWelcome(u.employeeId); } catch (e) {}   /* ADMIN-WELCOME-001: 방금 받은 서버 응답이 관리자일 때만 · 기기마다 한 번 */
 if (old) return;
 var host = document.getElementById('settings-section'); if (!host) return;
 /* 사용자 요청: 환경설정 '카테고리'로 · 관리자만 · 제목 '인증코드 발급' · 문구는 짧게 */
@@ -39839,6 +39840,54 @@ html.ui-dark:not(#pyz1):not(#pyz2):not(#pyz3):not(#pyz4):not(#pyz5):not(#pyz6):n
 html.ui-dark:not(#pyz1):not(#pyz2):not(#pyz3):not(#pyz4):not(#pyz5):not(#pyz6):not(#pyz7):not(#pyz8) body #py-sheet .py-btns button,html.wbg-on.wbg-night:not(#pyz1):not(#pyz2):not(#pyz3):not(#pyz4):not(#pyz5):not(#pyz6):not(#pyz7):not(#pyz8) body #py-sheet .py-btns button{background:#24304a!important;color:#eef2fa!important;-webkit-text-fill-color:#eef2fa!important}
 html.ui-dark:not(#pyz1):not(#pyz2):not(#pyz3):not(#pyz4):not(#pyz5):not(#pyz6):not(#pyz7):not(#pyz8) body #py-sheet .py-btns button.pri,html.wbg-on.wbg-night:not(#pyz1):not(#pyz2):not(#pyz3):not(#pyz4):not(#pyz5):not(#pyz6):not(#pyz7):not(#pyz8) body #py-sheet .py-btns button.pri{background:#3b82f6!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
 </style>
+<style id="admin-welcome-css">
+#adm-wel{position:fixed;inset:0;z-index:12000;display:flex;align-items:center;justify-content:center;background:rgba(5,10,20,.55);animation:admF .3s ease both}
+#adm-wel .aw-scene{position:relative;width:min(320px,86vw);height:330px}
+#adm-wel .aw-rail{position:absolute;left:-20vw;right:-20vw;bottom:8px;height:4px;border-radius:2px;background:#9aa6b8;box-shadow:0 7px 0 -1px rgba(154,166,184,.45)}
+#adm-wel .aw-train{position:absolute;bottom:14px;left:calc(50% - 75px);width:150px;height:42px;border-radius:8px 30px 6px 6px;background:#2f6fd6;animation:admT 1.3s cubic-bezier(.22,1,.36,1) both}
+#adm-wel .aw-train i{position:absolute;top:8px;width:18px;height:13px;border-radius:3px;background:#d8e8ff}
+#adm-wel .aw-train b{position:absolute;bottom:-5px;width:12px;height:12px;border-radius:50%;background:#253047}
+#adm-wel .aw-train u{position:absolute;left:0;right:0;bottom:9px;height:4px;background:#ffd166;text-decoration:none}
+#adm-wel .aw-card{position:absolute;left:0;right:0;bottom:78px;background:#fff;color:#13294b;border-radius:20px;padding:22px 18px 16px;text-align:center;box-shadow:0 12px 34px rgba(0,0,0,.28);animation:admC .6s 1s cubic-bezier(.22,1.35,.36,1) both}
+#adm-wel .aw-ic{width:54px;height:54px;margin:-50px auto 8px;border-radius:16px;background:#2f6fd6;display:flex;align-items:center;justify-content:center;font-size:28px;box-shadow:0 6px 16px rgba(47,111,214,.4)}
+#adm-wel .aw-t{font-size:20px;font-weight:800}
+#adm-wel .aw-n{font-size:15px;font-weight:700;color:#2f6fd6;margin-top:4px}
+#adm-wel .aw-s{font-size:13.5px;color:#55627a;margin-top:8px;line-height:1.5;word-break:keep-all}
+#adm-wel .aw-b{margin-top:14px;width:100%;border:0;border-radius:12px;padding:12px;background:#2f6fd6;color:#fff;font-size:15px;font-weight:800}
+html.ui-dark #adm-wel .aw-card{background:#17233a;color:#eef2f8}html.ui-dark #adm-wel .aw-s{color:#a9b6c8}html.ui-dark #adm-wel .aw-n{color:#8db8ff}
+#adm-wel.out{animation:admO .25s ease both}
+@keyframes admF{from{opacity:0}to{opacity:1}}
+@keyframes admO{to{opacity:0}}
+@keyframes admT{from{transform:translateX(-110vw)}to{transform:none}}
+@keyframes admC{from{transform:translateY(60px) scale(.6);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#adm-wel,#adm-wel *{animation:none!important}}
+</style>
+<script id="admin-welcome-js">
+/* ADMIN-WELCOME-001: 관리자로 선정되면 첫 로그인 때 '열차 도착' 축하 창 한 번 (표시용 표시만 기기에 저장 · 권한은 서버가 매번 확인) */
+(function () {
+var seen = {};
+window.rsAdminWelcome = function (emp) {
+  if (!emp || window.RS_DEMO || window.rsBgMode || document.hidden || seen[emp] || document.getElementById('adm-wel')) return;   /* Fable F-01: 안 보이는 감시 화면·뒤에 있을 때는 다음 확인으로 미룸 */
+  var k = 'rsAdminWelcome_' + emp;
+  try { if (localStorage.getItem(k)) return; } catch (e) {}
+  seen[emp] = true;
+  try { localStorage.setItem(k, String(Date.now())); } catch (e) {}
+  var u = {}; try { u = getCurrentUser() || {}; } catch (e) {}
+  var w = document.createElement('div'); w.id = 'adm-wel'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', '관리자 선정 안내');
+  w.innerHTML = '<div class="aw-scene"><div class="aw-card"><div class="aw-ic" aria-hidden="true">🛡️</div><div class="aw-t">관리자로 선정되었어요</div><div class="aw-n"></div><div class="aw-s">축하해요! 환경설정 맨 아래에 관리자 메뉴가 생겼어요.<br>새 기기에서는 로그인 확인이 조금 더 엄격해져요.</div><button type="button" class="aw-b">확인</button></div><div class="aw-rail"></div><div class="aw-train" aria-hidden="true"><u></u><i style="left:16px"></i><i style="left:42px"></i><i style="left:68px"></i><i style="left:100px;width:26px;border-radius:3px 12px 3px 3px"></i><b style="left:18px"></b><b style="left:44px"></b><b style="left:94px"></b><b style="left:120px"></b></div></div>';
+  w.querySelector('.aw-n').textContent = (u.employeeId === emp && u.name) ? u.name + '님' : '';
+  var ready = false, prev = document.activeElement, rm = false; try { rm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  function close() { if (!w.parentNode || w.classList.contains('out')) return; w.classList.add('out'); document.removeEventListener('keydown', key, true); window.__admWelClose = null; setTimeout(function () { if (w.parentNode) w.parentNode.removeChild(w); try { if (prev && prev.focus) prev.focus({ preventScroll: true }); } catch (e) {} }, 260); }
+  function key(e) { if (!ready) { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') e.preventDefault(); return; } if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'Tab') { e.preventDefault(); w.querySelector('.aw-b').focus(); } }
+  w.querySelector('.aw-b').addEventListener('click', function () { if (ready) close(); });
+  w.addEventListener('click', function (e) { if (e.target === w && ready) close(); });   /* Fable R-02: 카드가 다 보이기 전엔 안 닫힘 */
+  document.addEventListener('keydown', key, true);   /* Fable R-03: Esc로 닫기 · 포커스는 창 안에 */
+  window.__admWelClose = close;
+  document.body.appendChild(w);
+  setTimeout(function () { ready = true; try { w.querySelector('.aw-b').focus({ preventScroll: true }); } catch (e) {} }, rm ? 0 : 1600);
+};
+})();
+</script>
 <div id="py-sheet" aria-hidden="true"><div class="py-bg" onclick="pySheetCloseSoft()"></div><div class="py-box" role="dialog" aria-label="편승 안내"><div class="py-grab"></div><div id="py-body"></div></div></div>
 <script id="pyeon-sheet-js">/* PYEON-SHEET-001: XROIS 다이아(또는 저장 행로표)의 '편승' 구간 — 출발 60분 전 ~ 20분 뒤에 앱을 열면 시트로 가장 빠른 열차 안내
    전철(K): 기존 subway 서버 기능으로 출발역→도착역 실시간 · 번호 열차(KTX · 일반 · 화물): 다이아 시각 + 열차운행정보 바로가기 */
@@ -40152,6 +40201,7 @@ window.pyTick = tick;
 /* PYEON-PUSH-001: 편승 푸시를 누르면(?py=1 또는 열려 있는 앱으로 메시지) 이미 본 편승이어도 시트를 다시 보여 줌 */
 if (/[?&]py=1(&|$)/.test(location.search)) { window.__pyForce = true; try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])py=1(&|$)/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) {} }
 try { navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.type === 'rs-py') { window.__pyForce = true; setTimeout(tick, 800); } }); } catch (e) {}
+try { var obA = closeTopOverlayForBack; closeTopOverlayForBack = function () { if (window.__admWelClose) { window.__admWelClose(); return true; } return obA.apply(this, arguments); }; } catch (e) {}   /* ADMIN-WELCOME-001: 뒤로가기로 관리자 축하창 닫기 */
 try { var ob = closeTopOverlayForBack; closeTopOverlayForBack = function () { var el = $p('py-sheet'); if (el && el.classList.contains('on')) { pySheetCloseSoft(); return true; } return ob.apply(this, arguments); }; } catch (e) {}   /* 뒤로가기로 닫힘 */
 })();
 </script>
