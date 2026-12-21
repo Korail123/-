@@ -7543,7 +7543,7 @@ var FAV_ITEMS = [
 { g: '메인화면', k: 'pattern', label: '근무패턴', icon: '근무패턴', sec: 'pattern-section', fn: function () { openPattern(); } },
 { g: '메인화면', k: 'vacation', label: '휴가관리', icon: '휴가관리', sec: 'vacation-management-section', fn: function () { openVacation(); } },
 { g: '메인화면', k: 'quiz', label: '철도 퀴즈', short: '퀴즈', icon: '철도퀴즈', fn: function () { openRailQuiz(); } },   /* RAIL-QUIZ-001 */
-{ g: '메인화면', k: 'liar', label: '라이어게임', short: '라이어', icon: '라이어게임', fn: function () { openLiarGame(); } },   /* LIAR-GAME-001 */
+{ g: '메인화면', k: 'liar', label: '라이어게임', short: '라이어', icon: '라이어게임', hide: 1, fn: function () { openLiarGame(); } },   /* MG-HIDE-001: 게임은 화면에서 숨김 (즐겨찾기 목록 · 하단 고정메뉴에도 안 나옴) */   /* LIAR-GAME-001 */
 { g: '메인화면', k: 'hof', label: '명예의 전당', short: '명예의 전당', icon: '명예의전당', fn: function () { openHallOfFame(); } },   /* HOF-001 */
 { g: '메인화면', k: 'crewboard', label: '승무근무표 현황', short: '승무현황', icon: '승무근무표', sec: 'crewboard-section', fn: function () { openCrewBoard(); } },
 { g: '메인화면', k: 'stats', label: '내 근무 통계', short: '근무통계', icon: '근무통계', sec: 'stats-section', fn: function () { openStats(); } },
@@ -7572,7 +7572,7 @@ var FAV_MAX = 6;
 var favTemp = [];
 var favRenderedKey = null;
 function favKey() { return 'favMenu_' + ((getCurrentUser() || {}).employeeId || ''); }
-function favItem(k) { for (var i = 0; i < FAV_ITEMS.length; i++) if (FAV_ITEMS[i].k === k) return FAV_ITEMS[i]; return null; }
+function favItem(k) { for (var i = 0; i < FAV_ITEMS.length; i++) if (FAV_ITEMS[i].k === k) return FAV_ITEMS[i].hide ? null : FAV_ITEMS[i]; return null; }
 function favClean(arr) {
 var out = [];
 (arr || []).forEach(function (k) { if (favItem(k) && out.indexOf(k) < 0 && out.length < FAV_MAX) out.push(k); });
@@ -7630,6 +7630,7 @@ function favRenderList() {
 var box = $('fav-list');
 var html = '', grp = '';
 FAV_ITEMS.forEach(function (it) {
+if (it.hide) return;
 if (it.g !== grp) { grp = it.g; html += '<div class="fav-group">' + grp + '</div>'; }
 var on = favTemp.indexOf(it.k) >= 0;
 var full = !on && favTemp.length >= FAV_MAX;
