@@ -39692,6 +39692,22 @@ if (R && typeof authgRefreshSet === 'function') authgRefreshSet(u.employeeId, R,
 })();
 </script>
 <style id="pyeon-sheet-css">/* PYEON-SHEET-001: 편승 알림 시트 (후보 ②) */
+#py-bar{position:fixed;left:50%;transform:translateX(-50%);width:calc(100% - 16px);max-width:624px;z-index:89;bottom:0;margin-bottom:6px;padding:5px 14px 9px;border-radius:16px;background:#fff;border:1px solid #dfe5ee;box-shadow:0 4px 18px rgba(16,24,40,.14);cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .15s ease}   /* PY-BAR-001 */
+#py-bar[hidden]{display:none!important}
+#py-bar .pyb-grab{width:34px;height:4px;border-radius:2px;background:#c7cfdb;margin:0 auto 6px}
+#py-bar .pyb-row{display:flex;align-items:center;gap:8px;min-width:0}
+#py-bar .pyb-ic{flex:none;width:20px;height:20px;border-radius:6px;background:#2f6fd6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='3' width='14' height='13' rx='3'/%3E%3Cpath d='M5 10h14M8 19l-2 2M16 19l2 2M9 13h.01M15 13h.01'/%3E%3C/svg%3E") center/15px no-repeat}
+#py-bar .pyb-tx{flex:1;min-width:0;font-size:14.5px;font-weight:800;color:#13294b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#py-bar .pyb-ch{flex:none;font-size:12px;font-weight:800;padding:3px 9px;border-radius:999px;background:#e6efff;color:#1d4fae;white-space:nowrap}
+#py-bar.soon .pyb-ch{background:#fff1e6;color:#c2410c}
+#py-bar.min{left:auto;right:10px;transform:none;width:auto;padding:5px 10px 6px;border-radius:12px}
+#py-bar.min .pyb-tx{display:none}
+#py-bar.min .pyb-grab{margin-bottom:4px;width:24px}
+html.ui-dark #py-bar,html.wbg-on.wbg-night #py-bar{background:#1b2433;border-color:#2f3744;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+html.ui-dark #py-bar .pyb-tx,html.wbg-on.wbg-night #py-bar .pyb-tx{color:#e8edf5}
+html.ui-dark #py-bar .pyb-grab,html.wbg-on.wbg-night #py-bar .pyb-grab{background:#4a5568}
+html.ui-dark #py-bar .pyb-ch,html.wbg-on.wbg-night #py-bar .pyb-ch{background:#243a63;color:#cfe0ff}
+html.ui-dark #py-bar.soon .pyb-ch,html.wbg-on.wbg-night #py-bar.soon .pyb-ch{background:#4a2a12;color:#ffc59a}
 #py-sheet{position:fixed;inset:0;z-index:11500;display:none}
 #py-sheet.on{display:block}
 #py-sheet .py-bg{position:absolute;inset:0;background:rgba(5,10,20,.55)}
@@ -39941,21 +39957,65 @@ cur = s; $p('py-body').innerHTML = ''; el.classList.add('on'); el.setAttribute('
 shownSet(s.id); load(s);
 clearInterval(timer); timer = setInterval(function () { if (!el.classList.contains('on') || document.hidden) return; if (Date.now() > s.depAt + POST * 60000) { pySheetClose(); return; } load(s); }, 120000);   /* 지하철 조회 한도 아끼려고 2분마다 */
 };
-window.pySheetClose = function () { var el = $p('py-sheet'); if (el) { el.classList.remove('on'); el.setAttribute('aria-hidden', 'true'); } clearInterval(timer); cur = null; };
+window.pySheetClose = function () { var el = $p('py-sheet'); if (el) { el.classList.remove('on'); el.setAttribute('aria-hidden', 'true'); } clearInterval(timer); cur = null; try { pyBarPlace(); } catch (e) {} };
 window.pySheetRefresh = function () { if (cur) load(cur); };
 window.pySheetTrain = function () { var s = cur; pySheetClose(); try { openTrainQuery(); var i = $p('tq-in'); if (i && s) { i.value = s.train; if (typeof trainQueryInput === 'function') trainQueryInput(); } } catch (e) {} };
 function tick() {
 try {
 if (document.hidden || window.rsBgMode || busy) return;
-var u = getCurrentUser(); if (!u || !u.token) return;
-try { if (!pyCfg().on) return; } catch (e) {}
+var u = getCurrentUser(); if (!u || !u.token) { pyBarSet(null); return; }
+try { if (!pyCfg().on) { pyBarSet(null); return; } } catch (e) {}
 var el = $p('py-sheet'); if (!el || el.classList.contains('on')) return;
 var ob = $p('onb-pop'); if (ob && getComputedStyle(ob).display !== 'none' && ob.offsetParent !== null) return;   /* 시작하기 팝업이 떠 있으면 기다림 */
-var s = due(); if (!s || (shownGet()[s.id] && !window.__pyForce)) return;
-window.__pyForce = false;
-pySheetOpen(s);
+var s = due();
+if (window.__pyForce && s) { window.__pyForce = false; pyBarSet(null); pySheetOpen(s); return; }   /* 푸시를 눌러 들어오면 전광판을 바로 엶 */
+pyBarSet(s);                                                                                    /* PY-BAR-001: 평소엔 하단 바만 살짝 (1시간 전 ~ 30분 뒤) */
 } catch (e) {}
 }
+/* PY-BAR-001 (사용자 선택 1번 '슬림 한 줄'): 하단 메뉴 바로 위 한 줄 바 · 누르거나 위로 끌면 편승 전광판 · 아래로 내리면 작은 손잡이로 접힘 */
+var bar = null, barSeg = null, barT = null;
+function minKey(id) { return 'rsPyBarMin_' + id; }
+function barEl() {
+  if (bar) return bar;
+  bar = document.createElement('div'); bar.id = 'py-bar'; bar.setAttribute('role', 'button'); bar.setAttribute('tabindex', '0'); bar.hidden = true;
+  bar.innerHTML = '<div class="pyb-grab"></div><div class="pyb-row"><span class="pyb-ic" aria-hidden="true"></span><span class="pyb-tx"></span><span class="pyb-ch"></span></div>';
+  document.body.appendChild(bar);
+  var y0 = null, dy = 0, moved = false;
+  function open() { if (!barSeg) return; if (bar.classList.contains('min')) { setMin(false); return; } pySheetOpen(barSeg); place(); }
+  bar.addEventListener('click', function () { if (moved) { moved = false; return; } open(); });
+  bar.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+  bar.addEventListener('pointerdown', function (e) { y0 = e.clientY; dy = 0; moved = false; try { bar.setPointerCapture(e.pointerId); } catch (x) {} });
+  bar.addEventListener('pointermove', function (e) { if (y0 == null) return; dy = e.clientY - y0; if (Math.abs(dy) > 6) { moved = true; bar.style.transform = 'translateY(' + Math.max(-40, Math.min(40, dy)) + 'px)'; } });
+  function up() { if (y0 == null) return; y0 = null; bar.style.transform = ''; if (!moved) return; if (dy < -24) { if (bar.classList.contains('min')) setMin(false); else { pySheetOpen(barSeg); place(); } } else if (dy > 24) setMin(true); }
+  bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
+  window.addEventListener('resize', place);
+  return bar;
+}
+function setMin(v) { if (!barSeg) return; try { if (v) sessionStorage.setItem(minKey(barSeg.id), '1'); else sessionStorage.removeItem(minKey(barSeg.id)); } catch (e) {} draw(); }
+function place() {
+  if (!bar || bar.hidden) return;
+  var nav = document.getElementById('bottom-nav'), h = 0;
+  try { if (nav && getComputedStyle(nav).display !== 'none' && nav.getClientRects().length) h = Math.max(0, window.innerHeight - nav.getBoundingClientRect().top); } catch (e) {}
+  bar.style.bottom = h ? h + 'px' : 'calc(env(safe-area-inset-bottom, 0px) + 0px)';
+  var sh = $p('py-sheet'); bar.style.visibility = (sh && sh.classList.contains('on')) ? 'hidden' : '';
+}
+function draw() {
+  if (!bar || !barSeg) return;
+  var s = barSeg, now = Date.now(), left = Math.round((s.depAt - now) / 60000);
+  var ch = left > 0 ? left + '분 뒤' : (s.arrAt && now < s.arrAt ? '편승 중' : (left > -1 ? '지금' : (-left) + '분 지남'));
+  var min = false; try { min = sessionStorage.getItem(minKey(s.id)) === '1'; } catch (e) {}
+  bar.classList.toggle('min', min); bar.classList.toggle('soon', left <= 10 && left > -1);
+  bar.querySelector('.pyb-tx').textContent = s.dep + ' ' + s.from + ' → ' + s.to + ((!s.train || s.train === 'K') ? '' : ' · ' + s.train);
+  bar.querySelector('.pyb-ch').textContent = ch;
+  bar.setAttribute('aria-label', '편승 ' + s.dep + ' ' + s.from + '에서 ' + s.to + ', ' + ch + (min ? '. 눌러서 펼치기' : '. 눌러서 편승 안내 보기'));
+  place();
+}
+window.pyBarSet = function (s) {
+  if (!s) { if (bar) bar.hidden = true; barSeg = null; clearInterval(barT); barT = null; return; }
+  barEl(); barSeg = s; bar.hidden = false; draw();
+  if (!barT) barT = setInterval(function () { if (document.hidden) return; if (!barSeg || Date.now() > barSeg.depAt + POST * 60000) { pyBarSet(null); return; } draw(); }, 20000);
+};
+window.pyBarPlace = function () { place(); };
 (function swipe() {   /* 시트를 아래로 밀면 닫힘 */
 var box = null, y0 = 0, dy = 0;
 document.addEventListener('touchstart', function (e) { var b = e.target.closest && e.target.closest('#py-sheet .py-box'), li = e.target.closest && e.target.closest('#py-sheet .pyf-list'); if (!b || b.scrollTop > 0 || (li && li.scrollTop > 0)) { box = null; return; }   /* 목록을 올려 본 상태면 시트 대신 목록이 움직임 */ box = b; y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
