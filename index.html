@@ -19386,7 +19386,7 @@ var w = ['일', '월', '화', '수', '목', '금', '토'][new Date(Date.UTC(+p[0
 return p[0] + '년 ' + parseInt(p[1], 10) + '월 ' + parseInt(p[2], 10) + '일(' + w + ')';
 }
 var NX_LINKED = {
-'6129': [{ train: '3262', label: '팔당 연계' }, { train: '3264', label: '팔당 연계' }]
+'6129': [{ train: '3264', label: '팔당 연계' }]   /* LINK-3264-001 (사용자 요청 2026-12-22): M6129 연계는 3264 열차만 */
 };
 function nxFitRows(root) {
 if (!root) return;
@@ -24999,7 +24999,7 @@ var r = rows[mi[k]], xa = xs[r.from], xb = xs[r.to], dbl = r.kind === '편승';
 var rdI0 = o.length;
 Lh(Math.min(xa, xb), Math.max(xa, xb), y, dbl);
 var lab = dbl ? '(' + (r.train || 'K').replace(/[()]/g, '') + ')' : r.train;
-var rdCx = (opt.cancels && r.train && !dbl) ? !!opt.cancels[String(r.train).toUpperCase()] : false;   /* ROUTE-CANCEL-001 */ if (lab && !rdCx) T((xa + xb) / 2, y - 3.5, lab, 'middle'); if (lab && rdCx) { var rdLw = String(lab).length * 3.9, rdLx = (xa + xb) / 2; o.push('<line x1="' + Math.min(xa, xb) + '" y1="' + y + '" x2="' + Math.max(xa, xb) + '" y2="' + y + '" stroke="#fff" stroke-width="3"/>'); o.push('<line x1="' + Math.min(xa, xb) + '" y1="' + y + '" x2="' + Math.max(xa, xb) + '" y2="' + y + '" stroke="#dc2626" stroke-width="1.4" stroke-dasharray="3 2.5"/>'); T(rdLx, y - 3.5, lab, 'middle', ' fill="#94a3b8"'); o.push('<line x1="' + (rdLx - rdLw / 2 - 1).toFixed(1) + '" y1="' + (y - 5.6).toFixed(1) + '" x2="' + (rdLx + rdLw / 2 + 1).toFixed(1) + '" y2="' + (y - 5.6).toFixed(1) + '" stroke="#dc2626" stroke-width="1.2"/>'); o.push('<rect x="' + (rdLx + rdLw / 2 + 2.5).toFixed(1) + '" y="' + (y - 10.6).toFixed(1) + '" width="25" height="8" rx="4" fill="#dc2626" stroke="none"/>'); T(rdLx + rdLw / 2 + 15, y - 4.7, (typeof opt.cancels[String(r.train).toUpperCase()] === 'string' ? opt.cancels[String(r.train).toUpperCase()] : '열차운휴'), 'middle', ' font-size="5.4" fill="#fff" font-weight="800"'); }
+var rdCxV = (opt.cancels && r.train && !dbl) ? opt.cancels[String(r.train).toUpperCase()] : null, rdCxSoft = typeof rdCxV === 'string' && rdCxV.charAt(0) === '~', rdCx = !!rdCxV && !rdCxSoft;   /* ROUTE-CANCEL-001 · LINK-3264-001: 연계 운휴(~)는 선·글자 그대로 두고 빨간 글씨만 */ if (lab && !rdCx) T((xa + xb) / 2, y - 3.5, lab, 'middle'); if (rdCxSoft) T((xa + xb) / 2, y + 7.2, rdCxV.slice(1), 'middle', ' font-size="5.6" fill="#dc2626" font-weight="800"'); if (lab && rdCx) { var rdLw = String(lab).length * 3.9, rdLx = (xa + xb) / 2; o.push('<line x1="' + Math.min(xa, xb) + '" y1="' + y + '" x2="' + Math.max(xa, xb) + '" y2="' + y + '" stroke="#fff" stroke-width="3"/>'); o.push('<line x1="' + Math.min(xa, xb) + '" y1="' + y + '" x2="' + Math.max(xa, xb) + '" y2="' + y + '" stroke="#dc2626" stroke-width="1.4" stroke-dasharray="3 2.5"/>'); T(rdLx, y - 3.5, lab, 'middle', ' fill="#94a3b8"'); o.push('<line x1="' + (rdLx - rdLw / 2 - 1).toFixed(1) + '" y1="' + (y - 5.6).toFixed(1) + '" x2="' + (rdLx + rdLw / 2 + 1).toFixed(1) + '" y2="' + (y - 5.6).toFixed(1) + '" stroke="#dc2626" stroke-width="1.2"/>'); o.push('<rect x="' + (rdLx + rdLw / 2 + 2.5).toFixed(1) + '" y="' + (y - 10.6).toFixed(1) + '" width="25" height="8" rx="4" fill="#dc2626" stroke="none"/>'); T(rdLx + rdLw / 2 + 15, y - 4.7, (typeof opt.cancels[String(r.train).toUpperCase()] === 'string' ? opt.cancels[String(r.train).toUpperCase()] : '열차운휴'), 'middle', ' font-size="5.4" fill="#fff" font-weight="800"'); }
 var rlx = (opt.relay && r.train && !dbl) ? opt.relay[String(r.train).toUpperCase() + '|' + r.from + '|' + r.dep] : null;   /* RELAY-001: 중간출무처럼 그림 안 글자 */
 if (rlx) { var rdir = xa < xb ? 1 : -1, rnear = Math.abs(xb - xa) < 130;
 var rlChip = function (edge, grow, yy, name, col, bg, iconFirst) {   /* RELAY-001-R1: 순환 화살표 + 색 테두리 + 연한 바탕 칩 (grow 1: 오른쪽으로, -1: 왼쪽으로) */
@@ -25260,7 +25260,7 @@ var c = rdCxCache[it.id]; return c ? c.s : '';
 function rdCancelsFor(dk, rows) {
 var out = rdCancelsForDk(dk);
 if (!rows || !rows.length) return out;
-try { rdCxItems(dk, rows).forEach(function (it) { if (rdCxState(it) !== 'cancel') return; if (it.link) { if (!out[it.from]) out[it.from] = '연계운휴'; } else out[it.train] = 1; }); } catch (e) {}
+try { rdCxItems(dk, rows).forEach(function (it) { if (rdCxState(it) !== 'cancel') return; if (it.link) { if (!out[it.from]) out[it.from] = '~' + it.train + ' 열차운휴'; } else out[it.train] = 1;   /* LINK-3264-001: 연계 운휴는 '~' 표시 = 점선 없이 글씨만 */ }); } catch (e) {}
 return out;
 }
 function rdCancelFetch(dk, rows, done) {
