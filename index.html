@@ -13883,7 +13883,7 @@ function matesXrNight(r) { var a = rpMin(r && r.start), z = rpMin(r && r.end); r
 function matesXrHits(k, board) {   /* 그 날 그 열차를 맡은 XROIS 근무자 (야간 뒷열차는 다음 날 · 연계 열차 포함) */
 var out = [], q = MT.q;
 function eq(t) { return matesTrainEq(t, q); }
-function linked(list) { return list.some(function (t) { return ((typeof NX_LINKED === 'object' && NX_LINKED[String(t).replace(/[^0-9]/g, '')]) || []).some(function (l) { return eq(l.train); }); }); }
+function linked(list) { return list.some(function (t) { return ((typeof nxLinksFor === 'function' && nxLinksFor(t, list)) || []).some(function (l) { return eq(l.train); }); }); }
 function add(r, prev, link) {
 cbNames(r).forEach(function (c) {
 c = String(c || '').trim(); if (!c || out.some(function (z) { return z.name === c && z.dia === String(r.dia || ''); })) return;
@@ -14001,7 +14001,7 @@ try { if (dia && typeof rpDayGet === 'function') { var dp9 = rpDayGet(k, dia); i
 }
 var night = code === '야', nextT = night ? matesSplit(slot[1]).concat(matesSplit(slot[2])) : [];
 var runT = trains.filter(function (x) { return nextT.indexOf(x) < 0; });   /* 야간 뒷열차를 뺀 나머지는 그 날 (짐작해서 옮기지 않음) */
-function withLinks(list) { var out = list.slice(); list.forEach(function (x) { var lk = (typeof NX_LINKED === 'object') ? NX_LINKED[String(x).replace(/[^0-9]/g, '')] : null; (lk || []).forEach(function (l) { if (out.indexOf(l.train) < 0) out.push(l.train); }); }); return out; }
+function withLinks(list) { var out = list.slice(); list.forEach(function (x) { var lk = (typeof nxLinksFor === 'function') ? nxLinksFor(x, list) : null; (lk || []).forEach(function (l) { if (out.indexOf(l.train) < 0) out.push(l.train); }); }); return out; }
 var start = st ? '' : String(info.start || (meta && meta.start) || '').slice(0, 5), end = st ? '' : String(info.end || (meta && meta.end) || '').slice(0, 5);
 var work = code === '주' || code === '야';
 return { code: code, dia: work ? dia : '', start: start, end: end, trains: work ? trains : [], status: st ? String(info.status || code) : '', manual: !!info.manual,
@@ -19386,8 +19386,18 @@ var w = ['일', '월', '화', '수', '목', '금', '토'][new Date(Date.UTC(+p[0
 return p[0] + '년 ' + parseInt(p[1], 10) + '월 ' + parseInt(p[2], 10) + '일(' + w + ')';
 }
 var NX_LINKED = {
-'6129': [{ train: '3264', label: '팔당 연계' }]   /* LINK-3264-001 (사용자 요청 2026-12-22): M6129 연계는 3264 열차만 */
+'M6129': [{ train: '3264', label: '팔당 연계' }],   /* LINK-3264-001 (사용자 요청 2026-12-22): M6129 연계는 3264 열차만 */
+'L6129': [{ train: '3262', label: '팔당 연계' }],   /* LINK-3262-001 (사용자 요청 2026-12-22): L6129 연계는 3262 열차만 */
+'6129': [{ train: '3262', label: '팔당 연계' }, { train: '3264', label: '팔당 연계' }]   /* 앞글자(L·M) 없이 숫자만 적힌 경우만 둘 다 */
 };
+/* LINK-3262-001: 열차번호(앞글자 포함)로 연계 열차 찾기. 같은 날 L/M이 붙은 6129가 함께 있으면 숫자만 적힌 6129는 건너뜀 */
+function nxLinksFor(t, peers) {
+  var u = String(t == null ? '' : t).toUpperCase().replace(/\s+/g, ''); if (!u) return null;
+  if (Object.prototype.hasOwnProperty.call(NX_LINKED, u) && /^[A-Z]/.test(u)) return NX_LINKED[u];
+  var dg = u.replace(/[^0-9]/g, ''); if (!dg || !Object.prototype.hasOwnProperty.call(NX_LINKED, dg)) return null;
+  if (/^[0-9]/.test(u) && (peers || []).some(function (p) { var q = String(p == null ? '' : p).toUpperCase().replace(/\s+/g, ''); return /^[A-Z]/.test(q) && q.replace(/[^0-9]/g, '') === dg && Object.prototype.hasOwnProperty.call(NX_LINKED, q); })) return null;
+  return NX_LINKED[dg];
+}
 function nxFitRows(root) {
 if (!root) return;
 var rows = root.querySelectorAll('.nx-row1');
@@ -19456,8 +19466,8 @@ if (seen[id]) return;
 seen[id] = true;
 out.push({ id: id, train: trainNo, date: dateKey });
 /* 연계 열차: 이 열차를 타는 사람은 연계 열차의 운휴도 함께 조회 (같은 운행일)
-예) 6129열차 → 팔당 연계 3262 · 3264열차 */
-var links = NX_LINKED[trainNo.replace(/[^0-9]/g, '')];
+예) M6129 → 팔당 연계 3264 · L6129 → 3262 (LINK-3262-001) */
+var links = nxLinksFor(trainNo);   /* LINK-3262-001: M6129 → 3264 · L6129 → 3262 */
 if (links) links.forEach(function (lk) {
 var lid = dateKey + '|' + lk.train;
 if (seen[lid]) return;
@@ -19496,7 +19506,7 @@ more.push({ t: r.train, d: dk }); var dg0 = String(r.train || '').replace(/[^0-9
 });
 (xi.trains || []).forEach(function (x) { var dg0 = String(x || '').replace(/[^0-9]/g, ''); more.push({ t: x, d: rowDate[dg0] || (type === '야' ? followDate : key) }); });
 more.forEach(function (m) {
-var x = m.t, dk = m.d, dg = String(x || '').replace(/[^0-9]/g, ''), lk = NX_LINKED[dg];
+var x = m.t, dk = m.d, lk = nxLinksFor(x, more.map(function (q) { return q.t; }).concat([train1, train2, train3]));
 if (!lk) return;
 lk.forEach(function (l) { var lid = dk + '|' + l.train; if (seen[lid] || !allowedDates[dk]) return; seen[lid] = true; out.push({ id: lid, train: l.train, date: dk, link: l.label, from: String(x).toUpperCase() }); });
 });
@@ -25247,7 +25257,7 @@ var tn = String(r.train || '').toUpperCase().trim(); if (!tn || !/\d/.test(tn)) 
 var date = (next && nk) ? nk : dk;
 var put = function (t, link, from) { var id = date + '|' + t; if (seen[id]) return; seen[id] = 1; out.push({ id: id, train: t, date: date, link: link || '', from: from || '' }); };
 try { if (typeof alertTrainOk !== 'function' || alertTrainOk(tn)) put(tn); } catch (e) { put(tn); }
-var lk = (typeof NX_LINKED === 'object' && NX_LINKED) ? NX_LINKED[tn.replace(/[^0-9]/g, '')] : null;
+var lk = (typeof nxLinksFor === 'function') ? nxLinksFor(tn, (rows || []).map(function (q) { return q && q.train; })) : null;
 (lk || []).forEach(function (l) { put(String(l.train).toUpperCase(), l.label || '연계', tn); });
 });
 return out;
