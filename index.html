@@ -33346,6 +33346,23 @@ return r;
 .tt-sub{font-size:12.5px;color:#7a8696;margin-top:3px;line-height:1.45}
 .tt-body{overflow-y:auto;margin-top:12px;flex:1;min-height:60px}
 .tt-tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+/* TT-SNAKE-001: ㄹ자 노선도 */
+.tt-view{display:flex;gap:4px;background:#eef1f5;border-radius:999px;padding:3px;width:max-content;margin:0 0 8px}
+.tt-view button{border:0;background:transparent;border-radius:999px;padding:5px 14px;font-size:12.5px;font-weight:800;color:#6b7686}
+.tt-view button.on{background:#2f6fd6!important;color:#fff!important;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.tt-view{border:1px solid rgba(127,140,160,.35)}
+html:not(#ttv1):not(#ttv2):not(#ttv3):not(#ttv4):not(#ttv5):not(#ttv6):not(#ttv7):not(#ttv8):not(#ttv9):not(#ttv10):not(#ttv11):not(#ttv12):not(#ttv13):not(#ttv14):not(#ttv15):not(#ttv16):not(#ttv17):not(#ttv18):not(#ttv19):not(#ttv20) body #tt-pop .tt-view button:not(.on){color:#7b8696!important;-webkit-text-fill-color:#7b8696!important;background:transparent!important;box-shadow:none!important}
+html:not(#ttv1):not(#ttv2):not(#ttv3):not(#ttv4):not(#ttv5):not(#ttv6):not(#ttv7):not(#ttv8):not(#ttv9):not(#ttv10):not(#ttv11):not(#ttv12):not(#ttv13):not(#ttv14):not(#ttv15):not(#ttv16):not(#ttv17):not(#ttv18):not(#ttv19):not(#ttv20) body #tt-pop .tt-view button.on{background:#2f6fd6!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+.tt-sn{margin:2px 0 4px}
+.tt-sn{color:inherit}.tt-sn svg{display:block;overflow:visible}
+.tt-sn-n{font-size:13px;font-weight:800;fill:currentColor}
+.tt-sn-n.done{fill-opacity:.5}.tt-sn-n.pass{font-weight:700;font-size:12px}
+.tt-sn-t{font-size:11.5px;font-weight:700;fill:currentColor;fill-opacity:.55;font-variant-numeric:tabular-nums}
+.tt-sn-act,.tt-sn-exp{fill-opacity:1}
+.tt-sn-rail{stroke:currentColor;stroke-opacity:.22}
+.tt-sn-act{fill:#e8770e;font-weight:800}.tt-sn-exp{fill:#2f6fd6;font-weight:800}
+.tt-sn-r{font-size:10px;font-weight:800;fill:#c2560c}
+.tt-sn-cap{font-size:12.5px;font-weight:800;color:#2f6fd6;background:#eaf2ff;border-radius:10px;padding:6px 10px;margin:0 0 6px;word-break:keep-all}
 .tt-tags span{font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:#eef1f5;color:#4a5568}
 .tt-tags span.ok{background:#e6f6ec;color:#17803d}.tt-tags span.no{background:#fdecec;color:#c0392b}
 .tt-grp{margin-bottom:16px}
@@ -33504,6 +33521,8 @@ var dTxt = delay === null ? '' : (delay > 0 ? '+' + delay + '분' : delay < 0 ? 
 var head = '<div class="tt-tags">' + [g.kind, g.updown, g.line].filter(Boolean).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') +
 (g.days ? '<span class="' + (g.runs === true ? 'ok' : g.runs === false ? 'no' : '') + '">' + esc(g.days) + (g.runs === false ? ' · 오늘 운행 안 함' : '') + '</span>' : '') +
 (dTxt ? '<span class="tt-dl">' + esc(dTxt) + '</span>' : '') + '</div>';
+var ttV = ttViewGet();   /* TT-SNAKE-001: 노선도(ㄹ자) · 목록 */
+head += '<div class="tt-view" role="group" aria-label="보기 방식"><button type="button" class="' + (ttV === 'map' ? 'on' : '') + '" aria-pressed="' + (ttV === 'map') + '" onclick="ttSetView(\'map\')">노선도</button><button type="button" class="' + (ttV === 'list' ? 'on' : '') + '" aria-pressed="' + (ttV === 'list') + '" onclick="ttSetView(\'list\')">목록</button></div>';
 var h = '<div class="tt-d">';
 rows.forEach(function (r, i) {
 var done = i <= passed, st = r.st;
@@ -33515,9 +33534,49 @@ if (i === passed && i < n - 1) h += '<div class="tt-now"><span class="tt-now-l">
 });
 h += '</div>';
 var state = !isTd ? '' : passed < 0 ? '<div class="tt-state">출발 전이에요' + (first !== null ? ' · ' + ttHm(first + dl) + ' 출발 예정' : '') + '</div>' : passed >= n - 1 ? '<div class="tt-state">운행을 마쳤어요</div>' : '';
+if (ttV === 'map') { try { var ttPr = document.createElement('div'); ttPr.className = 'tt-row'; ttPr.style.cssText = 'position:absolute;visibility:hidden;left:0;top:0'; ttPr.innerHTML = '<div class="tt-tm"><b>0</b></div><div class="tt-nm"><b>x</b></div>'; b.appendChild(ttPr); var ttCol = { nm: getComputedStyle(ttPr.querySelector('.tt-nm b')).color, tm: getComputedStyle(ttPr.querySelector('.tt-tm b')).color }; b.removeChild(ttPr); h = ttSnake(rows, passed, frac, delay, dl, posStop, dTxt, Math.max(280, (b.clientWidth || 340)), ttCol); } catch (e) {} }   /* 글자색은 목록과 같은 색(테마 따라감) */   /* TT-SNAKE-001: 실패하면 목록 그대로 */
 b.innerHTML = head + state + h + ttSrc(j);
-var nowEl = b.querySelector('.tt-now'); if (nowEl) setTimeout(function () { try { nowEl.scrollIntoView({ block: 'center' }); } catch (e) {} }, 50);
+var nowEl = b.querySelector('.tt-now') || b.querySelector('.tt-sn-now'); if (nowEl) setTimeout(function () { try { nowEl.scrollIntoView({ block: 'center' }); } catch (e) {} }, 50);
 ttTick = setInterval(function () { if (!$('tt-pop').classList.contains('active')) { clearInterval(ttTick); ttTick = null; return; } if (ttLast) ttRender(ttLast.j, ttLast.no, ttLast.day); }, 60000);   /* 1분마다 위치 다시 계산 */
+}
+/* TT-SNAKE-001 (사용자 요청 2026-12-22): 열차시간표를 ㄹ자 노선도로. 한 줄에 3~4역, 줄 끝에서 둥글게 꺾여 다음 줄은 반대 방향 */
+var TT_VIEW = null;
+function ttViewGet() { if (TT_VIEW) return TT_VIEW; try { TT_VIEW = localStorage.getItem('rs_tt_view') === 'list' ? 'list' : 'map'; } catch (e) { TT_VIEW = 'map'; } return TT_VIEW; }
+function ttSetView(v) { TT_VIEW = v === 'list' ? 'list' : 'map'; try { localStorage.setItem('rs_tt_view', TT_VIEW); } catch (e) {} if (ttLast) ttRender(ttLast.j, ttLast.no, ttLast.day); }
+function ttSnake(rows, passed, frac, delay, dl, posStop, dTxt, W, col) {
+  col = col || {}; var cN = /^[#a-z0-9(),.\s%]+$/i.test(col.nm || '') ? col.nm : '', cT = /^[#a-z0-9(),.\s%]+$/i.test(col.tm || '') ? col.tm : '';
+  var n = rows.length; if (n < 2) throw new Error('few');
+  var per = W >= 380 ? 4 : 3, mx = 40, rowH = 92, top = 30, x0 = mx, x1 = W - mx, cnt = Math.ceil(n / per);
+  var P = rows.map(function (r, i) { var row = Math.floor(i / per), k = i % per, rev = row % 2 === 1, span = per > 1 ? (x1 - x0) / (per - 1) : 0; var x = rev ? x1 - k * span : x0 + k * span; return { x: x, y: top + row * rowH, row: row, rev: rev }; });
+  var seg = function (i) { var a = P[i], c = P[i + 1]; if (a.row === c.row) return { d: 'M' + a.x.toFixed(1) + ' ' + a.y + ' L' + c.x.toFixed(1) + ' ' + c.y, a: a, c: c, curve: 0 }; var dir = a.rev ? -1 : 1, bx = a.x + dir * 34; return { d: 'M' + a.x.toFixed(1) + ' ' + a.y + ' C' + bx.toFixed(1) + ' ' + a.y + ' ' + bx.toFixed(1) + ' ' + c.y + ' ' + c.x.toFixed(1) + ' ' + c.y, a: a, c: c, curve: dir, bx: bx }; };
+  var pt = function (s, t) { if (!s.curve) return { x: s.a.x + (s.c.x - s.a.x) * t, y: s.a.y + (s.c.y - s.a.y) * t, ang: s.c.x >= s.a.x ? 0 : 180 }; var u = 1 - t, x = u * u * u * s.a.x + 3 * u * u * t * s.bx + 3 * u * t * t * s.bx + t * t * t * s.c.x, y = u * u * u * s.a.y + 3 * u * u * t * s.a.y + 3 * u * t * t * s.c.y + t * t * t * s.c.y; return { x: x, y: y, ang: s.curve > 0 ? 90 : 90 }; };
+  var BL = '#2f6fd6', GR = '#cfd6e0', o = [];
+  for (var i = 0; i < n - 1; i++) {
+    var s = seg(i);
+    if (i < passed) o.push('<path d="' + s.d + '" fill="none" stroke="' + BL + '" stroke-width="4" stroke-linecap="round"/>');
+    else if (i === passed) { o.push('<path class="tt-sn-rail" d="' + s.d + '" fill="none" stroke="' + GR + '" stroke-width="4" stroke-linecap="round"/>'); o.push('<path d="' + s.d + '" pathLength="1" fill="none" stroke="' + BL + '" stroke-width="4" stroke-linecap="round" stroke-dasharray="' + frac.toFixed(3) + ' 1"/>'); }
+    else o.push('<path class="tt-sn-rail" d="' + s.d + '" fill="none" stroke="' + GR + '" stroke-width="4" stroke-linecap="round"/>');
+  }
+  rows.forEach(function (r, i2) {
+    var p = P[i2], st = r.st, done = i2 <= passed, end = i2 === 0 || i2 === n - 1, pass = /통과/.test(String(st.reason || ''));
+    var rad = end ? 7.5 : pass ? 4.5 : 6;
+    o.push('<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y + '" r="' + rad + '" fill="' + (done ? BL : '#fff') + '" stroke="' + (done ? BL : '#9aa6b8') + '" stroke-width="' + (end ? 3 : 2) + '"/>');
+    if (st.reason && !pass) o.push('<text x="' + p.x.toFixed(1) + '" y="' + (p.y - 12) + '" text-anchor="middle" class="tt-sn-r">' + esc(st.reason) + '</text>');
+    o.push('<text x="' + p.x.toFixed(1) + '" y="' + (p.y + 23) + '" text-anchor="middle" class="tt-sn-n' + (done ? ' done' : '') + (pass ? ' pass' : '') + '">' + esc(st.station) + '</text>');
+    var planTxt = r.plan !== null ? ttHm(r.plan) : '-', sub = '';
+    if (r.act) sub = '<tspan class="tt-sn-act" dx="4">' + esc(passHm(r.act)) + '</tspan>';
+    else if (!done && r.plan !== null && delay !== null && delay !== 0) sub = '<tspan class="tt-sn-exp" dx="4">' + esc(ttHm(r.plan + dl)) + '</tspan>';
+    o.push('<text x="' + p.x.toFixed(1) + '" y="' + (p.y + 39) + '" text-anchor="middle" class="tt-sn-t' + (done ? ' done' : '') + '">' + esc(planTxt) + sub + '</text>');
+  });
+  var now = '';
+  if (passed >= 0 && passed < n - 1) {
+    var sg = seg(passed), q = pt(sg, posStop ? 0 : frac), src = ttLocoSrc(), flip = !sg.curve && sg.c.x < sg.a.x;
+    if (src) o.push('<g class="tt-sn-now" transform="translate(' + q.x.toFixed(1) + ' ' + (q.y - 15).toFixed(1) + ')' + (flip ? ' scale(-1 1)' : '') + '"><image href="' + esc(src) + '" x="-17" y="-9" width="34" height="18"/></g>');
+    else o.push('<circle class="tt-sn-now" cx="' + q.x.toFixed(1) + '" cy="' + q.y.toFixed(1) + '" r="9" fill="' + BL + '" opacity=".25"/>');
+    now = '<div class="tt-sn-cap">지금 · ' + esc(rows[passed].st.station) + ' → ' + esc(rows[passed + 1].st.station) + ' · ' + esc(posStop ? '정차 중' : (dTxt || '운행 중')) + '</div>';
+  }
+  var H = top + (cnt - 1) * rowH + 52;
+  return now + '<div class="tt-sn"' + (cN ? ' style="color:' + cN + '"' : '') + '><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="ㄹ자 노선도 ' + n + '개 역"><g>' + o.join('') + '</g></svg></div>';
 }
 function ttLocoSrc() { try { return (PASS_TRAIN_ART && (PASS_TRAIN_ART.dloco || PASS_TRAIN_ART.eloco)) || ''; } catch (e) { return ''; } }
 function ttSrc(j) { return '<div class="tt-src">시각표: ' + (j && (j.fallback || j.mixed) ? '운행계획(Logis.Korail)' + (j.mixed ? ' · 정차 사유는 공공데이터포털 시간표' : '') : '공공데이터포털 ' + esc((j && j.dataset) || '한국철도공사_화물열차운행 시간표')) + ' · 주황색은 실제 도착 시각, 예상은 계획 시각에 지금 지연을 더한 값이에요.</div>'; }
