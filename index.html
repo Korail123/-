@@ -31318,6 +31318,7 @@ html body #main-container #vacation-section .mp-tabs{margin-top:14px!important}
 .st27-lg b{margin-left:auto;color:#1d2b45;font-size:15px;font-weight:900}
 .st27-sub{display:flex;gap:6px;margin-top:12px;padding-top:10px;border-top:1px dashed #e3e8ef;flex-wrap:wrap}
 .st27-sub span{font-size:11.5px;font-weight:800;color:#4a5872;background:#f3f6fa;border-radius:99px;padding:4px 10px}
+.st27-sub .st27-hw{cursor:pointer}   /* HOLWORK-001 */
 .st27-sub span b{color:#173257}
 .st27-cw,.st27-cg{display:grid;grid-template-columns:repeat(7,1fr)}
 .st27-cw{text-align:center;margin-bottom:4px}
@@ -31377,6 +31378,34 @@ if (typeof rsLabelStyled === 'function' && /^(주|야|비|휴)$/.test(lab)) lab 
 return { g: g, lab: lab.length > 3 ? lab.slice(0, 3) : lab, min: min, rest: rest, restKnown: restKnown, plan: plan };
 }
 var ST27_COL = { day: '#f5a623', night: '#2f6fd6', off: '#2f6fd6', x: '#2f6fd6', rest: '#e5484d', leave: '#e5484d' };   /* 주간·일근 = 노랑 · 야간·비번·가일·박·X = 파랑 · 휴무·휴가 = 빨강 */
+function st27HolWork(y, m, mb) {   /* HOLWORK-001: 이번 달 휴일근무 = 철도비서 근무표의 휴무충당 ∪ XROIS 개인근무명세서 휴일근무시간(hldy>0) · 같은 날은 1번 · 야간 휴무충당 다음 날의 XROIS 기록은 같은 근무로 봄 */
+  var last = new Date(y, m + 1, 0).getDate(), rs = {}, xr = {}, nightNext = {}, spec = {};
+  try { spec = typeof xrGet === 'function' ? (xrGet('spec', {}) || {}) : {}; } catch (e) {}
+  for (var d = 1; d <= last; d++) {
+    var key = getDateKey(y, m, d), info = null;
+    try { info = snapDayWithAuto(key, mb, (snapshot.raw && snapshot.raw.dia) || [], snapshot.ovMap); } catch (e) {}
+    if (info) {
+      var cr = ''; try { cr = (typeof rsCreditForDate === 'function' ? rsCreditForDate(key, info) : '') || ''; } catch (e) {}
+      if (cr === '휴무충당' || info.creditStatus === '휴무충당' || info.status === '휴무충당' || info.label === '휴무충당') {
+        rs[key] = 1; if (String(info.type || '').trim() === '야') try { nightNext[snapShiftKey(key, 1)] = 1; } catch (e) {}
+      }
+    }
+    var xs = spec[key]; if (xs && +xs.hldy > 0) xr[key] = 1;
+  }
+  var all = {}, both = 0;
+  Object.keys(rs).forEach(function (k) { all[k] = 'rs'; });
+  Object.keys(xr).forEach(function (k) { if (all[k] || nightNext[k]) { both++; if (all[k]) all[k] = 'both'; return; } all[k] = 'xr'; });
+  var keys = Object.keys(all).sort();
+  return { n: keys.length, keys: keys, src: all, rs: Object.keys(rs).length, xr: Object.keys(xr).length, dup: both };
+}
+window.st27HolShow = function () {
+  try {
+    var h = window.__st27Hol; if (!h) return;
+    if (!h.n) { showToast('이번 달 휴일근무가 없어요.'); return; }
+    var L = { rs: '근무표', xr: 'XROIS', both: '근무표·XROIS' };
+    showToast('휴일근무 ' + h.n + '회 · ' + h.keys.map(function (k) { return (+k.slice(5, 7)) + '/' + (+k.slice(8, 10)) + '(' + L[h.src[k]] + ')'; }).join(', '));
+  } catch (e) {}
+};
 function st27Render() {
 var sec = document.getElementById('stats-section'); if (!sec) return;
 var box = document.getElementById('st27');
@@ -31394,10 +31423,12 @@ var days = {}, totMin = 0, restTot = 0, restDays = 0, missDays = 0;
 for (var dd = 1; dd <= last; dd++) { var kk = getDateKey(y, m, dd), xx = st27Day(kk, mb); days[dd] = xx;
 if (xx && xx.min && !xx.plan) { totMin += xx.min; if (xx.restKnown) { restTot += xx.rest; if (xx.rest) restDays++; } else missDays++; } }
 var h = Math.floor(totMin / 60), mm = totMin % 60;
+var hw = { n: 0, keys: [] }; try { hw = st27HolWork(y, m, mb); } catch (e) {} window.__st27Hol = hw;
+var hwChip = '<span class="st27-hw" role="button" tabindex="0" onclick="st27HolShow()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();st27HolShow()}" title="철도비서 근무표(휴무충당)와 XROIS(휴일근무시간)를 합치고 같은 날은 한 번만 셌어요">휴일근무 <b>' + hw.n + '회</b></span>';
 var leaveTxt = Object.keys(st.leaveKinds || {}).map(function (k) { return esc(k) + ' ' + st.leaveKinds[k]; }).join(' · ');
 var html = '<div class="st27-card"><div class="st27-top"><div class="st27-donut" style="--st27-bg:' + bg + '"><div><small>총 근무</small><b>' + h + '<em>h</em></b><span>' + (mm ? mm + '분' : '') + '</span></div></div>' +
 '<div class="st27-lg">' + parts.map(function (p) { return '<div><i style="background:' + p[2] + '"></i>' + p[0] + '<b>' + p[1] + '</b></div>'; }).join('') + '</div></div>' +
-'<div class="st27-sub"><span>근무일 <b>' + ((st.day || 0) + (st.night || 0)) + '일</b></span><span>근무교환 <b>' + (st.swaps || 0) + '회</b></span><span>휴가 <b>' + (st.leave || 0) + '일</b></span></div></div>';
+'<div class="st27-sub"><span>근무일 <b>' + ((st.day || 0) + (st.night || 0)) + '일</b></span><span>근무교환 <b>' + (st.swaps || 0) + '회</b></span><span>휴가 <b>' + (st.leave || 0) + '일</b></span>' + hwChip + '</div></div>';
 function hm(mn) { return Math.floor(mn / 60) + ':' + ('0' + (mn % 60)).slice(-2); }
 var st27TK = (function () { var q = todayKST(); return getDateKey(q.y, q.m, q.d); })();   /* STATS-FUT-001: 오늘 뒤(미래) 날은 근무시간을 보여 주지도 · 세지도 않음 */
 window.st27Week = null; var c52 = (function () {   /* STATS-52-001: 이번 달에서 가장 많이 일한 날을 기준으로, 그 날을 포함하는 7일 구간 중 합계가 가장 큰 구간 */
