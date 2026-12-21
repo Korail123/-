@@ -4298,7 +4298,17 @@ finish({ success: false, message: '서버에 연결하지 못했습니다.' });
 finish({ success: false, message: '서버에 연결하지 못했습니다.' });
 }
 }
-function api(params, cb) { rpcCall(params, 15000, cb); }
+/* CROWN-001: 서버가 조 명단과 함께 주는 관리자 사번(admins)을 조별로 기억 → 근무그룹 이름에 왕관 (권한 판단에는 안 씀, 표시만) */
+var RS_ADMINS = Object.create(null);
+function rsAdminsNote(params, r) { try { if (params && params.action === 'getTeamSnapshot' && r && r.success && Array.isArray(r.admins)) RS_ADMINS[String(r.team || params.team || '')] = r.admins.map(String); } catch (e) {} }
+function rsIsAdminId(id) {
+  id = String(id == null ? '' : id); if (!id) return false;
+  try { for (var t in RS_ADMINS) if (Object.prototype.hasOwnProperty.call(RS_ADMINS, t) && Array.isArray(RS_ADMINS[t]) && RS_ADMINS[t].indexOf(id) >= 0) return true; } catch (e) {}   /* Fable R2: 왕관 때문에 표가 깨지지 않게 */
+  try { var a = snapshot && snapshot.raw && snapshot.raw.admins; if (Array.isArray(a) && a.map(String).indexOf(id) >= 0) return true; } catch (e) {}
+  return false;
+}
+function rsCrownName(id, nameHtml) { return rsIsAdminId(id) ? '<span class="rs-crn"><i class="rs-crn-ic" aria-hidden="true"></i>' + nameHtml + '</span><span class="sr-only"> (관리자)</span>' : nameHtml; }
+function api(params, cb) { rpcCall(params, 15000, function (r) { rsAdminsNote(params, r); if (cb) cb(r); }); }
 function postApi(params, cb) { rpcCall(params, 25000, cb); }
 var SNAP_LS_KEY = 'railwaySecretarySnapshot_v2';
 var SNAP_FRESH_MS = 15000;   // 이 시간 안에는 서버에 다시 묻지 않음
@@ -9406,7 +9416,7 @@ var html = '';
 for (var k = 0; k < members.length; k++) {
 var mem = members[k];
 html += '<tr' + (mem.employeeId === me ? ' class="me"' : '') + '>';
-html += '<td class="name-col group-member-name">' + esc(mem.name || mem.employeeId) + '</td>';
+html += '<td class="name-col group-member-name">' + rsCrownName(mem.employeeId, esc(mem.name || mem.employeeId)) + '</td>';   /* CROWN-001 */
 for (var j = 0; j < days.length; j++) {
 var info = mem.days ? mem.days[days[j].key] : null;
 var text = '-';
@@ -14546,6 +14556,7 @@ switchSection('login-section');
 }
 function logout(preserveLocalState) {
 var u = getCurrentUser();
+try { RS_ADMINS = Object.create(null); } catch (e) {}   /* CROWN-001 · Fable R2: 로그아웃하면 왕관 기억도 비움 */
 try { var acs = document.getElementById('admin-code-sec'); if (acs) acs.remove(); var acp = document.getElementById('admin-code-pop'); if (acp) acp.remove(); } catch (e) {}   /* 관리자 카드는 로그인한 관리자에게만 */
 if (!preserveLocalState && u && u.mode === 'pin') { try { authgPost({ op: 'logout', employeeId: u.employeeId, token: u.token }, function () {}); authgRefreshDel(u.employeeId); } catch (e) {} }   /* 001-D */
 if (!preserveLocalState) { try { if (window.RsWidget) { rsWidgetLast = ''; window.RsWidget.update(JSON.stringify({ months: {}, name: '', at: '' })); } } catch (e) {} authHoldClear(); }   /* 앱 위젯 비우기: 직접 로그아웃 때만 (001-D) */
@@ -42945,6 +42956,11 @@ html.wbg-night:not(#gfw1):not(#gfw2):not(#gfw3):not(#gfw4):not(#gfw5):not(#gfw6)
 <style id="ps-tab-night">/* PS-TAB-NIGHT-001: 밤·다크 — 미리보는 월급 탭(선택항목·공제입력) 글씨 흰색 고정 */
 html.wbg-night:not(#psw1):not(#psw2):not(#psw3):not(#psw4):not(#psw5):not(#psw6):not(#psw7):not(#psw8):not(#psw9):not(#psw10):not(#psw11):not(#psw12):not(#psw13):not(#psw14):not(#psw15):not(#psw16):not(#psw17):not(#psw18):not(#psw19):not(#psw20):not(#psw21):not(#psw22):not(#psw23):not(#psw24):not(#psw25):not(#psw26):not(#psw27):not(#psw28):not(#psw29):not(#psw30):not(#psw31):not(#psw32):not(#psw33):not(#psw34):not(#psw35):not(#psw36):not(#psw37):not(#psw38):not(#psw39):not(#psw40):not(#psw41):not(#psw42):not(#psw43):not(#psw44):not(#psw45) body .ps-tabbar button:not(.on),html.ui-dark:not(#psw1):not(#psw2):not(#psw3):not(#psw4):not(#psw5):not(#psw6):not(#psw7):not(#psw8):not(#psw9):not(#psw10):not(#psw11):not(#psw12):not(#psw13):not(#psw14):not(#psw15):not(#psw16):not(#psw17):not(#psw18):not(#psw19):not(#psw20):not(#psw21):not(#psw22):not(#psw23):not(#psw24):not(#psw25):not(#psw26):not(#psw27):not(#psw28):not(#psw29):not(#psw30):not(#psw31):not(#psw32):not(#psw33):not(#psw34):not(#psw35):not(#psw36):not(#psw37):not(#psw38):not(#psw39):not(#psw40):not(#psw41):not(#psw42):not(#psw43):not(#psw44):not(#psw45) body .ps-tabbar button:not(.on){color:#fff!important;-webkit-text-fill-color:#fff!important;opacity:1!important;transition:none!important}
 </style>
+<style id="crown-css">/* CROWN-001 (사용자 선택 1번 '머리 위 왕관'): 근무그룹 · 각 조 확인 이름 첫 글자 위에 살짝 기운 왕관 */
+.rs-crn{position:relative;display:inline-block}
+.rs-crn-ic{position:absolute;left:-.38em;top:-.74em;width:1.15em;height:.78em;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 16'%3E%3Cpath d='M2 14 L1 3 L7 8 L12 1 L17 8 L23 3 L22 14 Z' fill='%23f5b301' stroke='%23a86b00' stroke-width='1.2' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='1.8' r='1.6' fill='%23ffe08a'/%3E%3C/svg%3E") center/contain no-repeat;transform:rotate(-20deg);pointer-events:none}
+.sr-only{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
 <style id="tv-css">/* TEAM-VIEW-001: 근무그룹 '각 조 확인' — 조를 골라 그 조 사람들의 한 주 근무를 보는 팝업 (사용자 요청) */
 #tv-panel .tv-dialog{max-width:520px;width:calc(100% - 16px);max-height:calc(100dvh - 32px);overflow:auto;padding:14px 12px 12px;border-radius:20px}
 #tv-panel .tv-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
@@ -43024,7 +43040,7 @@ ms.sort(function (x, y) { if (String(x.employeeId) === String(me)) return -1; if
 var h = '<table class="tv-table"><colgroup><col class="c-nm">' + ds.map(function () { return '<col>'; }).join('') + '</colgroup><thead><tr><th class="nm">이름</th>' + ds.map(function (d) { return '<th class="' + (d.dow === 0 ? 'sun' : d.dow === 6 ? 'sat' : '') + (d.key === tk ? ' td' : '') + '">' + WK[d.dow] + '<b>' + d.d + '</b></th>'; }).join('') + '</tr></thead><tbody>';
 tvRows = ms;
 ms.forEach(function (m, mi) {
-h += '<tr' + (String(m.employeeId) === String(me) ? ' class="me"' : '') + '><td class="nm">' + E(m.name || '') + '</td>';
+h += '<tr' + (String(m.employeeId) === String(me) ? ' class="me"' : '') + '><td class="nm">' + rsCrownName(m.employeeId, E(m.name || '')) + '</td>';   /* CROWN-001 */
 ds.forEach(function (d) {
 var info = null, txt = '-', cls = '';
 try { info = gfDay(m, d.key); } catch (e) {}
