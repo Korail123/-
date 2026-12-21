@@ -42963,6 +42963,45 @@ html.ui-dark #al-pop .al-tb td.f,html.wbg-on:not(.theme-day) #al-pop .al-tb td.f
 html.ui-dark #al-pop .al-tb td small,html.wbg-on:not(.theme-day) #al-pop .al-tb td small{color:#8592a8}
 html.ui-dark #al-pop .al-tb tbody tr:nth-child(even),html.wbg-on:not(.theme-day) #al-pop .al-tb tbody tr:nth-child(even){background:rgba(255,255,255,.04)}
 </style>
+<style id="hills-var-css">/* HILLS-VAR-001 (사용자 요청 2026-12-22): 실시간 위치 장면의 산 모양을 여러 가지로 (둥근 언덕·뾰족 산·눈 덮인 봉우리·쌍봉·겹산·나무 언덕·평평한 산·바위산) */
+html body .pp-track .pp-hills.hv{background:var(--hv) 0 100%/100% 100% no-repeat!important;height:30px!important}
+html body #pass-pop-panel .pp-track.moving .pp-hills.hv{background:var(--hv) 0 100%/50% 100% repeat-x!important}
+</style>
+<script id="hills-var-js">
+(function () {
+  function rnd(seed) { var h = 2166136261; String(seed).split('').forEach(function (c) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }); return function () { h += 0x6D2B79F5; var t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  var G = ['#d4e8d0', '#dcedd8', '#c9e3c3', '#d0e7d8', '#cfe5c4'], BK = '#b9d8b2', TR = '#9cc79a', ST = '#a9b9a6';
+  var B = 30, f1 = function (n) { return n.toFixed(1); };
+  var SH = {
+    mound: function (x, w, h, c) { return '<path d="M' + f1(x) + ' ' + B + ' A' + f1(w / 2) + ' ' + f1(h) + ' 0 0 1 ' + f1(x + w) + ' ' + B + 'Z" fill="' + c + '"/>'; },
+    peak: function (x, w, h, c) { var m = x + w / 2; return '<path d="M' + f1(x) + ' ' + B + ' Q' + f1(m - w * .18) + ' ' + f1(B - h * .55) + ' ' + f1(m) + ' ' + f1(B - h) + ' Q' + f1(m + w * .2) + ' ' + f1(B - h * .5) + ' ' + f1(x + w) + ' ' + B + 'Z" fill="' + c + '"/>'; },
+    snow: function (x, w, h, c) { var m = x + w / 2, t = B - h; return SH.peak(x, w, h, c) + '<path d="M' + f1(m - w * .09) + ' ' + f1(t + h * .26) + ' L' + f1(m) + ' ' + f1(t + 0.6) + ' L' + f1(m + w * .1) + ' ' + f1(t + h * .28) + ' L' + f1(m + w * .03) + ' ' + f1(t + h * .2) + ' L' + f1(m - w * .03) + ' ' + f1(t + h * .3) + 'Z" fill="#fff" opacity=".9"/>'; },
+    twin: function (x, w, h, c) { return SH.mound(x + w * .38, w * .62, h * .8, c) + SH.mound(x, w * .62, h, c); },
+    layer: function (x, w, h, c) { return SH.peak(x + w * .12, w * .7, h, BK) + SH.mound(x, w, h * .55, c); },
+    trees: function (x, w, h, c) { var o = SH.mound(x, w, h * .75, c), y0 = B - h * .75; [0.36, 0.5, 0.62].forEach(function (k, i) { var tx = x + w * k, ty = y0 + (i === 1 ? 1.5 : 3.2), th = 7 + (i === 1 ? 2 : 0); o += '<path d="M' + f1(tx - 3) + ' ' + f1(ty) + ' L' + f1(tx) + ' ' + f1(ty - th) + ' L' + f1(tx + 3) + ' ' + f1(ty) + 'Z" fill="' + TR + '"/>'; }); return o; },
+    mesa: function (x, w, h, c) { return '<path d="M' + f1(x) + ' ' + B + ' Q' + f1(x + w * .14) + ' ' + f1(B - h) + ' ' + f1(x + w * .3) + ' ' + f1(B - h) + ' L' + f1(x + w * .7) + ' ' + f1(B - h) + ' Q' + f1(x + w * .86) + ' ' + f1(B - h) + ' ' + f1(x + w) + ' ' + B + 'Z" fill="' + c + '"/>'; },
+    rock: function (x, w, h, c) { var pts = [[0, 0], [.18, .5], [.28, .42], [.42, .92], [.5, .78], [.6, 1], [.74, .55], [.84, .62], [1, 0]]; return '<path d="M' + pts.map(function (p) { return f1(x + w * p[0]) + ' ' + f1(B - h * p[1]); }).join(' L') + 'Z" fill="' + c + '" stroke="' + ST + '" stroke-width=".6" stroke-linejoin="round"/>'; }
+  };
+  var KEYS = Object.keys(SH);
+  window.rsHillSvg = function (seed) {
+    var r = rnd(seed || Math.random()), W = 360, n = 3 + Math.floor(r() * 2), o = [], used = [], slot = W / n;
+    for (var i = 0; i < n; i++) {
+      var k = KEYS[Math.floor(r() * KEYS.length)]; if (used.length && used[used.length - 1] === k) k = KEYS[(KEYS.indexOf(k) + 1) % KEYS.length]; used.push(k);
+      var tall = /peak|snow|rock|layer/.test(k), w = Math.min(slot * .95, (tall ? 50 : 60) + r() * (tall ? 35 : 50)), h = tall ? 19 + r() * 10 : 13 + r() * 12, x = i * slot + (slot - w) * r(), c = G[Math.floor(r() * G.length)];
+      o.push(SH[k](x, w, h, c));
+    }
+    return 'url("data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 30" preserveAspectRatio="none">' + o.join('') + '</svg>') + '")';
+  };
+  window.rsHillsApply = function (el, seed) { try { if (!el) return; if (el.__hs === String(seed) && el.classList.contains('hv')) return; el.__hs = String(seed); el.style.setProperty('--hv', rsHillSvg(seed)); el.classList.add('hv'); } catch (e) {} };
+  function scan(root) { try { (root.querySelectorAll ? root.querySelectorAll('.pp-hills:not(.hv)') : []).forEach(function (h) { rsHillsApply(h, Date.now() + ':' + Math.random()); }); if (root.classList && root.classList.contains('pp-hills') && !root.classList.contains('hv')) rsHillsApply(root, Math.random()); } catch (e) {} }
+  function start() {
+    scan(document);
+    try { new MutationObserver(function (ms) { ms.forEach(function (m) { m.addedNodes && Array.prototype.forEach.call(m.addedNodes, function (nd) { if (nd.nodeType === 1 && (nd.classList.contains('pp-hills') || nd.querySelector)) { if (nd.classList.contains('pp-hills') || nd.querySelector('.pp-hills:not(.hv)')) scan(nd); } }); }); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+    try { var o = window.passShowPage; if (typeof o === 'function') { window.passShowPage = passShowPage = function () { var r2 = o.apply(this, arguments); try { var d = window.passPopData || {}; rsHillsApply(document.querySelector('#pp-track .pp-hills'), String(d.train || '') + '|' + String(d.date || '')); } catch (e) {} return r2; }; } } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
 <style id="cx-hills-css">/* CX-HILLS-001: 운휴 장면 산이 선로보다 4px 떠 있던 것 — 산 아랫선을 선로에 붙임 */
 html:not(#xh1):not(#xh2):not(#xh3):not(#xh4):not(#xh5):not(#xh6):not(#xh7):not(#xh8):not(#xh9):not(#xh10):not(#xh11):not(#xh12):not(#xh13):not(#xh14):not(#xh15):not(#xh16):not(#xh17):not(#xh18):not(#xh19):not(#xh20):not(#xh21):not(#xh22):not(#xh23):not(#xh24):not(#xh25):not(#xh26):not(#xh27):not(#xh28):not(#xh29):not(#xh30) body .cx-scene.cx-pp .pp-hills{bottom:32px!important}
 </style>
