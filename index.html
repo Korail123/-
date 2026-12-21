@@ -39991,7 +39991,7 @@ cur = s; $p('py-body').innerHTML = ''; el.classList.add('on'); el.setAttribute('
 shownSet(s.id); load(s);
 clearInterval(timer); timer = setInterval(function () { if (!el.classList.contains('on') || document.hidden) return; if (Date.now() > s.depAt + POST * 60000) { pySheetClose(); return; } load(s); }, 120000);   /* 지하철 조회 한도 아끼려고 2분마다 */
 };
-window.pySheetClose = function () { var el = $p('py-sheet'); if (el) { el.classList.remove('on'); el.setAttribute('aria-hidden', 'true'); } clearInterval(timer); cur = null; try { pyBarPlace(); } catch (e) {} };
+window.pySheetClose = function () { var el = $p('py-sheet'); if (el) { el.classList.remove('on'); el.setAttribute('aria-hidden', 'true'); var bx = el.querySelector('.py-box'); if (bx) bx.style.minHeight = ''; } clearInterval(timer); cur = null; try { pyBarPlace(); } catch (e) {} };
 window.pySheetRefresh = function () { if (cur) load(cur); };
 window.pySheetTrain = function () { var s = cur; pySheetClose(); try { openTrainQuery(); var i = $p('tq-in'); if (i && s) { i.value = s.train; if (typeof trainQueryInput === 'function') trainQueryInput(); } } catch (e) {} };
 function tick() {
@@ -40014,14 +40014,48 @@ function barEl() {
   bar = document.createElement('div'); bar.id = 'py-bar'; bar.setAttribute('role', 'button'); bar.setAttribute('tabindex', '0'); bar.hidden = true;
   bar.innerHTML = '<div class="pyb-grab"></div><div class="pyb-row"><span class="pyb-ic" aria-hidden="true"></span><span class="pyb-tx"></span><span class="pyb-ch"></span></div>';
   document.body.appendChild(bar);
-  var y0 = null, dy = 0, moved = false;
+  var y0 = null, dy = 0, moved = false, up = null, t0 = 0;   /* PY-BAR-002: 위로 끌면 전광판이 손가락을 따라 올라오고 · 아래로 끌면 바가 따라 내려감 */
   function open() { if (!barSeg) return; if (bar.classList.contains('min')) { setMin(false); return; } pySheetOpen(barSeg); place(); }
   bar.addEventListener('click', function () { if (moved) { moved = false; return; } open(); });
   bar.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
-  bar.addEventListener('pointerdown', function (e) { y0 = e.clientY; dy = 0; moved = false; try { bar.setPointerCapture(e.pointerId); } catch (x) {} });
-  bar.addEventListener('pointermove', function (e) { if (y0 == null) return; dy = e.clientY - y0; if (Math.abs(dy) > 6) { moved = true; bar.style.transform = 'translateY(' + Math.max(-40, Math.min(40, dy)) + 'px)'; } });
-  function up() { if (y0 == null) return; y0 = null; bar.style.transform = ''; if (!moved) return; if (dy < -24) { if (bar.classList.contains('min')) setMin(false); else { pySheetOpen(barSeg); place(); } } else if (dy > 24) setMin(true); }
-  bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
+  function sheetParts() { var sh = $p('py-sheet'); return sh ? { sh: sh, box: sh.querySelector('.py-box'), bg: sh.querySelector('.py-bg') } : null; }
+  function follow(pull) {   /* pull: 위로 끈 거리(px) */
+    if (!up) {
+      if (!barSeg) return;
+      pySheetOpen(barSeg); var P = sheetParts(); if (!P || !P.box) return;
+      P.box.style.minHeight = '50vh';   /* 내용을 불러오기 전에도 끌어올릴 판이 보이게 */
+      P.box.style.transition = 'none'; if (P.bg) { P.bg.style.transition = 'none'; P.bg.style.opacity = '0'; }
+      up = { P: P, H: Math.max(120, P.box.getBoundingClientRect().height) };
+    }
+    up.H = Math.max(120, up.P.box.offsetHeight || up.H);   /* 내용이 늦게 채워져도 높이를 다시 잼 */
+    var off = Math.max(0, up.H - pull);
+    up.P.box.style.transform = 'translateY(' + off + 'px)';
+    if (up.P.bg) up.P.bg.style.opacity = String(Math.max(0, Math.min(1, pull / up.H)));
+  }
+  function settle(openIt) {
+    var U = up; up = null; if (!U) return;
+    var b = U.P.box, g = U.P.bg;
+    b.style.transition = 'transform .22s ease'; if (g) g.style.transition = 'opacity .22s ease';
+    if (openIt) { b.style.transform = 'translateY(0)'; if (g) g.style.opacity = '1'; setTimeout(function () { b.style.transition = ''; b.style.transform = ''; if (g) { g.style.transition = ''; g.style.opacity = ''; } place(); }, 240); }
+    else { b.style.transform = 'translateY(' + U.H + 'px)'; if (g) g.style.opacity = '0'; setTimeout(function () { pySheetClose(); b.style.transition = ''; b.style.transform = ''; if (g) { g.style.transition = ''; g.style.opacity = ''; } bar.style.visibility = ''; place(); }, 240); }
+  }
+  bar.addEventListener('pointerdown', function (e) { y0 = e.clientY; dy = 0; moved = false; t0 = Date.now(); try { bar.setPointerCapture(e.pointerId); } catch (x) {} });
+  bar.addEventListener('pointermove', function (e) {
+    if (y0 == null) return; dy = e.clientY - y0; if (Math.abs(dy) > 6) moved = true; if (!moved) return;
+    if (bar.classList.contains('min')) { bar.style.transform = 'translateY(' + Math.max(-30, Math.min(0, dy)) + 'px)'; return; }
+    if (dy < 0 || up) { bar.style.transform = ''; follow(Math.max(0, -dy)); }
+    else bar.style.transform = 'translateX(-50%) translateY(' + Math.min(90, dy) + 'px)';
+  });
+  function release() {
+    if (y0 == null) return; y0 = null;
+    var fast = Date.now() - t0 < 250;
+    if (up) { settle(-dy > up.H * 0.25 || (fast && dy < -20)); bar.style.transform = ''; return; }
+    bar.style.transform = '';
+    if (!moved) return;
+    if (bar.classList.contains('min')) { if (dy < -12) setMin(false); return; }
+    if (dy > 28) setMin(true);
+  }
+  bar.addEventListener('pointerup', release); bar.addEventListener('pointercancel', release);
   window.addEventListener('resize', place);
   return bar;
 }
