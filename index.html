@@ -41351,7 +41351,8 @@ return oRaw(params, timeoutMs, function (r) {
 try {
 if (!/^err(log|list)$/i.test(act) && (!r || (!r.success && r.errorCode !== 'AUTH'))) {
 var m = String((r && r.message) || '');
-if ((!r || /응답 시간이 초과|서버 오류가 발생|서버에 연결하지 못/.test(m)) && !/PGRST202|Could not find the function/i.test(m)) rsFnDiag('api:' + act, m || '응답 없음', { ms: Date.now() - t0 }, true);
+var el = Date.now() - t0, slept = window.rsBgMode || document.hidden || (/응답 시간이 초과/.test(m) && el > (+timeoutMs || 0) + 10000);   /* ERRLOG-BG-001: 화면이 꺼져 폰이 앱을 잠재운 동안(백그라운드 감시 화면 · 숨은 화면 · 정해진 시간보다 훨씬 늦게 깨어남)은 서버 잘못이 아니라 기록 안 함 */
+if (!slept && (!r || /응답 시간이 초과|서버 오류가 발생|서버에 연결하지 못/.test(m)) && !/PGRST202|Could not find the function/i.test(m)) rsFnDiag('api:' + act, m || '응답 없음', { ms: el }, true);
 }
 } catch (e) {}
 cb(r);
