@@ -25010,8 +25010,9 @@ if (b > pos) pos = b;
 if (bottom > pos) o.push('<line x1="' + x + '" y1="' + pos + '" x2="' + x + '" y2="' + bottom + '"/>');
 };
 var gapBefore = 0;
-if (opt.start && moves.length) { var xs0 = xs[moves[0].from] != null ? xs[moves[0].from] : X0; y += 8; T(xs0, y - 12, '출근 ' + opt.start, 'middle', ' font-size="6.6" fill="#1d4ed8" font-weight="700"'); }   /* ROUTE-DETAIL-001 ② */
 var LEAD_DRAW = ['비상', '대기', '입환', '감시'];
+var leadGap = lead.some(function (r) { return LEAD_DRAW.indexOf(r.kind) >= 0; }) ? 12 : 0;   /* LABEL-GAP-001: 출근 전 입환 · 감시가 있으면 출근 글자와 겹치지 않게 아래로 띄움 */
+if (opt.start && moves.length) { var xs0 = xs[moves[0].from] != null ? xs[moves[0].from] : X0; y += 8 + leadGap; T(xs0, y - 12 - leadGap, '출근 ' + opt.start, 'middle', ' font-size="6.6" fill="#1d4ed8" font-weight="700"'); }   /* ROUTE-DETAIL-001 ② */
 var leadStops = lead.filter(function (r) { return LEAD_DRAW.indexOf(r.kind) >= 0; });
 var leadOut = null;
 lead.forEach(function (r) { if (LEAD_DRAW.indexOf(r.kind) < 0) foot.push(r.kind + ' ' + r.dep + '~' + r.arr); });
@@ -25109,7 +25110,7 @@ if (!mi.length) { y += drawStop(rows, startSt, y, 1) + 10; }
 /* LIVEPOS-OFF-001 (사용자 요청 2026-12-13): 출근 전 · 근무 끝(퇴근 후)에는 실시간 위치 점을 그리지 않음 (LIVEPOS-ALL-001 블록 삭제) */
 rdAllS.forEach(function (q) { rdStamp(q.sx, q.sy, q.md.k, q.md.t, q.sd); });   /* ROUTE-DETAIL-002 ③ */
 rdMids.forEach(function (md) { var m0 = rdMin(md.t); if (!md.done && md.foot && !md.next && m0 != null && rdBase != null && m0 >= rdBase - 180) foot.push(md.k + ' ' + md.t); });   /* ROUTE-DETAIL-002 ③ */
-if (opt.end && moves.length) { var xe = xs[moves[moves.length - 1].to] != null ? xs[moves[moves.length - 1].to] : X0; T(xe, y + 8, '퇴근 ' + opt.end, 'middle', ' font-size="6.6" fill="#1d4ed8" font-weight="700"'); y += 10; }   /* ROUTE-DETAIL-001 ② · ROUTE-NODASH: 출퇴근 점선 삭제(글자만) */
+if (opt.end && moves.length) { var xe = xs[moves[moves.length - 1].to] != null ? xs[moves[moves.length - 1].to] : X0; T(xe, y + 11, '퇴근 ' + opt.end, 'middle', ' font-size="6.6" fill="#1d4ed8" font-weight="700"'); y += 13; }   /* LABEL-GAP-001: 마지막 줄과 조금 더 띄움 */   /* ROUTE-DETAIL-001 ② · ROUTE-NODASH: 출퇴근 점선 삭제(글자만) */
 if (moves.length) {   /* ROUTE-DETAIL-001 ③ 하루 합계 */
  var sDrive = 0, sRide = 0; rows.forEach(function (q) { var d = rpIsMove(q) ? rdSpan(q.dep, q.arr) : null; if (d == null) return; if (q.kind === '편승') sRide += d; else sDrive += d; });
  var bind = (opt.start && opt.end) ? rdSpan(opt.start, opt.end) : null, bindNote = '';
