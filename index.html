@@ -24872,7 +24872,11 @@ function rdUnclash(o) {
         return el;
       });
       t = t.replace(/(<(?:line|circle|text)\b[^>]*>)/g, function (el) { return el.replace(/\s(y|y1|y2|cy)="(-?[\d.]+)"/g, function (all, k, v) { return +v > y0 ? ' ' + k + '="' + (+v + d).toFixed(1) + '"' : all; }); });
-      t = t.replace(/points="([^"]+)"/g, function (all, p) { return 'points="' + p.trim().split(/\s+/).map(function (q) { var xy = q.split(','); return xy.length === 2 && +xy[1] > y0 ? xy[0] + ',' + (+xy[1] + d).toFixed(1) : q; }).join(' ') + '"'; });
+      t = t.replace(/<polyline\b[^>]*>/g, function (el) { var pm = el.match(/points="([^"]+)"/); if (!pm) return el; var raw = pm[1].trim().split(/\s+/), ys = raw.map(function (q) { return +q.split(',')[1]; }), lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys);
+        /* ZIG-FIX-001: 꺾은선(입환 표시) 한가운데서 늘리면 한쪽으로 삐뚤어짐 → 꺾은선은 모양 그대로 두고, 늘어난 만큼은 그 아래 곧은 선으로 이음 */
+        if (lo <= y0 && hi > y0) { var x0p = raw[raw.length - 1].split(',')[0], stk = (el.match(/\sstroke="[^"]*"/) || [''])[0]; return el + '<line x1="' + x0p + '" y1="' + hi.toFixed(1) + '" x2="' + x0p + '" y2="' + (hi + d).toFixed(1) + '"' + stk + '/>'; }
+        if (lo > y0) return el.replace(pm[0], 'points="' + raw.map(function (q) { var xy = q.split(','); return xy[0] + ',' + (+xy[1] + d).toFixed(1); }).join(' ') + '"');
+        return el; });
       o[i] = t;
     }
   };
@@ -24968,6 +24972,23 @@ foot.push(r.kind + ' ' + r.dep + '~' + r.arr);
 });
 return used;
 };
+var rpGrayVertical = function (x, top, bottom, stopRows, stopTop) {   /* ZIG-FIX-001: 지금 위치까지 지나온 세로선(회색) — 입환 꺾은선 자리는 꺾은선 모양 그대로 회색 */
+var yy = stopTop, gaps = [], G = '#c3cad4', sdz = side(x), d = sdz > 0 ? -5 : 5;
+(stopRows || []).forEach(function (r) {
+if (r.kind === '입환') gaps.push([yy + 2, yy + 14]);
+if (r.kind === '비상' || r.kind === '대기') yy += 22;
+else if (r.kind === '감시' || r.kind === '출발감시' || r.kind === '입환') yy += 18;
+else if (r.kind === '승계' || r.kind === '휴게') yy += 4;
+});
+var pos = top;
+gaps.forEach(function (g) {
+if (g[0] >= bottom || g[1] <= top) return;
+if (g[0] > pos) o.push('<line x1="' + x + '" y1="' + pos.toFixed(1) + '" x2="' + x + '" y2="' + g[0].toFixed(1) + '" stroke="' + G + '"/>');
+if (g[1] <= bottom) o.push('<polyline points="' + x + ',' + g[0].toFixed(1) + ' ' + (x + d) + ',' + (g[0] + 6).toFixed(1) + ' ' + x + ',' + g[1].toFixed(1) + '" fill="none" stroke="' + G + '"/>');
+pos = Math.max(pos, Math.min(g[1], bottom));
+});
+if (bottom > pos) o.push('<line x1="' + x + '" y1="' + pos.toFixed(1) + '" x2="' + x + '" y2="' + (+bottom).toFixed(1) + '" stroke="' + G + '"/>');
+};
 var rpVerticalWithoutShunt = function (x, top, bottom, stopRows, stopTop) {
 var yy = stopTop, gaps = [];
 (stopRows || []).forEach(function (r) {
@@ -25052,7 +25073,7 @@ drawStop(stops, stn, y + 4, sd);
 var rdS = (function (g) { var out = [], mA = g.a, mB = g.b; if (mA == null || mB == null) return out; if (mB < mA) mB += 1440;   /* ROUTE-DETAIL-002 ③: 도장 자리만 먼저 계산 (FB2-04) */
  rdMids.forEach(function (md) { if (md.done) return; var mT = rdMin(md.t); if (mT == null || rdBase == null) return; if (md.next) mT += 1440; else if (mT < rdBase - 180) return; if (mT < mA || mT > mB) return; md.done = true; var fr = (mT - mA) / Math.max(1, mB - mA), sx = (g.xn === g.x || fr <= .5) ? g.x : g.xn; out.push({ md: md, sx: sx, sy: Math.max(g.y + 7, Math.min(g.y2 - 7, g.y + g.need * fr)), sd: side(sx) }); });
  return out; })({ a: rdRel(r.arr), b: rdRel(rows[next].dep), y: y, y2: y2, need: need, x: xs[stn], xn: xn });
-if (rdNow != null) { var gA = rdRel(rdArr), gB = rdRel(rows[next].dep); if (gA != null && gB != null && gB < gA && gA - gB < 180) gB = gA; if (gA != null && gB != null && gB < gA) gB += 1440;   /* ROUTE-LIVEPOS-001: 늦게 도착해 다음 출발 시각을 넘기면 대기 구간 없음 */ if (gB != null && rdNow >= gB) rdFade(rdI1); else if (gA != null && gB != null && rdNow >= gA && rdNow < gB) { var rdGy = y + need * (rdNow - gA) / Math.max(1, gB - gA); o.push('<line x1="' + xs[stn] + '" y1="' + y + '" x2="' + xs[stn] + '" y2="' + (xn === xs[stn] ? rdGy : Math.min(rdGy, y + need / 2)).toFixed(1) + '" stroke="#c3cad4"/>'); var rdNear = rdS.filter(function (q) { return q.sx === xs[stn] && Math.abs(q.sy - rdGy) < 12; }); rdNear.forEach(function (q) { q.sx += q.sd * 12; });   /* FB2-05: 도장은 바깥쪽으로 */
+if (rdNow != null) { var gA = rdRel(rdArr), gB = rdRel(rows[next].dep); if (gA != null && gB != null && gB < gA && gA - gB < 180) gB = gA; if (gA != null && gB != null && gB < gA) gB += 1440;   /* ROUTE-LIVEPOS-001: 늦게 도착해 다음 출발 시각을 넘기면 대기 구간 없음 */ if (gB != null && rdNow >= gB) rdFade(rdI1); else if (gA != null && gB != null && rdNow >= gA && rdNow < gB) { var rdGy = y + need * (rdNow - gA) / Math.max(1, gB - gA); rpGrayVertical(xs[stn], y, (xn === xs[stn] ? rdGy : Math.min(rdGy, y + need / 2)), stops, y + 4);   /* ZIG-FIX-001: 지나온 회색 선이 입환 꺾은선을 덮어 삐뚤어 보이던 것 — 꺾인 자리는 건너뛰고 꺾은선도 회색으로 */ var rdNear = rdS.filter(function (q) { return q.sx === xs[stn] && Math.abs(q.sy - rdGy) < 12; }); rdNear.forEach(function (q) { q.sx += q.sd * 12; });   /* FB2-05: 도장은 바깥쪽으로 */
 rdDot(xs[stn], rdGy, (rdGy - y < 10) ? (xa < xb ? -2 : 2) : rdNear.length ? -2 * side(xs[stn]) : (y2 - rdGy < 16) ? (xs[rows[next].to] > xs[rows[next].from] ? 2 : -2) : 1); } }   /* ROUTE-DETAIL-001 ⑦ 대기 중 + 002 ② */
 rdAllS = rdAllS.concat(rdS);   /* ROUTE-DETAIL-002 ③: 도장은 맨 끝에 그림 (FB2-05 · FB3-05) */
 y = y2;
