@@ -8067,6 +8067,8 @@ var CREW_STANDBY_DIAS = ['12901', '12902', '12903', '12905', '12907', '12913', '
    열차번호: XROIS 승무근무현황(열차번호1 · 2) → 구간: 철도비서가 아는 행로표에서 그 열차 운전 구간 → 없으면 다이아 표에서 그 열차를 맡은 다이아를 XROIS에 1번 조회
    조회로 받은 구간은 화면에서만 쓰고 저장하지 않음 */
 var rsTrainRowMem = {}, rsTrainRowTry = {};
+/* COVER-PREFIX-001: 'M6013'과 '6013'처럼 한쪽에만 앞글자가 붙은 같은 열차를 같은 열차로 봄 (L6013 ↔ M6013처럼 앞글자가 서로 다르면 다른 열차) */
+function rsTrainSame(a, b) { var A = String(a || '').trim().toUpperCase(), B = String(b || '').trim().toUpperCase(); if (!A || !B) return false; if (A === B) return true; var da = A.replace(/[^0-9]/g, ''), db = B.replace(/[^0-9]/g, ''); return !!da && da === db && (/^[0-9]+$/.test(A) || /^[0-9]+$/.test(B)); }
 function rsTrainRows(train, dk) {
 var T = String(train || '').trim().toUpperCase(); if (!T) return [];
 var plans = [], me = String(((typeof getCurrentUser === 'function' && getCurrentUser()) || {}).employeeId || 'guest');
@@ -8075,7 +8077,8 @@ try { var ra = (typeof rpAll === 'function') ? rpAll() : {}; Object.keys(ra).for
 try { Object.keys(rsSharedRouteCache || {}).forEach(function (o) { var rt = (rsSharedRouteCache[o] || {}).routes || {}; Object.keys(rt).forEach(function (k) { plans.push(rt[k]); }); }); } catch (e) {}
 for (var i = 0; i < plans.length; i++) {
 var rows = (plans[i] && Array.isArray(plans[i].rows)) ? plans[i].rows : [];
-var got = rows.filter(function (r) { return /운전/.test(String(r.kind || '')) && String(r.train || '').trim().toUpperCase() === T && (r.dep || r.arr); });
+var drv = rows.filter(function (r) { return /운전/.test(String(r.kind || '')) && (r.dep || r.arr); }), got = drv.filter(function (r) { return String(r.train || '').trim().toUpperCase() === T; });
+if (!got.length) got = drv.filter(function (r) { return rsTrainSame(r.train, T); });   /* COVER-PREFIX-001: 똑같은 번호가 없을 때만 'M6013' ↔ '6013' */
 if (got.length) return got.map(function (r) { return { kind: r.kind, train: T, from: r.from || '', to: r.to || '', dep: r.dep || '', arr: r.arr || '' }; });
 }
 var mem = rsTrainRowMem[(dk || '') + '|' + T];
@@ -8095,13 +8098,13 @@ try {
 if (typeof crewLinked !== 'function' || !crewLinked() || typeof xrCall !== 'function') return;
 var m = xrGet('meta', {}); if (m.fail) return;
 var key = dk + '|' + T; if (rsTrainRowTry[key] && Date.now() - rsTrainRowTry[key] < 600000) return; rsTrainRowTry[key] = Date.now();
-var owner = (diaList || []).filter(function (d) { return [d.train1, d.train2, d.train3].some(function (t) { return String(t || '').trim().toUpperCase() === T; }); })[0];
+var owner = (diaList || []).filter(function (d) { return [d.train1, d.train2, d.train3].some(function (t) { return rsTrainSame(t, T); }); })[0];
 if (!owner) return;
 xrCall({ action: 'xrDia', items: [{ dia: xrNorm(owner.dia), date: dk }] }, function (err, d) {
 if (err) return;
 var r = (d && d.results || [])[0] || {};
 var rows = (r.rows || []).map(function (x) { return { kind: String(x.kind || '').replace(/\s+/g, ''), train: String(x.train || '').toUpperCase(), from: x.from || '', to: x.to || '', dep: rpTime(x.dep), arr: rpTime(x.arr) }; })
-.filter(function (x) { return /운전/.test(x.kind) && x.train === T && (x.dep || x.arr); });
+.filter(function (x) { return /운전/.test(x.kind) && rsTrainSame(x.train, T) && (x.dep || x.arr); });
 if (!rows.length) return;
 rsTrainRowMem[key] = rows;
 try { if (dateKeyForSelectedDay() === dk) renderDayDetail(); } catch (e) {}
@@ -8117,7 +8120,7 @@ if (!xi.est) { st = xi.start || ''; en = xi.end || ''; } } } catch (e) {}
 try { var me = (typeof getCurrentUser === 'function' && getCurrentUser()) || {}; var rr = rsGroupRosterRow(dk, dia, me.name); if (rr) { ts = ts.concat([rr.t1, rr.t2]); st = st || rr.start || ''; en = en || rr.end || ''; } } catch (e) {}
 ts = rsTrainsMerge([], ts).filter(function (t) { return /\d/.test(t) && t.toUpperCase() !== 'K'; });
 if (!ts.length) return null;
-if (!sb) { var own = rsDiaOwnTrains(dia); if (!own.length || ts.every(function (t) { return own.indexOf(t) >= 0; })) return null; }   /* 원래 열차의 일부면 충당 아님 */
+if (!sb) { var own = rsDiaOwnTrains(dia); if (!own.length || ts.every(function (t) { return own.some(function (o) { return rsTrainSame(o, t); }); })) return null; }   /* COVER-PREFIX-001: M6013 = 6013 */   /* 원래 열차의 일부면 충당 아님 */
 var rows = [];
 ts.forEach(function (t) { var got = rsTrainRows(t, dk); if (!got.length) rsTrainFetch(dk, t.toUpperCase()); rows = rows.concat(got); });
 var stEst = false, enEst = false;
@@ -8370,7 +8373,8 @@ if (ddCover) {
 train1 = ddCover.trains[0] || ''; train2 = ddCover.trains[1] || ''; train3 = ddCover.trains[2] || '';
 if (ddCover.start) { startTime = ddCover.start; rsStartEstimated = !!ddCover.startEst; }
 if (ddCover.end) { endTime = ddCover.end; rsEndEstimated = !!ddCover.endEst; }
-if (ddCover.rows.length) rsPlan = Object.assign({}, rsPlan || {}, { rows: ddCover.rows });
+var ddFull = !!(rsPlan && rsPlan.rows && rsPlan.rows.length && ddCover.trains.every(function (t) { return rsPlan.rows.some(function (r) { return /운전/.test(String(r.kind || '')) && rsTrainSame(r.train, t); }); }));   /* COVER-PREFIX-001: 그 날 행로에 충당 열차가 다 있으면 입환 · 감시 · 편승까지 있는 그 행로 그대로 */
+if (ddCover.rows.length && !ddFull) rsPlan = Object.assign({}, rsPlan || {}, { rows: ddCover.rows });
 }
 /* OFFDAY-001: 휴무 · 휴가 날은 휴무 · 휴가만 보여 줌 (근무변경 · 근무교환으로 남은 원래 다이아 정보는 숨김) — 충당(실제 근무) · 야간 다음 비번은 제외 */
 var ddOffTxt = String(info.label || '') + ' ' + String(info.type || '') + ' ' + String(info.status || '') + ' ' + String(info.dutyStatus || '');
@@ -8442,7 +8446,7 @@ var ddOffLike = /휴/.test(String(info.label || '') + ' ' + String(info.status |
 if (!ddOffLike && ((!isStatus && diaNo) || (typeof rpForDate === 'function' && rpForDate(dateKeyForSelectedDay())))) {
 var ddKey = ddRouteKey;   /* NIGHT-OFF-ROUTE-001: 비번 = 전날(야간) 날짜로 그림 · 실시간 위치 */
 var ddRt = (typeof rsRouteFor === 'function') ? rsRouteFor(ddKey, diaNo) : null;
-if (ddCover && ddCover.rows.length) ddRt = null;   /* STANDBY-COVER-001: 충당한 열차 구간으로 그림 */
+if (ddCover && (ddCover.rows.length || ddFull)) ddRt = null;   /* STANDBY-COVER-001: 충당한 열차 구간으로 그림 */
 if ((!ddRt || !ddRt.official || (typeof rdLiveMode === 'function' && rdLiveMode(ddKey, rsPlan && rsPlan.rows))) && diaNo && rsPlan && rsPlan.rows && rsPlan.rows.length && typeof rdLiveUrl === 'function') {   /* LIVEPOS-ALL-001: 오늘 칸은 관리자 사진 대신 지금 위치가 있는 그림 */   /* ROUTE-DETAIL-002 ⑥: 관리자 정식 사진이 아니면 자세한 그림으로 */
 ddRt = { url: rdLiveUrl(ddKey, diaNo, rsPlan.rows), dia: diaNo, official: false };
 (function (k, d, rr, u0) { window.__rdLive = { url: u0, k: k, d: String(d) }; rdDelayFetch(k, rr, function () { var me = window.__rdLive, u1 = rdLiveUrl(k, d, rr), old = me && me.url; if (!me || me.k !== k || me.d !== String(d) || (typeof dateKeyForSelectedDay === 'function' && dateKeyForSelectedDay() !== k && dateKeyForSelectedDay() !== snapShiftKey(k, 1)) || !old || old === u1) return;   /* FB2-01 · FB3-02: 지금 화면이 같은 날짜 · 다이아일 때만 */ Array.prototype.forEach.call(document.querySelectorAll('img.dd-dia-image'), function (im) { if (im.getAttribute('src') === old) im.setAttribute('src', u1); }); me.url = u1; }); })(ddKey, diaNo, rsPlan.rows, ddRt.url);
