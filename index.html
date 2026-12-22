@@ -27589,7 +27589,7 @@ if (img.complete && img.naturalWidth) calc(); else img.addEventListener('load', 
 function rsCenterSetIcons() { [].forEach.call(document.querySelectorAll('#settings-section .set-art'), rsArtCenter); }
 (function () {
 var orig = window.applyAppIcons;
-if (typeof orig === 'function') window.applyAppIcons = function () { var r = orig.apply(this, arguments); try { setTimeout(rsCenterSetIcons, 0); } catch (e) {} return r; };
+if (typeof orig === 'function') window.applyAppIcons = function () { var r = orig.apply(this, arguments); try { var ss = document.getElementById('settings-section'); if (ss && ss.classList.contains('active')) setTimeout(rsCenterSetIcons, 0); } catch (e) {} return r; };   /* BOOT-FAST-001: 환경설정 화면이 보일 때만 (열 때는 switchSection에서 맞춤) */
 var sw = window.switchSection;
 if (typeof sw === 'function') window.switchSection = function (id) { var r = sw.apply(this, arguments); if (id === 'settings-section') setTimeout(rsCenterSetIcons, 30); return r; };
 })();
@@ -34987,7 +34987,12 @@ html.wbg-on:not(#a1):not(#a2):not(#a3):not(#a4):not(#a5):not(#a6):not(#a7):not(#
 html.wbg-on:not(#a1):not(#a2):not(#a3):not(#a4):not(#a5):not(#a6):not(#a7):not(#a8) body .board-page .nt-tab.active{background:#fff!important;box-shadow:0 2px 8px rgba(20,40,80,.12)!important}
 </style>
 <canvas id="wbg-base" aria-hidden="true"></canvas><canvas id="wbg" aria-hidden="true"></canvas>
-<script id="wbg-js">function wbgOn() { try { return localStorage.getItem('rs_wbg') !== '0'; } catch (e) { return true; } }
+<script id="wbg-js">(function () {   /* BOOT-FAST-001: 앱을 켜면 첫 화면을 먼저 · 배경 그림처럼 꾸미는 일은 폰이 한가해지면(늦어도 2초 뒤) */
+var done = false; function ready() { if (done) return; done = true; window.__rsBootReady = true; }
+function later() { setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(ready, { timeout: 1200 }); else setTimeout(ready, 300); }, 600); }
+setTimeout(ready, 2000); if (document.readyState !== 'loading') later(); else document.addEventListener('DOMContentLoaded', later, { once: true });
+})();
+function wbgOn() { try { return localStorage.getItem('rs_wbg') !== '0'; } catch (e) { return true; } }
 function wbgSet(on) {
 try { localStorage.setItem('rs_wbg', on ? '1' : '0'); } catch (e) {}
 document.documentElement.classList.toggle('wbg-on', !!on);
@@ -35174,10 +35179,13 @@ if (n) for (var a = 0; a < 120; a++) { var p3 = inTree(r3, g); lights.push({ x: 
 snow = []; var so = n ? { n: Math.round(70 * k), s: [.5, 1.4], v: [1.2, 2.3] } : { n: Math.round(28 * k), s: [1.6, 4], v: [.3, .65] };
 for (var b = 0; b < so.n; b++) snow.push({ x: r3() * W, y: r3() * H, s: (so.s[0] + r3() * (so.s[1] - so.s[0])) * Math.max(1, k * .8), v: (so.v[0] + r3() * (so.v[1] - so.v[0])) * k, p: r3() * 6.28 });
 }
+var bakeWait = false, vpW = 0, vpH = 0, vpDirty = true;   /* BOOT-FAST-001: 화면 크기는 크기가 바뀔 때만 다시 잼 (매 프레임 재면 켤 때 화면 전체를 계속 다시 계산해 멈춤) */
+(function () { function dirty() { vpDirty = true; } try { window.addEventListener('resize', dirty, { passive: true }); window.addEventListener('orientationchange', dirty, { passive: true }); if (window.visualViewport) window.visualViewport.addEventListener('resize', dirty, { passive: true }); document.addEventListener('visibilitychange', dirty); } catch (e) {} })();
 function size() {
-var viewport = window.visualViewport;
-var w = Math.max(1, Math.round(viewport ? viewport.width : document.documentElement.clientWidth || window.innerWidth));
-var h = Math.max(1, Math.round(viewport ? viewport.height : document.documentElement.clientHeight || window.innerHeight));
+if (vpDirty || !vpW) { vpDirty = false; var viewport = window.visualViewport;
+vpW = Math.max(1, Math.round(viewport ? viewport.width : document.documentElement.clientWidth || window.innerWidth));
+vpH = Math.max(1, Math.round(viewport ? viewport.height : document.documentElement.clientHeight || window.innerHeight)); }
+var w = vpW, h = vpH;
 var d = Math.min(2, window.devicePixelRatio || 1);
 night = isNight();
 var key = w + 'x' + h + '@' + d + (night ? 'n' : 'd');
@@ -35187,7 +35195,7 @@ if (bgCv && bx) { bgCv.width = W * DPR; bgCv.height = H * DPR; bx.setTransform(D
 document.documentElement.classList.toggle('wbg-night', night && onMain());   /* 배경화면 효과를 끄면 밤 표시도 끔 (라이트 모드 유지) */
 /* 낮/밤 상태를 CSS 테마에도 동기화한다. 기존 CSS의 :not(.theme-day)는 낮에 밝은 글자/아이콘을 강제하므로 반드시 토글해야 한다. */
 document.documentElement.classList.toggle('theme-day', !night && onMain());
-bake();
+if (window.__rsBootReady) bake(); else bakeWait = true;   /* BOOT-FAST-001: 첫 화면을 먼저 그리고 배경 트리는 조금 뒤에 */
 }
 function onMain() { return wbgOn(); }   /* 모든 화면 (환경설정 › 애니메이션 효과에서 켜고 끔) */
 function active() { return onMain() && !document.hidden && !(function () { var f = document.getElementById('food-section'); return f && f.classList.contains('active'); })(); }   /* FOOD-CRASH-001: 맛집지도(카카오맵)를 보는 동안은 바탕 눈 · 불빛 그림을 멈춰 폰 그래픽 메모리를 아낌 (지도 확대 때 앱이 꺼지던 문제) */
@@ -35201,6 +35209,8 @@ if (!on || now - last < 33) return;   /* 30fps · 메인화면이 아니거나 �
 var dt = Math.min(3, (now - last) / 16.7); last = now;
 if (window.__rsDnRecheck !== false && isNight() !== night) { window.__rsDnRecheck = false; baseKey = ''; }   /* COLOR-STABLE-001: 낮↔밤 전환은 앱을 다시 볼 때만 */
 size();
+if (bakeWait && window.__rsBootReady) { bakeWait = false; bake(); }
+if (!base) return;
 if (document.documentElement.classList.contains('season-spring') || document.documentElement.classList.contains('season-summer') || document.documentElement.classList.contains('season-autumn') || document.documentElement.classList.contains('season-heart')) { x.clearRect(0, 0, W, H); return; }   /* 봄 테마는 따로 그림 */
 var iosBlur = iosBlurMode();
 document.documentElement.classList.toggle('wbg-ios-blur', iosBlur);
