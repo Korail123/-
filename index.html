@@ -41402,6 +41402,7 @@ try {
 if (!('caches' in window) || typeof getCurrentUser !== 'function' || !(getCurrentUser() || {}).token) return;
 caches.open('rs-prefs').then(function (c) { return c.match(new URL('pushdiag.json', location.href).href); }).then(function (r) { return r ? r.json() : null; }).then(function (dg) {
 if (!dg || !/^(display_failed|ack_failed)$/.test(String(dg.stage || '')) || dg.kind === 'admin') return;   /* 관리자 오류 알림 자체는 빼기 (되먹임 방지) */
+if (dg.stage === 'ack_failed' && dg.error === 'ACK 정보 없음') return;   /* ACK-NOREQ-001: 실시간 위치처럼 서버가 처음부터 확인(ACK)을 요청하지 않은 알림 — 실패가 아님 */
 var k = 'rs_fn_swdiag_at', last = 0; try { last = Number(localStorage.getItem(k) || 0); } catch (e) {}
 if (!(dg.at > last)) return;
 try { localStorage.setItem(k, String(dg.at)); } catch (e) {}
