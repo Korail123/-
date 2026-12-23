@@ -3214,7 +3214,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
         <input type="checkbox" id="np-popup" class="ns-switch" onchange="notiPrefsChanged()" aria-label="휴대폰 팝업">
       </div>
       <div class="ns-row nu-row">
-        <span class="ns-k"><img class="ns-ico" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="알림소리" alt="" aria-hidden="true"><span><b class="ns-t">소리</b><small>볼륨 <b id="np-vol-val">80%</b></small></span></span>
+        <span class="ns-k"><img class="ns-ico" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="알림소리" alt="" aria-hidden="true"><span><b class="ns-t">소리</b><small>볼륨 <b id="np-vol-val">80%</b> · 출근 · 출무 알람은 무음 모드여도 울려요</small></span></span>
         <button type="button" class="nu-fold" id="np-vol-toggle" aria-expanded="false" aria-controls="np-vol-detail" aria-label="볼륨 조절 펼치기" onclick="toggleNotificationVolume()"><span id="np-vol-chevron">⌄</span></button>
         <input type="checkbox" id="np-sound" class="ns-switch" onchange="notiPrefsChanged()" aria-label="소리">
       </div>
@@ -19298,7 +19298,8 @@ function nkEff(kind) {
 var np = getNotiPrefs(), k;
 if (kind === 'nx' || kind === 'pass') { k = nkGet(kind); if (!k.popup) k = { popup: false, sound: false, vib: false }; }
 else k = { popup: np.popup, sound: np.sound, vib: np.vib };
-return { popup: !!k.popup, sound: !!k.sound && np.vol > 0, vib: !!k.vib, vol: np.vol, loud: false };   /* NOTI-PHONEMODE-001: 모든 알림이 휴대폰 소리 · 진동 · 무음 모드를 따름 (알람 음량 안 씀, 저장값 np.loud는 그대로 두고 안 씀) */
+var alarmLike = !(kind === 'nx' || kind === 'pass');   /* ALARM-LOUD-001: 출근 · 도중출무 알람은 소리를 켜 두면 휴대폰이 무음 · 진동이어도 울림 (소리 끔이면 안 울림, 진동은 진동 설정대로). 운휴 · 통과/도착은 지금처럼 휴대폰 모드를 따름 */
+return { popup: !!k.popup, sound: !!k.sound && np.vol > 0, vib: !!k.vib, vol: np.vol, loud: alarmLike && !!k.sound && np.vol > 0 };   /* NOTI-PHONEMODE-001: 모든 알림이 휴대폰 소리 · 진동 · 무음 모드를 따름 (알람 음량 안 씀, 저장값 np.loud는 그대로 두고 안 씀) */
 }
 function nkSet(kind, key, val) {
 var p = getNotiPrefs();
