@@ -40275,7 +40275,7 @@ function barEl() {
   return bar;
 }
 function pyPop() { if (!bar || pyRM()) return; bar.classList.remove('pop'); void bar.offsetWidth; bar.classList.add('pop'); clearTimeout(bar.__p); bar.__p = setTimeout(function () { bar.classList.remove('pop'); }, 360); }
-function setMin(v) { if (!barSeg) return; try { if (v) sessionStorage.setItem(minKey(barSeg.id), '1'); else sessionStorage.removeItem(minKey(barSeg.id)); } catch (e) {} draw(); pyPop(); }
+function setMin(v) { if (!barSeg) return; try { if (v) sessionStorage.setItem(minKey(barSeg.id), '1'); else sessionStorage.removeItem(minKey(barSeg.id)); } catch (e) {} barDraw(); pyPop(); }
 function place() {
   if (!bar || bar.hidden) return;
   var nav = document.getElementById('bottom-nav'), h = 0;
@@ -40283,7 +40283,7 @@ function place() {
   bar.style.bottom = h ? h + 'px' : 'calc(env(safe-area-inset-bottom, 0px) + 0px)';
   var sh = $p('py-sheet'); bar.style.visibility = (sh && sh.classList.contains('on')) ? 'hidden' : '';
 }
-function draw() {
+function barDraw() {   /* PY-SHEET-FIX-001: 이름이 시트의 draw(html)와 겹쳐 전광판 내용이 안 그려지던 문제 (같은 함수 안 두 번 선언 → 뒤엣것이 덮음) */
   if (!bar || !barSeg) return;
   var s = barSeg, now = Date.now(), left = Math.round((s.depAt - now) / 60000);
   var ch = left > 0 ? left + '분 뒤' : (s.arrAt && now < s.arrAt ? '편승 중' : (left > -1 ? '지금' : (-left) + '분 지남'));
@@ -40296,8 +40296,8 @@ function draw() {
 }
 window.pyBarSet = function (s) {
   if (!s) { if (bar) bar.hidden = true; barSeg = null; clearInterval(barT); barT = null; return; }
-  barEl(); var wasHid = bar.hidden; barSeg = s; bar.hidden = false; draw(); if (wasHid) pyPop();
-  if (!barT) barT = setInterval(function () { if (document.hidden) return; if (!barSeg || Date.now() > barSeg.depAt + POST * 60000) { pyBarSet(null); return; } draw(); }, 20000);
+  barEl(); var wasHid = bar.hidden; barSeg = s; bar.hidden = false; barDraw(); if (wasHid) pyPop();
+  if (!barT) barT = setInterval(function () { if (document.hidden) return; if (!barSeg || Date.now() > barSeg.depAt + POST * 60000) { pyBarSet(null); return; } barDraw(); }, 20000);
 };
 window.pyBarPlace = function () { place(); };
 (function swipe() {   /* 시트를 아래로 밀면 닫힘 */
