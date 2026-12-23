@@ -24701,7 +24701,8 @@ rs[dia] = { rows: v.rows, src: v.src, xr: v.xr, xrDates: xd, kept: true };
 if (changed) {
 var ks = Object.keys(keep).sort(function (a, b) { return (keep[a].seen || 0) - (keep[b].seen || 0); });
 while (ks.length > 400) delete keep[ks.shift()];
-try { localStorage.setItem(rsGrpKeepKey(), JSON.stringify(keep)); } catch (e) {}
+var kj = JSON.stringify(keep); while (kj.length > 200000 && ks.length > 20) { for (var kq = Math.ceil(ks.length / 4); kq > 0; kq--) delete keep[ks.shift()]; kj = JSON.stringify(keep); }   /* STORE-QUOTA-001: 보관본은 약 200KB까지만 (아이폰 저장공간 5MB 안에서 다른 것을 밀어내지 않게) */
+try { localStorage.setItem(rsGrpKeepKey(), kj); } catch (e) { try { ks.splice(0, Math.ceil(ks.length / 2)).forEach(function (q) { delete keep[q]; }); localStorage.setItem(rsGrpKeepKey(), JSON.stringify(keep)); } catch (e2) {} }   /* 꽉 차면 오래 안 본 절반을 버리고 한 번 더 */
 }
 }
 (function () {   /* GROUP-SAME-001: 근무표 · 충당 · XROIS 시각이 바뀌어 '@days'가 달라지면 다시 올림 */
@@ -41379,7 +41380,7 @@ var oXr = xrCall;
 xrCall = function (body, cb, retried) {
 var act = String((body && body.action) || ''), t0 = Date.now();
 return oXr(body, function (err, d) {
-try { if (err && !/^(NOPW|AUTH|LOGIN_FAILED|BAD_REQUEST)$/.test(String(err.code || ''))) rsFnDiag('xrois:' + act, (err.code ? '[' + err.code + '] ' : '') + (err.message || 'XROIS 실패'), { ms: Date.now() - t0 }, err.code === 'NET'); } catch (e) {}
+try { var xrEl = Date.now() - t0; if (err && !/^(NOPW|AUTH|LOGIN_FAILED|BAD_REQUEST)$/.test(String(err.code || '')) && !(window.rsBgMode || document.hidden || xrEl > 180000)) rsFnDiag('xrois:' + act, (err.code ? '[' + err.code + '] ' : '') + (err.message || 'XROIS 실패'), { ms: Date.now() - t0 }, err.code === 'NET'); } catch (e) {}
 cb(err, d);
 }, retried);
 };
@@ -41434,7 +41435,7 @@ try {
 var oSet = Storage.prototype.setItem;
 Storage.prototype.setItem = function (k, v) {
 try { return oSet.apply(this, arguments); }
-catch (e) { if (/quota/i.test(String(e && (e.name || e.message)))) etc('storage:quota', '폰 저장공간이 꽉 차서 저장하지 못함 · ' + String(k || '').replace(/\d{5,}/g, '#').slice(0, 40), { len: String(v || '').length }); throw e; }
+catch (e) { if (/quota/i.test(String(e && (e.name || e.message)))) etc('storage:quota', '폰 저장공간이 꽉 차서 저장하지 못함 · ' + String(k || '').replace(/\d{5,}/g, '#').slice(0, 40), (function () { var o = { len: String(v || '').length }; try { var all = 0, big = []; for (var qi = 0; qi < localStorage.length; qi++) { var qk = localStorage.key(qi), ql = (qk || '').length + String(localStorage.getItem(qk) || '').length; all += ql; big.push([String(qk || '').replace(/\d{5,}/g, '#').slice(0, 30), ql]); } big.sort(function (x, y) { return y[1] - x[1]; }); o.total = all; o.top = big.slice(0, 5).map(function (x) { return x[0] + ':' + Math.round(x[1] / 1024) + 'K'; }).join(', '); } catch (e2) {} return o; })());   /* STORE-QUOTA-001: 무엇이 공간을 차지하는지 크기만 기록 */ throw e; }
 };
 } catch (e) {}
 /* 5-4) 다른 사이트 스크립트 오류('Script error') — 내용은 알 수 없지만 몇 번 났는지는 남김 */
