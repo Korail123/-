@@ -16630,8 +16630,15 @@ try { pushEnsureSub(true).then(function () { pushSyncAlarms(true); }); } catch (
 } else if ($('pass-saved')) $('pass-saved').textContent = (r && r.message) || '저장하지 못했습니다.';
 });
 }
+function passLiveMig() {   /* PASS-LIVE-MIG-001 (사용자 요청 2026-12-23): 진입 중 · 통과 중 하나라도 켠 사람은 실시간 위치도 켬 — 서버(pass_cfg)와 같이 이 폰 설정도 한 번만 맞춤 (자동 동기화가 서버 값을 되돌리지 않게) */
+try { var u = getCurrentUser() || {}; if (!u.employeeId || Date.now() > Date.UTC(2027, 0, 6)) return; var fk = 'passLiveMig_' + u.employeeId; if (LS.getItem(fk)) return;
+var c = passCfgLocal(); if (!c) { LS.setItem(fk, '1'); return; }
+if ((c.soon !== false || c.pass !== false) && !passLiveOn(c)) { c.liveOn = true; delete c.live; LS.setItem(passCfgKey(), JSON.stringify(c)); if (passCfg) { passCfg.liveOn = true; delete passCfg.live; } LS.removeItem('passSync_' + u.employeeId); }   /* Fable F2: 서버처럼 값이 없으면 켠 것으로 · F3: 바로 서버에 올림 */
+LS.setItem(fk, '1'); } catch (e) {}
+}
 function passAutoSync() {
 if (!passAllowed() || !getCurrentUser().token) return;
+passLiveMig();
 var c = passCfgLocal();
 if (!c) return;
 var days = passSyncDays(c), old = null;
