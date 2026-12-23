@@ -40102,7 +40102,7 @@ return '<span class="pyk-ln' + (t.length > 1 ? ' w' : '') + '" style="--c:' + es
 }
 function pyTh() { return '<div class="pyr-th"><span>열차</span><span>출발</span><span>행선지</span><span>도착</span><span>남은</span></div>'; }
 function pyRow(x, i, to) {
-var m = Math.round((x.at - Date.now()) / 60000), dest = x.term ? x.term + '행' : (to || '');
+var m = Math.round((x.at - Date.now()) / 60000), dest = x.term ? x.term + '행' : (x.est ? '예상' : (to || ''));
 return '<div class="pyr' + (i === 0 ? ' first' : '') + (x.dia ? ' dia' : '') + '"><span class="pyr-k">' + pyKind(x) + '</span><span class="pyr-d">' + hm(x.at) + '</span><span class="pyr-g">' + esc(dest) + (x.n > 0 ? '<small> 환승' + x.n + '</small>' : '') + '</span><span class="pyr-a">' + esc(x.arr || '') + '</span><span class="pyr-l">' + (m <= 0 ? '곧' : m + '분') + '</span></div>';
 }
 function drawMetro(s, d, err) {
@@ -40131,7 +40131,8 @@ var base = typeof dstPlanBase === 'function' ? dstPlanBase(d.now) : Date.now(), 
 var trips = (d.trips || []).filter(function (t) { return t.legs && t.legs.length; });
 return trips.map(function (t) {
 var g = t.legs[0], xs = t.legs.slice(1).map(function (x) { return x.from + '(' + String(x.line || '').replace(/\s*\(.*\)$/, '') + ')'; });
-return { ln: String(g.line || ''), term: g.terminus || '', ex: !!g.express, n: t.legs.length - 1, at: base + t.dep * 60000, arr: t.arrive, main: (g.terminus ? g.terminus + '행' : String(g.line || '')), sub: String(g.line || '').replace(/\s*\(.*\)$/, '') + (g.express ? ' 급행' : '') + (xs.length ? ' · ' + xs.join(' → ') + ' 환승' : ' · 환승 없음'), c: g.color || '', live: !!t.live };
+var gEst = !!(g.estimated && !g.trainNo);   /* PY-TERM-EST-001: 시각표가 없어 서버가 간격으로 채운 '예상' 열차 — 행선지는 앞 열차 것을 복사한 값이라 믿을 수 없음 */
+return { est: gEst, ln: String(g.line || ''), term: gEst ? '' : (g.terminus || ''), ex: !!g.express, n: t.legs.length - 1, at: base + t.dep * 60000, arr: t.arrive, main: (g.terminus ? g.terminus + '행' : String(g.line || '')), sub: String(g.line || '').replace(/\s*\(.*\)$/, '') + (g.express ? ' 급행' : '') + (xs.length ? ' · ' + xs.join(' → ') + ' 환승' : ' · 환승 없음'), c: g.color || '', live: !!t.live };
 });
 }
 function railItems(s, r) {   /* PY-RAIL-001: KTX · 일반열차(TAGO) — 바로 가는 열차라 환승 0 */
