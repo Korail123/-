@@ -26030,6 +26030,7 @@ if (x.d && x.d.success) return cb(null, x.d);
 if (x.s === 401 && x.d && x.d.error === 'AUTH' && !retried && getCurrentUser().mode === 'pin' && typeof authgRefresh === 'function') {
 return authgRefresh(function (ok) { if (ok === true) xrCall(body, cb, true); else cb({ code: 'AUTH', message: x.d.message || '철도비서 로그인이 만료되었습니다.' }); });
 }
+if (x.d && x.d.error === 'NOT_FOUND' && body.action === 'xrRoster' && !retried) { return setTimeout(function () { xrCall(body, cb, true); }, 2000); }   /* XR-ROSTER-RETRY-001: 로그인은 됐는데 XROIS가 근무표를 빈 목록으로 줄 때가 있어 2초 뒤 한 번만 다시 조회 */
 var msg = (x.d && (x.d.message || x.d.error)) || ('HTTP ' + x.s);
 if (x.s === 400 && /날짜를 선택/.test(msg)) msg = '서버 함수가 예전 버전이에요. clever-action을 새 코드로 Deploy 해주세요.';
 cb({ code: (x.d && x.d.error) || ('HTTP' + x.s), message: msg });
