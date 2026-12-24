@@ -9833,6 +9833,11 @@ return { off: false, dia: diaNo, kind: rsLeaderFull(type, diaNo) || kindMap[type
 var BRIEF_MATE_WINDOW = 30;   // 분
 /* DBS-TIME-001: 다이아 표에 없는 다이아(임시 · 신규, 예: 12701)의 그 날 출근 · 퇴근 — 근무그룹 상세 창과 같은 XROIS 시각
 본인 = 이 폰의 XROIS 근무, 동료 = 그 사람이 공유한 그 날짜 시각, 없으면 같은 날 같은 다이아를 타는 사람 것. 짐작한 시각은 쓰지 않음 */
+function rsMateMembers() {   /* DBS-TEAM-001: 같이 출퇴근 · 동병상련은 내 조만. 조별 자료면 그대로, 전체 명단(로그인 직후 등)이면 근무그룹과 같은 기준으로 내 조만 고름 */
+var raw = (snapshot && snapshot.raw) || {}, l = Array.isArray(raw.members) ? raw.members : [], t = rsTeamNorm(myTeam() || curTeam() || '');
+if (raw.team && rsTeamNorm(raw.team) === t) return l;
+return rsGroupFilterMembers(l, String((getCurrentUser() || {}).employeeId || ''), t);
+}
 function rsXrDutyTimes(empId, key, diaNo) {
 var D = String(diaNo || '').trim().toUpperCase(); if (!D || !key || typeof xrTimeFor !== 'function') return null;
 var id = String(empId || ''), me = String((getCurrentUser() || {}).employeeId || ''), cache = (typeof rsSharedRouteCache === 'object' && rsSharedRouteCache) || {};
@@ -9882,7 +9887,7 @@ var mine = briefWorkEvents(me, dia);   /* [출근, 퇴근] 쌍으로 들어 있�
 var myStart = null, myEnd = null;
 for (var i = 0; i < mine.length; i++) if (mine[i].kind === '출근' && mine[i].t >= 0 && mine[i].t < 1440) { myStart = mine[i]; myEnd = mine[i + 1]; break; }
 if (!myStart) return { off: true };
-var others = (snapshot.raw.members || []).filter(function (m) { return m && m.employeeId !== me.employeeId; });
+var others = rsMateMembers().filter(function (m) { return m && m.employeeId !== me.employeeId; });
 function near(anchor) {
 var list = [];
 others.forEach(function (m) {
@@ -9929,7 +9934,7 @@ var myIn = mine.filter(function (e) { return e.kind === '출근' && e.t >= 0 && 
 var myOut = mine.filter(function (e) { return e.kind === '퇴근' && e.t >= 0 && e.t < 1440; });
 if (!myIn && !myOut.length) return { off: true };
 var ins = [], outs = [];
-(snapshot.raw.members || []).forEach(function (m) {
+rsMateMembers().forEach(function (m) {
 if (!m || m.employeeId === me.employeeId) return;
 briefWorkEvents(m, dia).forEach(function (e) {
 if (e.t < 0 || e.t >= 1440) return;
@@ -33101,7 +33106,7 @@ function dbsBuild() {
 if (!snapshotUsable()) return null;
 var dia = snapshot.raw.dia || [], mid = String((getCurrentUser() || {}).employeeId || ''), base = dbsBase();
 var ins = [], myIn = null, myOut = null, evs = {};
-(snapshot.raw.members || []).forEach(function (m) {
+rsMateMembers().forEach(function (m) {
 if (!m) return;
 var e = dbsEvents(m, dia, base); evs[m.employeeId] = e;
 for (var i = 0; i < e.length; i += 2) {
@@ -33114,7 +33119,7 @@ if (me) { myIn = e[i]; myOut = e[i + 1] || null; }
 ins.sort(function (a, b) { return a.t - b.t || String(a.name).localeCompare(String(b.name), 'ko'); });
 function near(anchor) {
 var list = []; if (!anchor) return list;
-(snapshot.raw.members || []).forEach(function (m) {
+rsMateMembers().forEach(function (m) {
 if (!m) return;
 (evs[m.employeeId] || []).forEach(function (e) {
 if (Math.abs(e.t - anchor.t) <= BRIEF_MATE_WINDOW) list.push({ id: m.employeeId, name: m.name || m.employeeId, t: e.t, kind: e.kind, me: String(m.employeeId) === mid && e.t === anchor.t });
@@ -33187,10 +33192,10 @@ var mine = dbsEvents(me, dia, k), myIn = null, myOut = null;
 for (var i = 0; i < mine.length; i++) if (mine[i].kind === '출근' && mine[i].t >= 0 && mine[i].t < 1440) { myIn = mine[i]; myOut = mine[i + 1] || null; break; }
 if (!myIn) mine.forEach(function (e) { if (e.kind === '퇴근' && e.t >= 0 && e.t < 1440) myOut = e; });
 var evs = {};
-(snapshot.raw.members || []).forEach(function (m) { if (m) evs[m.employeeId] = dbsEvents(m, dia, k); });
+rsMateMembers().forEach(function (m) { if (m) evs[m.employeeId] = dbsEvents(m, dia, k); });
 function near(anchor) {
 var list = []; if (!anchor) return list;
-(snapshot.raw.members || []).forEach(function (m) {
+rsMateMembers().forEach(function (m) {
 if (!m) return;
 (evs[m.employeeId] || []).forEach(function (e) {
 var me1 = String(m.employeeId) === mid;
@@ -33212,6 +33217,7 @@ return { t: Math.abs(d) + '분 ' + (d > 0 ? '후' : '전'), c: d > 0 ? 'after' :
 }
 function dbsMode(n) { dbsCur = n; dbsRender(); }
 function openDbs() { dbsCur = 1; dbsRender(); $('dbs-pop').classList.add('active');
+try { groupEnsureTeamMap(function () { if ($('dbs-pop').classList.contains('active')) dbsRender(); }); } catch (e) {}   /* DBS-TEAM-001: 조 대조표 (5분 안에 받았으면 다시 받지 않음) */
 try { rsShareFetch(function (ok) { if (ok && $('dbs-pop').classList.contains('active')) dbsRender(); }); } catch (e) {} }   /* DBS-TIME-001: 동료가 공유한 출근 · 퇴근 시각 (30초 안에 받았으면 다시 받지 않음) */
 function closeDbs() { $('dbs-pop').classList.remove('active'); }
 function dbsInfo(id) {
