@@ -41032,16 +41032,18 @@ return best || [x, y];
    - 지도 그리는 프로그램(MapLibre)은 노선도를 처음 열 때만 불러옴 · 노선도 좌표(DNM.k · tx · ty)에 맞춰 지도를 따라 움직임(지도는 손가락 조작을 받지 않음)
    - 못 불러오거나(인터넷 · WebGL 없음) 8초 안에 안 그려지면 예전 그림 지도(오픈스트리트맵 → Esri)로 */
 (function () {
-var V = 'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl', ST = 'https://tiles.openfreemap.org/styles/bright';
+var VS = ['https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl', 'vendor/maplibre-gl-4.7.1/maplibre-gl', 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl'], ST = 'https://tiles.openfreemap.org/styles/bright';   /* MAP-CDN-001: jsdelivr가 막힌 폰은 다시 시도할 때 철도비서 서버 사본 → unpkg 순으로 받음 */
 var state = '', map = null, div = null, glTry = 0, glErrAt = 0;
 function fail() { state = 'fail'; window.DNM_GL_ON = false; window.DNM_GL_WAIT = false; if (div) div.style.display = 'none'; try { dnmTiles(); } catch (e) {} }
 function start() {
 if (state) return; state = 'load'; window.DNM_GL_WAIT = true;
 var stage = document.getElementById('dnm-stage'); if (!stage) { state = 'fail'; return; }
 var t = 0;   /* MAP-BRIGHT-001: 늦게 그려져도 예전 그림 지도(오픈스트리트맵 · Esri)로 바꾸지 않고 밝은 지도를 계속 기다림 (사용자 요청: 항상 밝은 지도) */
+var V = VS[glTry % VS.length];
 var css = document.createElement('link'); css.rel = 'stylesheet'; css.crossOrigin = 'anonymous'; css.href = V + '.css'; document.head.appendChild(css);
+css.onerror = function () { try { css.remove(); } catch (e) {} };   /* 못 받은 지도 글자 모양 파일은 지워서 다음 곳에서 다시 받게 */
 var js = document.createElement('script'); js.crossOrigin = 'anonymous'; js.src = V + '.js'; js.async = true;   /* MAP-CACHE-001: 폰 저장이 되도록 CORS로 받음 */
-js.onerror = function () { state = 'err'; glErrAt = Date.now(); try { js.remove(); } catch (e) {} if (glTry >= 3) { try { rsFnDiag('map', '노선도 지도 프로그램을 불러오지 못함 (3번 다시 시도 실패)', null, true); } catch (eD) {} } if (++glTry <= 3) setTimeout(function () { if (state === 'err') { state = ''; start(); } }, 3000); };   /* MAP-BRIGHT-001: 못 받으면 3초 뒤 다시 (3번) · 그 뒤에는 노선도를 다시 볼 때 다시 시도 */
+js.onerror = function () { state = 'err'; glErrAt = Date.now(); try { js.remove(); } catch (e) {} if (glTry >= 3) { try { rsFnDiag('map', '노선도 지도 프로그램을 불러오지 못함 (jsdelivr · 철도비서 서버 · unpkg 모두 실패)', null, true); } catch (eD) {} } if (++glTry <= 3) setTimeout(function () { if (state === 'err') { state = ''; start(); } }, 3000); };   /* MAP-BRIGHT-001: 못 받으면 3초 뒤 다시 (3번) · 그 뒤에는 노선도를 다시 볼 때 다시 시도 */
 js.onload = function () {
 if (state === 'fail') return;   /* MAP-FLIP-001: 늦게 도착하면 무시(지도가 두 번 바뀌지 않게) */
 try {
