@@ -16089,7 +16089,7 @@ if (r && r.success) {
 try { LS.setItem('pushSubMark', mark); LS.setItem('pushSubAt', String(Date.now())); LS.removeItem('pushSig_' + u.employeeId); LS.removeItem('pushWatchSig_' + u.employeeId); } catch (e) {}
 pushClientDiag('server-subscribe-ok', 'Supabase 구독 등록 성공'); res(sub);
 } else {
-pushClientDiag('server-subscribe-failed', (r && (r.message || r.errorCode)) || '서버가 구독 등록을 거부했습니다.'); res(known && !requireServer ? sub : null);   /* 일반 자동 동기화는 기존 구독 유지, 사용자가 누른 복구는 서버 성공을 확인 */
+pushClientDiag((r && (r.errorCode === 'AUTH' || /로그인이 만료/.test(r.message || ''))) ? 'server-subscribe-auth' : 'server-subscribe-failed', (r && (r.message || r.errorCode)) || '서버가 구독 등록을 거부했습니다.'); res(known && !requireServer ? sub : null);   /* PUSH-AUTH-001: 로그인 만료로 거절된 건 다시 로그인하면 등록되므로 오류 기록에서 뺌(다른 서버 호출 기록과 같은 기준) */   /* 일반 자동 동기화는 기존 구독 유지, 사용자가 누른 복구는 서버 성공을 확인 */
 }
 });
 });
