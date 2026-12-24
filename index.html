@@ -15038,7 +15038,7 @@ if (old) return;
 var host = document.getElementById('settings-section'); if (!host) return;
 /* 사용자 요청: 환경설정 '카테고리'로 · 관리자만 · 제목 '인증코드 발급' · 문구는 짧게 */
 var sec = document.createElement('section'); sec.className = 'settings-category ac-sec'; sec.id = 'admin-code-sec';
-sec.innerHTML = '<h2 class="settings-category-title"><span class="settings-category-mark other"></span>관리자</h2><div class="setting-grid"><button type="button" class="set-tile" id="ac-open" onclick="adminCodeOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="비밀번호" alt="" aria-hidden="true"><span class="set-label">인증코드 발급</span></button><button type="button" class="set-tile" id="al-open" onclick="accessLogOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="근무통계" alt="" aria-hidden="true"><span class="set-label">접속 이력 확인</span></button><button type="button" class="set-tile" id="el-open" onclick="errLogOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="알림소리" alt="" aria-hidden="true"><span class="set-label">오류 · 진단 기록</span></button><button type="button" class="set-tile" id="rt-open" onclick="railTestOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="열차운행조회" alt="" aria-hidden="true"><span class="set-label">KTX·일반 시간표 시험</span></button></div>';   /* RAIL-TEST-001 */   /* ACCESS-LOG-001 */
+sec.innerHTML = '<h2 class="settings-category-title"><span class="settings-category-mark other"></span>관리자</h2><div class="setting-grid"><button type="button" class="set-tile" id="ac-open" onclick="adminCodeOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="비밀번호" alt="" aria-hidden="true"><span class="set-label">인증코드 발급</span></button><button type="button" class="set-tile" id="al-open" onclick="accessLogOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="근무통계" alt="" aria-hidden="true"><span class="set-label">접속 이력 확인</span></button><button type="button" class="set-tile" id="el-open" onclick="errLogOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="알림소리" alt="" aria-hidden="true"><span class="set-label">오류 · 진단 기록</span></button><button type="button" class="set-tile" id="rt-open" onclick="railTestOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="열차운행조회" alt="" aria-hidden="true"><span class="set-label">KTX·일반 시간표 시험</span></button><button type="button" class="set-tile" id="kt-open" onclick="kricTestOpen()"><img class="set-art" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="열차운행조회" alt="" aria-hidden="true"><span class="set-label">전철 시각표 점검</span></button></div>';   /* KRIC-TEST-001 */   /* RAIL-TEST-001 */   /* ACCESS-LOG-001 */
 var ver = document.getElementById('app-version'); if (ver && ver.parentNode === host) host.insertBefore(sec, ver); else host.appendChild(sec);
 if (!document.getElementById('admin-code-pop')) {   /* 팝업은 한 번만 만들고 다시 쓰기 (입력 중인 칸이 지워지지 않게 · 같은 id 두 개 방지) */
 var pop = document.createElement('div'); pop.id = 'admin-code-pop'; pop.className = 'dia-modal'; pop.setAttribute('onclick', 'if(event.target===this)adminCodeClose()');
@@ -42419,6 +42419,41 @@ var ms = Date.now() - t0;
 if (!r || !r.success) { out.innerHTML = '<b style="color:#d92d20">실패</b> (' + ms + 'ms)<br>' + E((r && (r.message || r.error)) || '응답 없음') + (r && r.note ? '<br>' + E(r.note) : ''); return; }
 var L = r.trains || [];
 out.innerHTML = '<b style="color:#12a150">성공</b> (' + ms + 'ms) · ' + L.length + '대' + (r.note ? '<br>' + E(r.note) : '') + '<br>' + L.map(function (x) { return E(x.dep) + ' → ' + E(x.arr) + ' · ' + E(x.grade) + ' ' + E(x.no); }).join('<br>');
+});
+};
+})();
+</script>
+<script id="kric-test-js">/* KRIC-TEST-001: 관리자 '전철 시각표 점검' — 서버 subway에 역 시각표를 바로 요청 (폰 저장 안 거침). 서울시 시각표가 없는 코레일 구간(경의중앙 등)은 서버가 KRIC에서 받아 옴 */
+(function () {
+function E(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function pop() {
+var el = document.getElementById('kt-pop'); if (el) return el;
+el = document.createElement('div'); el.id = 'kt-pop'; el.className = 'dia-modal'; el.setAttribute('onclick', 'if(event.target===this)kricTestClose()');
+el.innerHTML = '<div class="dia-dialog" style="max-width:420px;width:100%"><div class="dia-dialog-title">전철 시각표 점검</div>'
++ '<div style="font-size:12px;opacity:.75;margin-bottom:6px">경의중앙선 · 경춘선처럼 코레일 구간 역을 넣어 보세요. 서버가 바로 받아 와요.</div>'
++ '<div style="display:flex;gap:8px;margin:6px 0"><input id="kt-st" class="ps-in ps-txt" value="팔당" aria-label="역 이름" style="flex:1"><select id="kt-w" class="ps-in" aria-label="요일" style="flex:0 0 92px"><option value="1">평일</option><option value="2">토요일</option><option value="3">휴일</option></select></div>'
++ '<button type="button" class="ps-btn ps-main" onclick="kricTestRun()">점검</button>'
++ '<div id="kt-out" style="margin-top:10px;font-size:13px;line-height:1.55;max-height:46vh;overflow:auto"></div>'
++ '<div class="dia-dialog-actions"><button type="button" class="dia-text-btn" onclick="kricTestClose()">닫기</button></div></div>';
+document.body.appendChild(el); return el;
+}
+window.kricTestOpen = function () { var el = pop(); try { document.getElementById('kt-w').value = String(typeof dstWeekTag === 'function' ? dstWeekTag() : 1); } catch (e) {} el.classList.add('active'); };
+window.kricTestClose = function () { var el = document.getElementById('kt-pop'); if (el) el.classList.remove('active'); };
+window.kricTestRun = function () {
+var st = document.getElementById('kt-st').value.trim(), w = +document.getElementById('kt-w').value || 1, out = document.getElementById('kt-out');
+if (!st) { out.textContent = '역 이름을 넣어 주세요.'; return; }
+out.textContent = '점검 중…'; var t0 = Date.now();
+dstRequest({ timetable: { station: st, week: w } }, function (r) {
+var ms = Date.now() - t0;
+if (!r || !r.success) { out.innerHTML = '<b style="color:#d92d20">실패</b> (' + ms + 'ms)<br>' + E((r && (r.message || r.error)) || '응답 없음'); return; }
+var L = r.lines || [], n = 0;
+var h = L.map(function (l) {
+return '<div style="margin-top:8px"><b style="color:' + E(l.color || '#667085') + '">● ' + E(l.name) + '</b>' + (l.dirs || []).map(function (d) {
+var R = d.rows || [], ex = R.filter(function (x) { return x.exp; }).length; n += R.length;
+return '<div style="margin-left:10px">' + E(d.label || '방향') + ' 방면 · ' + R.length + '개' + (ex ? ' (급행 ' + ex + ')' : '') + '<br><small style="opacity:.75">' + R.slice(0, 4).map(function (x) { return E(x.t) + ' ' + E(x.to) + '행' + (x.exp ? '(급)' : ''); }).join(' · ') + (R.length > 4 ? ' …' : '') + '</small></div>';
+}).join('') + '</div>';
+}).join('');
+out.innerHTML = '<b style="color:#12a150">성공</b> (' + ms + 'ms) · 노선 ' + L.length + '개 · 시각 ' + n + '개' + h;
 });
 };
 })();
