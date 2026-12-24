@@ -9822,6 +9822,7 @@ var diaNo = String(info.dia || '').trim();
 var meta = diaNo ? diaByNumber(diaNo) : null;
 var start = String(info.start || (meta && meta.start) || '').slice(0, 5);
 var end = String(info.end || (meta && meta.end) || '').slice(0, 5);
+if (!start || !end) { var xt1 = rsXrDutyTimes(mb.employeeId, key, diaNo); if (xt1) { start = start || xt1.start; end = end || xt1.end; } }   /* DBS-TIME-001 */
 var trains = [info.train1 || (meta && meta.train1), info.train2 || (meta && meta.train2), info.train3 || (meta && meta.train3)]
 .map(function (x) { return String(x || '').trim(); }).filter(function (x) { return x; });
 var nextDay = !isNaN(parseHM(start)) && !isNaN(parseHM(end)) && parseHM(end) <= parseHM(start);
@@ -9830,6 +9831,25 @@ return { off: false, dia: diaNo, kind: rsLeaderFull(type, diaNo) || kindMap[type
 /* 오늘의 브리핑: 내 출근 · 퇴근 시각 앞뒤 30분 안에 출근하거나 퇴근하는 그룹원
 - 어제 야간 근무자의 오늘 아침 퇴근, 오늘 밤 퇴근 시각 근처의 내일 새벽 출근까지 포함 */
 var BRIEF_MATE_WINDOW = 30;   // 분
+/* DBS-TIME-001: 다이아 표에 없는 다이아(임시 · 신규, 예: 12701)의 그 날 출근 · 퇴근 — 근무그룹 상세 창과 같은 XROIS 시각
+본인 = 이 폰의 XROIS 근무, 동료 = 그 사람이 공유한 그 날짜 시각, 없으면 같은 날 같은 다이아를 타는 사람 것. 짐작한 시각은 쓰지 않음 */
+function rsXrDutyTimes(empId, key, diaNo) {
+var D = String(diaNo || '').trim().toUpperCase(); if (!D || !key || typeof xrTimeFor !== 'function') return null;
+var id = String(empId || ''), me = String((getCurrentUser() || {}).employeeId || ''), cache = (typeof rsSharedRouteCache === 'object' && rsSharedRouteCache) || {};
+function ok(t) { return t && !t.est && !isNaN(parseHM(String(t.start || '').slice(0, 5))) && !isNaN(parseHM(String(t.end || '').slice(0, 5))) ? { start: String(t.start).slice(0, 5), end: String(t.end).slice(0, 5) } : null; }
+function from(own) {
+var rt = cache[own] && cache[own].routes; if (!rt) return null;
+var dy = rt['@days'] && rt['@days'][key];
+return (dy && xrNorm(dy.dia) === xrNorm(D) && ok(dy)) || (rt[D] ? ok(xrTimeFor(key, D, own === me ? '-' : own, rt[D])) : null);
+}
+try {
+var t = null;
+if (id === me) t = ok(xrTimeFor(key, D, me, typeof rpGet === 'function' ? rpGet(D) : null));
+t = t || from(id); if (t) return t;
+var ks = Object.keys(cache); for (var i = 0; i < ks.length; i++) { if (ks[i] !== id && (t = from(ks[i]))) return t; }
+} catch (e) {}
+return null;
+}
 function briefWorkEvents(mb, dia) {
 var out = [], t = todayKST();
 for (var d = -1; d <= 1; d++) {
@@ -9843,6 +9863,7 @@ if (type !== '주' && type !== '야') continue;
 var diaNo = String(info.dia || '').trim(), meta = diaNo ? diaByNumber(diaNo) : null;
 var s0 = parseHM(String(info.start || (meta && meta.start) || '').slice(0, 5));
 var e0 = parseHM(String(info.end || (meta && meta.end) || '').slice(0, 5));
+if (isNaN(s0) || isNaN(e0)) { var xt0 = rsXrDutyTimes(mb.employeeId, key, diaNo); if (xt0) { s0 = parseHM(xt0.start); e0 = parseHM(xt0.end); } }   /* DBS-TIME-001 */
 if (isNaN(s0) || isNaN(e0)) continue;
 var st = d * 1440 + s0, en = d * 1440 + e0 + (e0 <= s0 ? 1440 : 0);
 out.push({ t: st, kind: '출근', dia: diaNo, type: type }, { t: en, kind: '퇴근', dia: diaNo, type: type });
@@ -30292,7 +30313,7 @@ return list.slice(0, 4).map(function (m) { return '<div class="p"><b>' + e(m.nam
 };
 cards.push('<div class="mm-cv c3"><div class="k">WITH YOU · ±30분</div><div class="two"><div><h4>내 출근 ' + hm(mates.start.t) + '</h4>' + col(mates.atStart || []) + '</div>' +
 '<div><h4>내 퇴근 ' + (mates.end ? hm(mates.end.t) : '-') + '</h4>' + col(mates.atEnd || []) + '</div></div></div>');
-} else if (mates && mates.off) cards.push('<div class="mm-cv c3"><div class="k">WITH YOU · ±30분</div><div class="ln" style="margin-top:8px">오늘은 출근하지 않아요</div></div>');
+} else if (mates && mates.off) cards.push('<div class="mm-cv c3"><div class="k">WITH YOU · ±30분</div><div class="ln" style="margin-top:8px">' + (duty && !duty.off ? '내 출근 시각을 아직 몰라요' : '오늘은 출근하지 않아요') + '</div></div>');
 if (same && !same.off) {
 var all = (same.ins || []).slice(), me = (getCurrentUser().name || '나');
 if (same.myIn) all.push({ name: me, t: same.myIn.t, me: 1 });
@@ -33065,6 +33086,7 @@ var type = String(info.type || info.label || '').trim();
 if (type !== '주' && type !== '야') continue;
 var diaNo = String(info.dia || '').trim(), meta = diaNo ? diaByNumber(diaNo) : null;
 var s0 = parseHM(String(info.start || (meta && meta.start) || '').slice(0, 5)), e0 = parseHM(String(info.end || (meta && meta.end) || '').slice(0, 5));
+if (isNaN(s0) || isNaN(e0)) { var xt0 = rsXrDutyTimes(mb.employeeId, key, diaNo); if (xt0) { s0 = parseHM(xt0.start); e0 = parseHM(xt0.end); } }   /* DBS-TIME-001 */
 if (isNaN(s0) || isNaN(e0)) continue;
 var st = d * 1440 + s0, en = d * 1440 + e0 + (e0 <= s0 ? 1440 : 0);
 out.push({ t: st, kind: '출근', type: type }, { t: en, kind: '퇴근', type: type });
@@ -33119,9 +33141,11 @@ $('dbs-n1').textContent = T2 && !T2.off && T2.myIn ? d.ins.length : 0;
 if (dbsCur === 1) {
 var T1 = null; try { T1 = dbsToday2(); } catch (e) {}
 if (!T1 || T1.off) { body.innerHTML = '<div class="dbs-none">오늘은 쉬는 날이라 보여줄 사람이 없어요.<br><small>' + esc((T1 && T1.label) || '휴무') + '</small></div>'; $('dbs-n1').textContent = 0; return; }
-if (!T1.myIn) { body.innerHTML = '<div class="dbs-none">오늘은 출근하지 않아요.<br><small>비번</small></div>'; $('dbs-n1').textContent = 0; return; }
-if (!d.ins.length) { body.innerHTML = '<div class="dbs-none">출근하는 사람이 없어요.</div>'; return; }
-body.innerHTML = '<div class="dbs-list">' + d.ins.map(function (x) {
+if (!T1.myIn && T1.type === '비') { body.innerHTML = '<div class="dbs-none">오늘은 출근하지 않아요.<br><small>비번</small></div>'; $('dbs-n1').textContent = 0; return; }
+var noT = !T1.myIn ? '<div class="dbs-tip">오늘은 ' + (T1.type === '야' ? '야간' : '주간') + ' 근무인데 내 출근 시각을 아직 몰라요. XROIS를 연동하면 나와요.</div>' : '';   /* DBS-TIME-001: 시각을 모르는 것과 비번은 다름 */
+$('dbs-n1').textContent = d.ins.length;
+if (!d.ins.length) { body.innerHTML = noT + '<div class="dbs-none">출근하는 사람이 없어요.</div>'; return; }
+body.innerHTML = noT + '<div class="dbs-list">' + d.ins.map(function (x) {
 return '<button type="button" class="dbs-row' + (x.me ? ' me' : '') + '" onclick="dbsInfo(' + jsArg(x.id) + ')"><span class="dbs-tm">' + dbsHM(x.t) + '</span><b>' + esc(x.name) + dbsMeTag(x) + '</b></button>';
 }).join('') + '</div><div class="dbs-tip">이름을 누르면 다이아 상세정보</div>';
 return;
@@ -33129,7 +33153,7 @@ return;
 var T = dbsToday2();
 if (T.off) { body.innerHTML = '<div class="dbs-none">오늘은 쉬는 날이라 보여줄 사람이 없어요.<br><small>' + esc(T.label || '휴무') + '</small></div>'; return; }
 function col(title, anchor, list) {
-if (!anchor) return '<div class="dbs-col dim"><div class="dbs-ch">' + title + '<b>-</b></div><div class="dbs-none">오늘은 ' + (title.indexOf('출근') >= 0 ? '출근' : '퇴근') + '하지 않아요</div></div>';
+if (!anchor) return '<div class="dbs-col dim"><div class="dbs-ch">' + title + '<b>-</b></div><div class="dbs-none">' + (T.type === '비' ? '오늘은 ' + (title.indexOf('출근') >= 0 ? '출근' : '퇴근') + '하지 않아요' : '시각을 아직 몰라요') + '</div></div>';
 return '<div class="dbs-col"><div class="dbs-ch">' + title + '<b>' + (anchor ? dbsHM(anchor.t) : '-') + '</b></div>' +
 (anchor ? '<div class="dbs-cs">' + dbsHM(anchor.t - 30) + ' ~ ' + dbsHM(anchor.t + 30) + '</div>' : '') +
 '<div class="dbs-tl">' + (list.length ? list.map(function (x) {
@@ -33187,7 +33211,8 @@ if (d === 0) return { t: '같은 시각', c: 'same' };
 return { t: Math.abs(d) + '분 ' + (d > 0 ? '후' : '전'), c: d > 0 ? 'after' : 'before' };
 }
 function dbsMode(n) { dbsCur = n; dbsRender(); }
-function openDbs() { dbsCur = 1; dbsRender(); $('dbs-pop').classList.add('active'); }
+function openDbs() { dbsCur = 1; dbsRender(); $('dbs-pop').classList.add('active');
+try { rsShareFetch(function (ok) { if (ok && $('dbs-pop').classList.contains('active')) dbsRender(); }); } catch (e) {} }   /* DBS-TIME-001: 동료가 공유한 출근 · 퇴근 시각 (30초 안에 받았으면 다시 받지 않음) */
 function closeDbs() { $('dbs-pop').classList.remove('active'); }
 function dbsInfo(id) {
 try {
