@@ -2587,14 +2587,6 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
       <label for="signup-team" class="ico-lab"><img class="lab-ico" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="근무그룹" alt="" aria-hidden="true">조</label>
       <div class="signup-team-radios" role="radiogroup" aria-label="조 선택"><label class="st-r"><input type="radio" name="signup-team-r" value="1종조" onchange="document.getElementById('signup-team').value=this.value"><span>1종조</span></label><label class="st-r"><input type="radio" name="signup-team-r" value="2종조" onchange="document.getElementById('signup-team').value=this.value"><span>2종조</span></label><label class="st-r"><input type="radio" name="signup-team-r" value="디젤조" onchange="document.getElementById('signup-team').value=this.value"><span>디젤조</span></label><label class="st-r"><input type="radio" name="signup-team-r" value="부기관사조" checked onchange="document.getElementById('signup-team').value=this.value"><span>부기관사조</span></label><label class="st-r"><input type="radio" name="signup-team-r" value="지부조" onchange="document.getElementById('signup-team').value=this.value"><span>지부조</span></label><label class="st-r"><input type="radio" name="signup-team-r" value="팀장조" onchange="document.getElementById('signup-team').value=this.value"><span>팀장조</span></label></div><select id="signup-team" class="signup-select" hidden aria-hidden="true" tabindex="-1"><option value="1종조">1종조</option><option value="디젤조">디젤조</option><option value="2종조">2종조</option><option value="부기관사조" selected>부기관사조</option><option value="지부조">지부조</option><option value="팀장조">팀장조</option></select>
     </div>
-    <div class="input-group">
-      <label for="signup-code">인증번호</label>
-      <div style="display:flex;gap:8px;align-items:stretch">
-        <input type="password" id="signup-code" inputmode="numeric" maxlength="4" placeholder="4자리 인증번호" autocomplete="off" required style="flex:1;min-width:0">
-        <button type="button" class="btn" id="signup-verify-btn" onclick="verifySignupCode()" style="width:auto;min-width:100px;padding:0 14px;margin:0">인증하기</button>
-      </div>
-      <div id="signup-verify-message" class="status-message" style="margin-top:6px"></div>
-    </div>
     <button type="submit" class="btn" id="signup-btn">회원가입 완료</button>
     <button type="button" class="signup-link-btn" onclick="switchSection('login-section')">로그인으로 돌아가기</button>
     <div id="signup-loading" class="loading">회원가입 처리 중...</div>
@@ -4025,14 +4017,6 @@ if (document.readyState !== 'loading') paint(); else document.addEventListener('
   </div>
 </div>
 <script>try { applyAppIcons(); } catch (e) {}
-document.addEventListener('DOMContentLoaded', function () {
-var codeEl = document.getElementById('signup-code');
-if (codeEl) codeEl.addEventListener('input', function () {
-signupCodeVerified = false;
-var m = document.getElementById('signup-verify-message');
-if (m) m.textContent = '';
-});
-});
 (function () {
 var days = ['일','월','화','수','목','금','토'];
 function p(n) { return n < 10 ? '0' + n : '' + n; }
@@ -13764,27 +13748,8 @@ return false;
 doLogin(empno, nm, false);
 return false;
 }
-var signupCodeVerified = false;
 var signupPending = null;
 var PRIVACY_CONSENT_VERSION = '2026-10-11-v1';
-function verifySignupCode() {
-var code = $('signup-code').value.trim();
-var msg = $('signup-verify-message');
-var btn = $('signup-verify-btn');
-signupCodeVerified = false;
-msg.style.color = '#666';
-msg.textContent = '확인 중...';
-if (btn) btn.disabled = true;
-api({ action: 'verifyCode', code: code }, function (r) {
-if (btn) btn.disabled = false;
-signupCodeVerified = !!(r && r.success);
-msg.style.color = signupCodeVerified ? '#16803c' : '#c62828';
-msg.textContent = signupCodeVerified
-? '인증이 완료되었습니다.'
-: ((r && r.message) || '인증번호가 올바르지 않습니다.');
-});
-return false;
-}
 function handleSignup(e) {
 e.preventDefault();
 var empno = $('signup-empno').value.trim();
@@ -13809,10 +13774,6 @@ if ($('signup-pin')) {
 if (!/^[0-9]{4}$/.test(spin)) { msg.textContent = '개인 비밀번호는 숫자 4자리로 입력해주세요.'; return false; }
 if (spin !== spin2) { msg.textContent = '개인 비밀번호 두 번 입력이 달라요.'; $('signup-pin2').value = ''; return false; }
 if (!authgPinOk(spin, empno)) { msg.textContent = '개인 비밀번호는 숫자 4자리로 입력해주세요.'; return false; }
-}
-if (!signupCodeVerified) {
-msg.textContent = '인증번호 확인을 먼저 완료해주세요.';
-return false;
 }
 signupPending = { employeeId: empno, name: name, team: '', pin: spin };   /* WELCOME-001: 조는 가입 후 환영 안내에서 고름 */   /* PIN 은 메모리에만, 등록 직후 지움 */
 document.querySelectorAll('input[name="privacy-consent-choice"]').forEach(function (el) { el.checked = false; });
@@ -13848,7 +13809,6 @@ var payload = {
 action: 'signup',
 employeeId: signupPending.employeeId,
 name: signupPending.name,
-verificationCode: $('signup-code').value.trim(),
 consent: 'agree',
 consentAt: new Date().toISOString(),
 consentVersion: PRIVACY_CONSENT_VERSION
@@ -13865,7 +13825,6 @@ try { LS.setItem('rs_welcome_new_' + signupPending.employeeId, '1'); } catch (e)
 try { LS.setItem('rs_wbg', '0'); LS.removeItem('rs_icon_theme'); document.documentElement.classList.remove('wbg-on', 'wbg-night', 'theme-day'); if (typeof wbgGlass === 'function') wbgGlass(); if (typeof applyAppIcons === 'function') applyAppIcons(document); } catch (e) {}   /* NEW-DEFAULT-001: 신규회원은 테마 기본(배경 효과 끔) + 기본 아이콘으로 시작 (설정 백업으로 다른 폰에도 따라감) */
 var sp = signupPending;
 signupPending = null;
-signupCodeVerified = false;
 $('signup-form').reset();
 $('signup-message').textContent = '';
 signupFinish(sp);   /* 001-D: 개인 비밀번호까지 등록하고 바로 시작(안 되면 예전처럼 로그인 안내) */
@@ -32410,7 +32369,7 @@ var o = (orgs || []).filter(function (x) { return x.code === code; })[0]; if (!o
 if (!confirm(o.hq + ' · ' + o.name + '\n\n이 사업소가 맞나요? 정한 뒤에는 관리자만 바꿀 수 있어요.')) return cb(false);
 var u = getCurrentUser() || {};
 api({ action: 'setMyOrg', employeeId: u.employeeId, token: u.token, org: code }, function (r) {
-if (r && r.success) { refreshSnapshot(true, null); return cb(true); }
+if (r && r.success) { refreshSnapshot(true, null); return cb(true, r.approved === true); }   /* SIGNUP-OPEN-001: 고르면 바로 승인 */
 showToast((r && r.message) || '소속을 저장하지 못했어요. 다시 눌러 주세요.');
 if (r && r.errorCode === 'SET') refreshSnapshot(true, null);
 cb(false);
@@ -32432,7 +32391,7 @@ try { var t1 = todayKST(); if (!w[0]) rsWorkStartFirst(getDateKey(t1.y, t1.m, 1)
 setTimeout(function () { try { if (rsOrgXrOnly() && !crewLinked()) onbOpen(); } catch (e) {} }, 900);
 }
 if (was && w[1] === '0' && st.approved) {
-showToast('관리자가 승인했어요. 이제 동료 근무를 볼 수 있어요.');
+if (w[0]) showToast('관리자가 승인했어요. 이제 동료 근무를 볼 수 있어요.');
 setTimeout(function () { try { dia3Fetch(); } catch (e) {} try { if (myWorkSettingMissing()) onbOpen(); } catch (e) {} }, 600);
 }
 }
@@ -32445,7 +32404,7 @@ var sec = document.getElementById(id); if (!sec) return;
 var c = sec.querySelector('.org-wait'); if (!on) { if (c) c.remove(); return; }
 if (!c) { c = document.createElement('div'); c.className = 'org-wait'; c.setAttribute('role', 'status'); var h1 = id === 'main-section' ? null : sec.querySelector('h1'); sec.insertBefore(c, h1 ? h1.nextSibling : sec.firstChild); }
 c.innerHTML = st.org && nt ? '<div><b>근무조를 골라 주세요</b>' + esc(RS_TEAMS.join(' · ')) + ' 중에서 골라요.' + (st.approved ? '' : ' 지금은 관리자 승인 대기 중이에요.') + '</div><button type="button" onclick="orgPopOpen()">조 고르기</button>' : st.org ? '<div><b>관리자 승인 대기 중</b>승인되면 동료 근무 · ' + (rsOrgXrOnly() ? '' : '순서표 · ') + '게시판이 열려요.</div><button type="button" onclick="rsOrgRecheck(this)">확인</button>'
-: '<div><b>소속을 골라 주세요</b>소속을 고르면 관리자가 확인하고 승인해요.</div><button type="button" onclick="orgPopOpen()">소속 고르기</button>';
+: '<div><b>소속을 골라 주세요</b>소속을 고르면 같은 사업소 동료 근무가 열려요.</div><button type="button" onclick="orgPopOpen()">소속 고르기</button>';
 });
 }
 function rsOrgRecheck(b) { b.disabled = true; refreshSnapshot(true, function () { b.disabled = false; if (rsOrgPending()) showToast('아직 승인 전이에요.'); }); }
@@ -32474,11 +32433,11 @@ if (orgPopBusy) return;
 if (!orgPopPick) { showToast('소속을 하나 골라 주세요.'); return; }
 var tm = orgPopTeam; if (!tm && rsOrgTeamsOf(orgPopList, orgPopPick).length) { showToast('근무조도 골라 주세요.'); return; }
 function team() {
-if (!tm) { orgPopBusy = false; orgPopClose(); showToast('소속을 저장했어요. 관리자 승인을 기다려 주세요.'); return; }
+if (!tm) { orgPopBusy = false; orgPopClose(); showToast('소속을 저장했어요.'); return; }
 teamSetRemote(tm, function (r) {
 orgPopBusy = false;
 if (!r || !r.success) { showToast('조를 저장하지 못했어요. 다시 눌러 주세요.'); orgPopLock = true; orgPopDraw(); return; }
-teamPut(tm); orgPopClose(); showToast(orgPopLock ? '근무조를 저장했어요.' : '저장했어요. 관리자 승인을 기다려 주세요.');
+teamPut(tm); orgPopClose(); showToast(orgPopLock ? '근무조를 저장했어요.' : '저장했어요.');
 try { rsTeamResync(); } catch (e) {} try { teamRenderMine(); } catch (e) {}
 });
 }
@@ -32617,7 +32576,7 @@ var orgs = null, orgOff = false, orgSt = null, orgPick = '', orgBusy = false, ap
 function teams() { return orgSt && orgSt.org ? rsOrgTeamsOf(orgs, orgSt.org) : RS_TEAMS_CRL; }   /* ORG-TEAM-001: 고른 사업소의 조만 */
 function noTeam() { return !orgOff && !!(orgSt && orgSt.org) && !teams().length; }   /* 조가 아직 없는 사업소: 그 장은 건너뜀 */
 var TITLES = ['환영', '① 소속 선택', '② 근무조 선택', '③ 표현방식 선택', '④ 근무표 방식', '⑤ XROIS 연동', '⑥ 알림설정', '⑦ 앱 설치', '⑧ 환경설정'];
-var TODO = [['소속 선택', '본부 · 사업소 고르기 (관리자 승인)'], ['근무조 선택', '내 조 순서표로 근무표 · 근무그룹 맞추기'], ['표현방식 선택', '주·야·비·휴 / 일근·박·가일·S'], ['XROIS / 철도비서+XROIS', '근무표를 만드는 방식 고르기'], ['XROIS 연동', '실제 다이아 · 근무시간 자동 반영'], ['알림설정', '운휴 · 통과·도착 · 출근·출무 알림'], ['앱 설치', '아이폰 · 갤럭시 홈 화면에 추가'], ['환경설정', '공지 · 건의 · 사용가이드 · 배경효과 · 아이콘']];
+var TODO = [['소속 선택', '본부 · 사업소 고르기'], ['근무조 선택', '내 조 순서표로 근무표 · 근무그룹 맞추기'], ['표현방식 선택', '주·야·비·휴 / 일근·박·가일·S'], ['XROIS / 철도비서+XROIS', '근무표를 만드는 방식 고르기'], ['XROIS 연동', '실제 다이아 · 근무시간 자동 반영'], ['알림설정', '운휴 · 통과·도착 · 출근·출무 알림'], ['앱 설치', '아이폰 · 갤럭시 홈 화면에 추가'], ['환경설정', '공지 · 건의 · 사용가이드 · 배경효과 · 아이콘']];
 var ALARMS = [['nx', '열차 운휴 알림'], ['pass', '열차 통과 · 도착 알림'], ['perm', '출근 · 출무 알림']];
 function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function el(id) { return document.getElementById(id); }
@@ -32649,7 +32608,7 @@ el('wel-pop').innerHTML = '<div class="w-card"><div class="w-top"><span id="wel-
 '<div class="w-sl w-s1" id="wel-s1"><div class="w-hero" id="wel-hero"><div class="w-sleep"></div><div class="w-rail"></div><div class="w-tag">근무는 편리하게, 일상은 여유롭게.</div><div class="w-brand">철도비서</div><img class="w-eum" alt="" src="' + EUM + '"><button type="button" class="w-replay" onclick="welIntro()">↻ 다시</button></div>' +
 '<div class="w-fx w-f2"><h2 style="margin-top:12px">환영합니다, <em>' + nm + '</em>님!</h2><div class="w-sub">기관사의 하루를 함께하는 든든한 파트너, <b>철도비서</b>입니다. 복잡한 근무 관리는 간편하게, 소중한 일상은 여유롭게 만들어 드릴게요.</div></div>' +
 '<div class="w-fx w-f3"><div class="w-lt">처음 할 일 · [다음]을 누르면 하나씩 안내해 드려요</div><ol class="w-list">' + TODO.map(function (t, i) { return '<li class="w-li"><span class="w-num">' + (i + 1) + '</span><span class="w-tx"><b style="font-size:14px">' + t[0] + '</b><small>' + t[1] + '</small></span></li>'; }).join('') + '</ol></div></div>' +
-'<div class="w-sl"><h2>어느 사업소에 계세요?</h2><div class="w-sub">같은 사업소 사람끼리만 근무가 보여요. 관리자가 확인하고 <b>승인하면</b> 동료 근무가 열려요.</div><div id="wel-orgs"></div></div>' +
+'<div class="w-sl"><h2>어느 사업소에 계세요?</h2><div class="w-sub">같은 사업소 사람끼리만 근무가 보여요. 고르면 바로 동료 근무가 열려요.</div><div id="wel-orgs"></div></div>' +
 '<div class="w-sl"><h2>어느 조에서 근무하세요?</h2><div class="w-sub" id="wel-teamsub"></div><div class="w-list" id="wel-teams" role="radiogroup" aria-label="근무조 선택"></div></div>' +
 '<div class="w-sl"><h2>근무를 어떻게 표시할까요?</h2><div class="w-sub">근무표 · 달력 칸에 쓰는 글자예요. 환경설정에서 언제든 바꿀 수 있어요.</div><div class="w-list" id="wel-types" role="radiogroup" aria-label="표현방식 선택">' +
 '<button type="button" class="w-li' + (ls === 'basic' ? ' on' : '') + '" role="radio" aria-checked="' + (ls === 'basic') + '" data-k="basic" onclick="welPick(\'type\',this)"><span class="w-rd"></span><span class="w-tx"><b>주 · 야 · 비 · 휴</b><span class="w-chips"><i class="cy">주</i><i class="cb">야</i><i class="cb">비</i><i class="cr">휴</i></span></span></button>' +
@@ -32682,7 +32641,7 @@ b.innerHTML = teams().map(function (t) { return '<button type="button" class="w-
 fit();
 }
 function drawOrgs() { var b = el('wel-orgs'); if (b) { b.innerHTML = rsOrgListHtml(orgs, orgSt && orgSt.org ? orgSt.org : orgPick, !!(orgSt && orgSt.org), 'welOrg'); fit(); } }
-function orgPend() { return !orgOff && !!orgSt && !orgSt.approved; }
+function orgPend() { return !orgOff && !!orgSt && !!orgSt.org && !orgSt.approved; }
 function xrOrg() { return rsOrgXrOnly() || !!(orgSt && RS_ORG_XR.indexOf(orgSt.org) >= 0); }
 function forceXr() {   /* ORG-XR-001: 순서표 없는 사업소는 XROIS 방식만 */
 var on = xrOrg(), b = document.querySelector('#wel-srcs [data-k="mix"]'), x = document.querySelector('#wel-srcs [data-k="xr"]'); if (!b || !x) return;
@@ -32811,7 +32770,7 @@ if (n === 1 && orgOff) n += d;   /* 소속 목록이 없으면 그 장은 건너
 if (n === 2 && noTeam()) n += d;
 if (cur === 1 && d > 0 && !orgOff && !(orgSt && orgSt.org) && orgPick) {   /* 확인 → 저장 → 다음 장 */
 if (orgBusy) return; orgBusy = true;
-rsOrgSave(orgPick, orgs, function (ok) { orgBusy = false; if (!ok) return; orgSt = { org: orgPick, approved: false }; drawOrgs(); drawTeams(); forceXr(); drawSeq(); render(); welGo(1); });
+rsOrgSave(orgPick, orgs, function (ok, ap) { orgBusy = false; if (!ok) return; orgSt = { org: orgPick, approved: !!ap }; drawOrgs(); drawTeams(); forceXr(); drawSeq(); render(); welGo(1); });
 return;
 }
 var b = blockAt(n); if (b && d > 0) { n = b[0]; showToast(b[1]); }
