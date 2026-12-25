@@ -32545,6 +32545,7 @@ setTimeout(function () { try { rsOrgCard(); } catch (e) {} }, 1200);
 #wel-pop.active{display:flex}#wel-pop.away{display:none!important}
 #wel-pop .w-card{margin:auto;width:100%;max-width:380px;background:#fff;border-radius:22px;padding:16px 16px 14px;box-shadow:0 20px 50px rgba(0,0,0,.25);overflow:hidden;color:#16213a}
 #wel-pop .w-top{display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:#8a95a8;margin-bottom:10px}
+#wel-pop .w-top{align-items:center}#wel-pop .w-top>span{flex:1}#wel-pop #wel-pgt{text-align:center;flex:2}#wel-pop .w-x{flex:1;height:36px;margin:-8px -6px -8px 0;padding:0 6px;border:0;background:none;color:#5b6577;font:inherit;font-size:13px;font-weight:800;text-align:right;cursor:pointer}html.ui-dark #wel-pop .w-x{color:#cfd8e6}   /* WEL-CLOSE-001 */
 #wel-pop .w-vp{overflow:hidden;overflow:clip;margin:0 -16px;transition:height .3s}
 #wel-pop .w-track{display:flex;align-items:flex-start;transition:transform .35s cubic-bezier(.3,.7,.3,1)}
 #wel-pop .w-sl{flex:0 0 100%;min-width:0;padding:0 16px}
@@ -32643,7 +32644,7 @@ function li(ic, t, s, fn) { return '<button type="button" class="w-li" onclick="
 function build() {
 var nm = E((getCurrentUser() || {}).name || '');
 var ls = 'basic'; try { ls = rsLabelStyle(); } catch (e) {}
-el('wel-pop').innerHTML = '<div class="w-card"><div class="w-top"><span id="wel-pg">1 / 9</span><span id="wel-pgt">환영</span></div>' +
+el('wel-pop').innerHTML = '<div class="w-card"><div class="w-top"><span id="wel-pg">1 / 9</span><span id="wel-pgt">환영</span><button type="button" class="w-x" onclick="welClose()">닫기 ✕</button></div>' +
 '<div class="w-vp" id="wel-vp"><div class="w-track" id="wel-track">' +
 '<div class="w-sl w-s1" id="wel-s1"><div class="w-hero" id="wel-hero"><div class="w-sleep"></div><div class="w-rail"></div><div class="w-tag">근무는 편리하게, 일상은 여유롭게.</div><div class="w-brand">철도비서</div><img class="w-eum" alt="" src="' + EUM + '"><button type="button" class="w-replay" onclick="welIntro()">↻ 다시</button></div>' +
 '<div class="w-fx w-f2"><h2 style="margin-top:12px">환영합니다, <em>' + nm + '</em>님!</h2><div class="w-sub">기관사의 하루를 함께하는 든든한 파트너, <b>철도비서</b>입니다. 복잡한 근무 관리는 간편하게, 소중한 일상은 여유롭게 만들어 드릴게요.</div></div>' +
@@ -32889,7 +32890,9 @@ else if (k === 'guide') away(openGuidePanel, panelOpen('guide-panel'));
 else if (k === 'anim') away(openAnimSettings, panelOpen('anim-panel'));
 else if (k === 'icon') away(openIconPanel, panelOpen('icon-panel'));
 };
-function finish() {
+window.welClose = function () { finish(true); };   /* WEL-CLOSE-001: 닫기 — 지금까지 고른 것만 저장하고 닫음. 못 고른 소속은 메인 카드, 근무설정은 다음 로그인 때 다시 안내 */
+function finish(quit) {
+if (quit && src === 'xr' && !xrLinked()) { src = 'mix'; try { localStorage.removeItem('rs_src_' + emp()); } catch (e) {} }   /* 연동 전에 닫으면 XROIS 방식은 취소 */
 saveSeq();
 try { localStorage.removeItem(flagKey()); } catch (e) {}
 el('wel-pop').classList.remove('active');
@@ -32901,12 +32904,12 @@ try { xrAutoSync(true, false); } catch (e) {}
 try { myMonth = null; loadMyMonth(); renderCalendar(); renderDayDetail(); } catch (e) {}
 }
 try {
-if (noSeq()) { /* 승인되면 rsOrgNote가 근무설정을 띄움 */ }
+if (quit || noSeq()) { /* 승인되면 rsOrgNote가 근무설정을 띄움 */ }
 else if (myWorkSettingMissing()) { if (oOnbOpen) oOnbOpen(); }
 else localStorage.setItem(onbKey(), '1');
 } catch (e) {}
 try { onbNoticeQ = null; } catch (e) {}   /* WELCOME-008: 가입한 날은 공지 팝업도 띄우지 않음 (다음 로그인 때) */
-showToast(orgPend() ? '관리자가 승인하면 동료 근무' + (xrOrg() ? '가' : '와 순서표가') + ' 열려요.' : (team ? team + ' 근무표로 ' : '') + '철도비서를 시작해요!');
+showToast(quit ? '안내를 닫았어요. 남은 설정은 마이페이지와 환경설정에서 할 수 있어요.' : orgPend() ? '관리자가 승인하면 동료 근무' + (xrOrg() ? '가' : '와 순서표가') + ' 열려요.' : (team ? team + ' 근무표로 ' : '') + '철도비서를 시작해요!');
 try { rsOrgCard(); } catch (e) {}
 }
 function open() {
