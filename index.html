@@ -11182,7 +11182,8 @@ var sel = $('mp-team'); if (!sel) return;
 var t = myTeam() || '부기관사조', l = RS_TEAMS.slice(); if (t === RS_TEAM_NONE && l.indexOf(t) < 0) l.unshift(t);
 if ([].map.call(sel.options, function (o) { return o.value; }).join() !== l.join()) { sel.innerHTML = l.map(function (x) { return '<option value="' + esc(x) + '">' + esc(teamLabel(x)) + '</option>'; }).join(''); sel.value = l.indexOf(t) >= 0 ? t : l[0]; }
 }
-var TEAM_LABEL = { '입환조': '지부조', '미정': '조 미정' };   /* 예전 이름이 남아 있어도 지부조로 보이게 */
+var RS_SEL_LABEL = { '디젤기관사조': '디젤조(기관사)', '디젤부기관사조': '디젤조(부기관사)', '서울입환조': '입\u2060환조' };   /* ORG-TEAM-002: 서울 조 — 저장 이름 → 화면 이름 (청량리 조와 이름이 겹치지 않게. \u2060은 안 보이는 글자로, 아래 '입환조'→'지부조' 바꾸기를 피함) */
+var TEAM_LABEL = { '입환조': '지부조', '미정': '조 미정', '디젤기관사조': RS_SEL_LABEL['디젤기관사조'], '디젤부기관사조': RS_SEL_LABEL['디젤부기관사조'], '서울입환조': RS_SEL_LABEL['서울입환조'] };   /* 예전 이름이 남아 있어도 지부조로 보이게 */
 function rsTeamNorm(t) { t = String(t || ''); return t === '입환조' ? '지부조' : t; }
 function teamLabel(t) { return TEAM_LABEL[t] || t; }
 function teamKey() { return 'rs_team_' + (getCurrentUser().employeeId || ''); }
@@ -11242,7 +11243,7 @@ function saveMyTeam() {
 var sel = $('mp-team'); if (!sel) return;
 var t = sel.value, before = myTeam() || '부기관사조';
 if (t === before || t === RS_TEAM_NONE) return;
-var xo = rsOrgXrOnly();   /* 순서표가 없는 사업소는 조 이름만 바꿈 */
+var xo = rsOrgXrOnly() || rsOrgNoDia();   /* 순서표가 없는 사업소는 조 이름만 바꿈 */
 if (!confirm(xo ? t + '(으)로 정할까요?\n\n같은 조 사람끼리 근무그룹에 보여요.' : t + '로 바꿀까요?\n\n· 오늘 전까지의 근무는 지금(' + before + ') 그대로 남아요.\n· 바꾼 뒤 ' + t + ' 근무 순서표에서 오늘 근무를 고르면, 오늘부터 근무표가 바뀌어요.')) { sel.value = before; return; }
 sel.disabled = true;
 teamSetRemote(t, function (r) {
@@ -29607,15 +29608,15 @@ html body #schedule-section > .sch-viewbar{margin:0 0 2px!important}
 <script id="team-label-jibu">/* 화면 글자 속 '입환조'→'지부조', '육아휴직'→'육아휴가'로 바꿔 보여줌 (값 · 저장은 그대로라 근무표 · 다이아 · 서버와 계속 맞음)
 게시판 글 · 댓글 · 입력 칸은 사용자가 쓴 그대로 둠 */
 (function () {
-var MAP = { '입환조': '지부조', '육아휴직': '육아휴가' };
-var FROM = /입환조|육아휴직/g, TO = function (w) { return MAP[w] || w; };
-function has(v) { return v.indexOf('입환조') >= 0 || v.indexOf('육아휴직') >= 0; }
+var MAP = { '입환조': '지부조', '육아휴직': '육아휴가' }; for (var sk in RS_SEL_LABEL) MAP[sk] = RS_SEL_LABEL[sk];   /* ORG-TEAM-002 */
+var FROM = /서울입환조|디젤부?기관사조|입환조|육아휴직/g, TO = function (w) { return MAP[w] || w; };
+function has(v) { return v.indexOf('입환조') >= 0 || v.indexOf('육아휴직') >= 0 || v.indexOf('디젤기관사조') >= 0 || v.indexOf('디젤부기관사조') >= 0; }
 var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, OPTION: 0, CODE: 1 };
 var KEEP = '.bp-content,.bp-c-text,.bp-title,#board-editor-content,#board-editor-subject,.board-list-table';
 function fix(n) {
 if (!n || n.nodeType !== 3 || !has(n.nodeValue)) return;
 var p = n.parentElement; if (!p || SKIP[p.tagName] || (p.closest && p.closest(KEEP))) return;
-n.nodeValue = n.nodeValue.replace(FROM, TO);
+var nv = n.nodeValue.replace(FROM, TO); if (nv !== n.nodeValue) n.nodeValue = nv;   /* 같은 글자를 다시 쓰면 감시가 끝없이 돎 */
 }
 function scan(root) {
 if (!root) return;
