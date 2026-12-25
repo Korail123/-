@@ -32959,7 +32959,24 @@ ptT = T; renderPattern();
 }
 (function () {
 var oRot = rotList, oIdx = patternIndexFor, oRender = renderPattern, oInfo = openPatternInfo;
+/* PAT-2027-002: 부기관사조 순서표가 2027-01-01부터 바뀜 — 근무패턴 화면에만 적용 (근무표·근무그룹 계산은 그대로). 마지막 줄은 여자 사용자 4번 대용 */
+var PN_FROM = '2027-01-01';
+var PN_DIA = [["1","12601","주","07:30","18:38","L6121","6122"],["2","12581","야","22:06","10:24","9999","L6129"],["3","12581~","비"],["4","12551","주","07:45","17:47","K","M6129"],["5","휴무","휴"],["6","휴무","휴"],["7","12101","주","08:32","19:06","1279","1208"],["8","12402","주","12:59","20:59","3226","3227"],["9","12403","야","18:20","08:29","717","3262"],["10","12403~","비"],["11","휴무","휴"],["12","휴무","휴"],["13","12201","주","09:10","18:10","3224","3223"],["14","12404","야","18:20","07:49","717","3252"],["15","12404~","비"],["16","12602","주","07:43","18:46","6127","6128"],["17","휴무","휴"],["18","휴무","휴"],["19","12401","주","10:45","20:31","3334","D1208"],["20","12942","야","12:00","23:00"],["21","12902","야","19:00","07:00"],["22","12902~","비"],["23","휴무","휴"],["24","휴무","휴"],["28","12937","주","07:00","18:00"]].map(function (r) { return { seq: r[0], dia: r[1], type: r[2], start: r[3] || '', end: r[4] || '', train1: r[5] || '', train2: r[6] || '', train3: '' }; });
+var PN_RULES = {"1":[{"days":[6],"dia":"12932"},{"days":[0],"dia":"12B07"}],"14":[{"days":[6],"dia":"12902"}],"16":[{"days":[3,4,5,6,0],"dia":"12924"}],"20":[{"days":[4],"dia":"12702"}]};
+function pnOn() {
+if (!ptActive || (ptTeam || ptMine()) !== '부기관사조') return false;
+var t = todayKST(); return getDateKey(t.y, t.m, t.d) >= PN_FROM;
+}
+function pnList() {
+var l = PN_DIA.slice(0, 24).map(function (x) { return Object.assign({}, x); });
+var w = ptOther() ? '' : seqRuleDia(getCurrentUser().name, '16');      /* 예전 16번 여자 대용(12937) → 새 순서표에서는 4번 */
+if (w === PN_DIA[24].dia) l[3] = Object.assign({}, PN_DIA[24], { seq: '4' });
+return l;
+}
+var oRules = curWeekdayRules;
+window.curWeekdayRules = curWeekdayRules = function () { return pnOn() ? PN_RULES : oRules.apply(this, arguments); };
 window.rotList = rotList = function () {
+if (pnOn()) return pnList();
 if (ptActive && ptOther() && ptT) {
 var keep = swapOther, ko = rsRulesTeamOverride; swapOther = ptT; rsRulesTeamOverride = ptT.team;
 try { return rotationFor(ptT.dia || [], ''); } finally { swapOther = keep; rsRulesTeamOverride = ko; }
@@ -32967,7 +32984,7 @@ try { return rotationFor(ptT.dia || [], ''); } finally { swapOther = keep; rsRul
 return oRot.apply(this, arguments);
 };
 window.patternIndexFor = patternIndexFor = function () {
-if (ptActive && ptOther()) return -1;            /* 다른 조를 볼 때는 오늘 표시 없음 */
+if (ptActive && (ptOther() || pnOn())) return -1;            /* 다른 조를 볼 때 · 새 순서표(사람별 새 번호를 아직 모름)는 오늘 표시 없음 */
 return oIdx.apply(this, arguments);
 };
 window.renderPattern = renderPattern = function () {
@@ -32975,6 +32992,7 @@ if (ptOther() && !ptT) return;
 ptActive = true;
 try {
 oRender.apply(this, arguments);
+if (pnOn()) $('pattern-status').textContent = '';
 if (ptOther()) {
 $('pattern-status').textContent = '';
 if ((ptTeam === '팀장조' && RS_LEADER_XROIS_ONLY) || !rotList().length) $('pattern-list').innerHTML = '<div class="dia-empty">' + ((ptTeam === '팀장조' && RS_LEADER_XROIS_ONLY) ? '팀장조는 순서표 없이 XROIS 근무표로 채워져요.' : '이 조의 순서표가 아직 없어요.') + '</div>';
