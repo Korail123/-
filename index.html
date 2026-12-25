@@ -43533,7 +43533,7 @@ function teams() { var mine = '', st = rsOrgState(), o = tvOrg || (st && st.org)
 if (mine && l.indexOf(mine) > 0) { l.splice(l.indexOf(mine), 1); l.unshift(mine); } return l; }
 function days() { var o = []; for (var i = 0; i < 7; i++) { var d = new Date(tvStart.getFullYear(), tvStart.getMonth(), tvStart.getDate() + i); o.push({ y: d.getFullYear(), m: d.getMonth(), d: d.getDate(), dow: d.getDay(), key: getDateKey(d.getFullYear(), d.getMonth(), d.getDate()) }); } return o; }
 function membersOf(team, cb) {
-if (tvOrg) return orgTeam(tvOrg, team, cb);
+if (tvOrg) { orgRoutes(tvOrg, function () {}); return orgTeam(tvOrg, team, cb); }
 var mine = ''; try { mine = myTeam(); } catch (e) {}
 if (team === mine && snapshot && snapshot.raw && (snapshot.raw.members || []).length) return cb(snapshot.raw.members.map(function (m) { var x = {}; for (var k in m) x[k] = m[k]; x.team = team; return x; }));
 try { if (gfTeams[team] && Date.now() - gfTeams[team].at > 30000) delete gfTeams[team]; } catch (e) {}   /* TEAM-VIEW-002: 각 조 확인은 열 때마다 서버 최신(30초 넘은 기억은 버림) */
@@ -43547,6 +43547,18 @@ if (c && Date.now() - c.at < 30000) return out(c);
 api({ action: 'getTeamSnapshot', employeeId: u.employeeId, token: u.token, team: team, org: org }, function (r) {
 if (!r || !r.success || !Array.isArray(r.members) || r.viewOrg !== org) return out(null);
 gfTeams[k] = gfParseTeam(team, r); out(gfTeams[k]);
+});
+}
+/* ORG-ROUTE-001: 관리자가 다른 사업소를 볼 때 그 사업소 사람이 공유한 행로표도 받음 (권한은 서버가 확인). 이 화면 기억에만 두고 폰에 저장하지 않음 */
+var tvRt = {}, tvRtWait = {}, tvTap = 0;
+function orgRoutes(org, cb) {
+var c = tvRt[org], u = getCurrentUser() || {}; if (c && Date.now() - c.at < 60000) return cb(c.m);
+if (tvRtWait[org]) { tvRtWait[org].push(cb); return; }
+tvRtWait[org] = [cb];
+api({ action: 'getRoutes', employeeId: u.employeeId, token: u.token, org: org }, function (r) {
+var l = tvRtWait[org] || []; delete tvRtWait[org];
+if (r && r.success && r.members && typeof r.members === 'object') tvRt[org] = { at: Date.now(), m: r.members };
+var m = tvRt[org] ? tvRt[org].m : null; l.forEach(function (f) { try { f(m); } catch (e) {} });
 });
 }
 function drawOrgs() {
@@ -43579,7 +43591,7 @@ ds.forEach(function (d) {
 var info = null, txt = '-', cls = '';
 try { info = gfDay(m, d.key); } catch (e) {}
 if (info && (info.label || info.type || info.status)) {
-try { txt = rsGroupCalendarDuty(info, d.key, m) || '-'; cls = rsDutyCls(rsGroupCode(info, d.key, m), 'g').trim(); } catch (e) { txt = String(info.label || '-'); }
+try { txt = rsGroupCalendarDuty(info, d.key, m) || '-'; cls = rsDutyCls(rsGroupCode(info, d.key, m), 'g').trim(); } catch (e) { txt = String(info.label || '-'); } if (txt === '-' && tvOrg && info.dia) txt = String(info.dia);   /* ORG-ROUTE-001: 순서표가 없는 사업소는 다이아 번호라도 보이게 */
 }
 h += '<td class="' + cls + (d.key === tk ? ' td' : '') + '" onclick="tvCell(' + mi + ',\'' + d.key + '\')">' + (/^\*/.test(txt) ? '<span class="tv-lbl"><i class="tv-star">*</i>' + E(txt.replace(/^\*+/, '')) + '</span>' : '<span class="tv-lbl">' + E(txt) + '</span>') + '</td>';   /* TV-CELL-001 · TV-CENTER-001: 한글은 칸 정가운데, * 는 글자 바로 앞에 붙임 */
 });
@@ -43590,8 +43602,9 @@ wrap.innerHTML = h + '</tbody></table>'; cnt.textContent = teamLabel(want) + ' �
 }
 window.openTeamView = function () { try { tvTeam = myTeam() || RS_TEAMS[0]; } catch (e) { tvTeam = RS_TEAMS[0]; } tvStart = (typeof groupWeekStart !== 'undefined' && groupWeekStart) ? new Date(groupWeekStart.getTime()) : thisWeekStart(); var p = document.getElementById('tv-panel'); if (p) p.classList.add('active'); tvOrg = ''; render();
 if (document.documentElement.classList.contains('rs-admin') && rsOrgState()) rsOrgFetch(function (r) { if (r && r.success && r.admin) { tvOrgs = r.orgs || []; drawOrgs(); } }); };
-window.tvCell = function (mi, key) {   /* TV-CELL-001: 칸을 누르면 근무그룹 칸과 같은 다이아 상세 · 행로표 팝업 (그 조 다이아표로) */
+window.tvCell = function (mi, key, again) {   /* TV-CELL-001: 칸을 누르면 근무그룹 칸과 같은 다이아 상세 · 행로표 팝업 (그 조 다이아표로) */
 var m = tvRows[mi]; if (!m) return;
+var org = tvOrg, tap = again || ++tvTap, id = String(m.employeeId), keepRt = rsSharedRouteCache, rt = org && tvRt[org] && tvRt[org].m[id];
 var mine = ''; try { mine = myTeam(); } catch (e) {}
 var T = (m.team && m.team !== mine && typeof gfTeams !== 'undefined') ? gfTeams[m.team] : null;
 var prev = snapShiftKey(key, -1), days = {};
@@ -43600,8 +43613,10 @@ var keepRows = groupRows, keepData = groupData, keepSel = groupSelKey, keepDia =
 groupRows = [{ employeeId: m.employeeId, name: m.name, days: days }];
 window.renderGroupTable = renderGroupTable = function () {};
 if (T) { diaList = T.dia || []; swapOther = T; rsRulesTeamOverride = T.team; }
+if (rt) { rsSharedRouteCache = {}; rsSharedRouteCache[id] = rt; }   /* ORG-ROUTE-001 */
 try { openGroupInfo(0, key); } catch (e) { try { showToast('다이아 정보를 열 수 없어요.'); } catch (x) {} }
-finally { window.renderGroupTable = renderGroupTable = oRender; groupRows = keepRows; groupData = keepData; groupSelKey = keepSel; diaList = keepDia; swapOther = keepSw; rsRulesTeamOverride = keepOv; }
+finally { window.renderGroupTable = renderGroupTable = oRender; groupRows = keepRows; groupData = keepData; groupSelKey = keepSel; diaList = keepDia; swapOther = keepSw; rsRulesTeamOverride = keepOv; rsSharedRouteCache = keepRt; }
+if (org && !again && !(tvRt[org] && Date.now() - tvRt[org].at < 60000)) orgRoutes(org, function (ms) { var g = document.getElementById('group-info-panel'); if (ms && ms[id] && tap === tvTap && tvOrg === org && tvRows[mi] === m && g && g.classList.contains('active')) tvCell(mi, key, tap); });   /* 늦게 받으면 열린 창만 다시 그림 */
 };
 window.tvClose = function () { var p = document.getElementById('tv-panel'); if (p) p.classList.remove('active'); };
 window.tvPick = function (t) { tvTeam = t; render(); };
