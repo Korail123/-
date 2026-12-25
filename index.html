@@ -8098,7 +8098,7 @@ if (err) return;
 var r = (d && d.results || [])[0] || {};
 var rows = (r.rows || []).map(function (x) { return { kind: String(x.kind || '').replace(/\s+/g, ''), train: String(x.train || '').toUpperCase(), from: x.from || '', to: x.to || '', dep: rpTime(x.dep), arr: rpTime(x.arr) }; })
 .filter(function (x) { return /운전/.test(x.kind) && rsTrainSame(x.train, T) && (x.dep || x.arr); });
-if (!rows.length) return;
+if (!rows.length) { rsTrainRowTry[key] = Date.now() + XR_EVERY; return; }   /* XR-LOCK-001: 답은 왔는데 그 열차가 없으면 10분마다 다시 묻지 않음 */
 rsTrainRowMem[key] = rows;
 try { if (dateKeyForSelectedDay() === dk) renderDayDetail(); } catch (e) {}
 });
@@ -26027,6 +26027,16 @@ function xrDateLabel(dk) { var p = dk.split('-'), w = '일월화수목금토'.ch
 function xrCall(body, cb, retried) {
 var u = getCurrentUser(), pw = getCrewPw();
 if (!u || !u.token || !pw) return cb({ code: 'NOPW', message: 'CREW 연동 비밀번호가 없어요.' });
+/* XR-LOCK-001: 비밀번호가 거부된 뒤에는 어떤 조회도 XROIS에 다시 로그인하지 않음(계정 잠김 방지). 근무표 확인(xrRoster)만 자기 규칙(6시간 뒤 1번 · 비밀번호를 다시 저장)대로 시도 */
+if (!retried) {
+var lm = xrGet('meta', {}), cb0 = cb;
+if (body.action !== 'xrRoster' && lm.fail && lm.pwSig === xrSig(pw)) return cb({ code: 'LOGIN_FAILED', message: 'XROIS 로그인 실패 상태예요. 마이페이지 › CREW 연동에서 비밀번호를 다시 저장해주세요.' });
+cb = function (err, d) {
+try { cb0(err, d); } finally {
+if (err && err.code === 'LOGIN_FAILED') { try { var fm = xrGet('meta', {}), sg = xrSig(pw); if (getCrewPw() === pw && !(fm.fail && fm.pwSig === sg)) { fm.fail = true; fm.pwSig = sg; fm.ok = false; fm.msg = err.message; fm.tryAt = Date.now(); xrPut('meta', fm); xrRenderStatus(); } } catch (e) {} }   /* 부른 쪽이 기록하지 않아도 멈춤 상태로 */
+}
+};
+}
 var h = { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY };
 if (/^eyJ/.test(SUPABASE_KEY)) h.Authorization = 'Bearer ' + SUPABASE_KEY;
 var ctl = null, tm = null;
