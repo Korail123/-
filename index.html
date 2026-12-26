@@ -6131,15 +6131,18 @@ return 'https://nxlogis.kr/?act=SearchTrainInfo&q=' + encodeURIComponent(n) +
 /* DIA-TRAIN-001: 다이아 표 열차번호 + XROIS 열차번호 합치기 — 중복 없이, 다이아 표 순서 우선
    XROIS 가 열차번호1 · 2 만 줄 때(첫 · 마지막 열차일 수 있음): 다이아 표를 그대로 두고, 표에 없는 열차만 그 자리에 바꿔 넣음
    XROIS 가 그날 열차를 3개 이상 줄 때(행로 · 근무표에서 읽음): XROIS 에 있는 것만, 다이아 표 순서 → 나머지는 XROIS 순서 */
-function rsTrainsMerge(meta, xr) {
-var norm = function (a) { var o = []; (a || []).forEach(function (t) { t = String(t || '').trim(); if (t && o.indexOf(t) < 0) o.push(t); }); return o; };
+/* TRAIN-SAME-001: rsTrainSame — L6129 = 6129 (한쪽에 앞 글자가 없으면 같은 열차) */
+function rsTrainsMerge(meta, xr) {   /* 같은 행로 안에 L6129 · 6129 가 같이 있으면 하나로 (글자 있는 번호를 남김: 연계 열차 확인에 필요) */
+var at = function (a, t) { for (var i = 0; i < a.length; i++) if (rsTrainSame(a[i], t)) return i; return -1; };
+var pick = function (a, b) { return String(b).length > String(a).length ? b : a; };
+var norm = function (a) { var o = []; (a || []).forEach(function (t) { t = String(t || '').trim(); if (!t) return; var k = at(o, t); if (k < 0) o.push(t); else o[k] = pick(o[k], t); }); return o; };
 var m = norm(meta), x = norm(xr);
 if (!x.length) return m;
 if (!m.length) return x;
-if (x.length <= 2) { var out = m.slice(); x.forEach(function (t, i) { if (out.indexOf(t) < 0) { if (i < out.length) out[i] = t; else out.push(t); } }); return norm(out); }
-var base = m.filter(function (t) { return x.indexOf(t) >= 0; });
-x.forEach(function (t) { if (base.indexOf(t) < 0) base.push(t); });
-return base;
+if (x.length <= 2) { var out = m.slice(); x.forEach(function (t, i) { var k = at(out, t); if (k >= 0) out[k] = pick(out[k], t); else if (i < out.length) out[i] = t; else out.push(t); }); return norm(out); }
+var base = m.filter(function (t) { return at(x, t) >= 0; }).map(function (t) { return pick(t, x[at(x, t)]); });
+x.forEach(function (t) { if (at(base, t) < 0) base.push(t); });
+return norm(base);
 }
 function trainLink(trainNo, explicitDateKey) {
 var n = String(trainNo || '').trim();
