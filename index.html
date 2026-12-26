@@ -2802,6 +2802,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
   <h1><span class="page-heading-icon" aria-hidden="true"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-icon="근무패턴" alt="" decoding="async"></span> 근무패턴</h1>
   <div id="pattern-status" class="status-message" style="margin-top:0"></div>
   <div class="pk-drop" id="pt-team-wrap"><button type="button" class="pk-dd" id="pt-team-btn" onclick="ptMenuToggle()" aria-haspopup="listbox"><span id="pt-team-name">내 조</span><i id="pt-team-mine">내 조</i><span class="pk-ar">▾</span></button><span class="pk-cyc" id="pt-team-cyc"></span><div class="pk-menu" id="pt-team-menu" role="listbox"></div></div>
+  <div class="pt-day" id="pt-day" hidden><div class="pt-dn"><button type="button" onclick="ptDayMove(-1)" aria-label="이전 날">‹</button><button type="button" class="pt-dt" id="pt-day-date" onclick="ptDayMove(0)" title="누르면 오늘로"></button><button type="button" onclick="ptDayMove(1)" aria-label="다음 날">›</button></div><div class="pt-dm" id="pt-day-me" aria-live="polite"></div></div>
   <div class="current-dia-label" style="text-align:left;margin:0 4px 8px">전체 순서표</div>
   <div id="pattern-list" class="dia-list" style="margin-bottom:18px"></div>
 </div>
@@ -32934,6 +32935,26 @@ open();
 })();
 </script>
 
+<style id="pt-day-css">/* PT-DAY-001 */
+#pattern-section .pt-day{margin:0 4px 14px;padding:10px 10px 12px;border:1.5px solid #d9e3f2;border-radius:18px;background:#fff}
+#pattern-section .pt-day[hidden]{display:none}
+#pattern-section .pt-dn{display:flex;align-items:center;gap:8px}
+#pattern-section .pt-dn button{flex:0 0 46px;height:44px;padding:0;border:0;border-radius:13px;background:#e9f1fe!important;color:#1f57b5!important;font-family:inherit;font-size:26px;font-weight:900;line-height:1;cursor:pointer;touch-action:manipulation}
+#pattern-section .pt-dn .pt-dt{flex:1;min-width:0;background:none!important;color:#13294b!important;font-size:18px;white-space:nowrap}
+#pattern-section .pt-dt small{margin-left:7px;padding:3px 8px;border-radius:99px;background:#e9f1fe;color:#1f57b5;font-size:12px;font-weight:800;vertical-align:2px}
+#pattern-section .pt-dm{margin-top:9px;text-align:center;color:#13294b;word-break:keep-all}
+#pattern-section .pt-dm b{display:block;font-size:21px;font-weight:900;line-height:1.35}
+#pattern-section .pt-dm b i{display:inline-block;margin-right:8px;padding:2px 10px;border-radius:10px;background:#2f6fd6;color:#fff;font-style:normal;font-size:16px;vertical-align:2px}
+#pattern-section .pt-dm span{display:block;font-size:14px;font-weight:700;color:#4a5a73;line-height:1.5}
+#pattern-section .pt-dm em{display:block;margin-top:5px;font-style:normal;font-size:13px;font-weight:800;color:#a64b00}
+html.ui-dark #pattern-section .pt-day,html.wbg-night #pattern-section .pt-day{background:#1d2533;border-color:#33405a}
+html.ui-dark #pattern-section .pt-dn button,html.wbg-night #pattern-section .pt-dn button{background:#2a3a58!important;color:#cfe0ff!important}
+html.ui-dark #pattern-section .pt-dn .pt-dt,html.wbg-night #pattern-section .pt-dn .pt-dt{background:none!important;color:#fff!important}
+html.ui-dark #pattern-section .pt-dt small,html.wbg-night #pattern-section .pt-dt small{background:#2a3a58;color:#cfe0ff}
+html.ui-dark #pattern-section .pt-dm,html.wbg-night #pattern-section .pt-dm{color:#fff}
+html.ui-dark #pattern-section .pt-dm span,html.wbg-night #pattern-section .pt-dm span{color:#c3cee0}
+html.ui-dark #pattern-section .pt-dm em,html.wbg-night #pattern-section .pt-dm em{color:#ffc27a}
+</style>
 <style id="pt-team-ui">#pattern-section .pk-drop{position:relative;display:flex;align-items:center;gap:10px;margin:0 4px 10px}
 #pattern-section .pk-dd{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid #2f6fd6;background:#fff;font-size:15px;font-weight:900;color:#13294b;font-family:inherit;display:flex;align-items:center;gap:6px;cursor:pointer}
 #pattern-section .pk-dd i{font-style:normal;font-size:10.5px;font-weight:800;color:#2f6fd6;background:#eaf2ff;border-radius:999px;padding:2px 7px}
@@ -33007,9 +33028,35 @@ var oRot = rotList, oIdx = patternIndexFor, oRender = renderPattern, oInfo = ope
 var PN_FROM = '2027-01-01';
 var PN_DIA = [["1","12601","주","07:30","18:38","L6121","6122"],["2","12581","야","22:06","10:24","9999","L6129"],["3","12581~","비"],["4","12551","주","07:45","17:47","K","M6129"],["5","휴무","휴"],["6","휴무","휴"],["7","12101","주","08:32","19:06","1279","1208"],["8","12402","주","12:59","20:59","3226","3227"],["9","12403","야","18:20","08:29","717","3262"],["10","12403~","비"],["11","휴무","휴"],["12","휴무","휴"],["13","12201","주","09:10","18:10","3224","3223"],["14","12404","야","18:20","07:49","717","3252"],["15","12404~","비"],["16","12602","주","07:43","18:46","6127","6128"],["17","휴무","휴"],["18","휴무","휴"],["19","12401","주","10:45","20:31","3334","D1208"],["20","12942","야","12:00","23:00"],["21","12902","야","19:00","07:00"],["22","12902~","비"],["23","휴무","휴"],["24","휴무","휴"],["28","12937","주","07:00","18:00"]].map(function (r) { return { seq: r[0], dia: r[1], type: r[2], start: r[3] || '', end: r[4] || '', train1: r[5] || '', train2: r[6] || '', train3: '' }; });
 var PN_RULES = {"1":[{"days":[6],"dia":"12932"},{"days":[0],"dia":"12B07"}],"14":[{"days":[6],"dia":"12902"}],"16":[{"days":[3,4,5,6,0],"dia":"12924"}],"20":[{"days":[4],"dia":"12702"}]};
+/* PT-DAY-001: ‹ › 로 날짜를 옮기며 그날 내가 타는 순서 · 다이아 보기. ptDay 가 비어 있으면 오늘 */
+var ptDay = '';
+function ptToday() { var t = todayKST(); return getDateKey(t.y, t.m, t.d); }
+function ptKey() { return ptDay || ptToday(); }
+var PT_TY = { '주': '주간', '야': '야간', '비': '비번', '휴': '휴무', 'X': '휴무' };
+function ptName(d) { var t = String(d.type || '').trim(), k = String(d.dia || '').trim(); if (d.overrideType === 'status') return String(d.status || d.label || t || '-'); if (!/^(주|야)$/.test(t)) return PT_TY[t] || t || k || '-'; return k + ' ' + PT_TY[t]; }
+function ptDayDraw() {   /* renderPattern 안(ptActive)에서 부름 */
+var box = $('pt-day'); if (!box) return;
+if (ptOther()) { box.hidden = true; return; }
+var k = ptKey(), p = k.split('-').map(Number), today = k === ptToday(), me = $('pt-day-me'), h = '';
+box.hidden = false;
+$('pt-day-date').innerHTML = (p[0] !== +ptToday().slice(0, 4) ? p[0] + '년 ' : '') + p[1] + '월 ' + p[2] + '일 (' + '일월화수목금토'.charAt(new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()) + ')<small>' + (today ? '오늘' : '오늘로') + '</small>';
+if (pnOn()) { me.innerHTML = '<span>1월 1일부터 새 순서표예요.<br>내 순서 번호가 정해지면 표시할게요.</span>'; return; }
+var i = patternIndexFor(k), it = i >= 0 ? rotList()[i] : null;
+if (!it) { me.innerHTML = '<span>환경설정에서 근무를 먼저 설정하세요.</span>'; return; }
+var u = getCurrentUser() || {}, b = null, a = null;
+try { b = snapBaseDay(k, mySettings.seq, mySettings.anchor, (snapshot && snapshot.raw && snapshot.raw.dia) || [], u.name); } catch (e) {}
+try { a = rsDayInfo(k); } catch (e) {}
+b = b && (b.dia || b.type) ? b : it;
+var work = /^(주|야)$/.test(String(b.type || '').trim()), tm = work && b.start ? String(b.start).slice(0, 5) + (b.end ? ' ~ ' + String(b.end).slice(0, 5) : '') : '';
+h = '<b><i>' + esc(it.seq) + '번</i>' + esc(ptName(b)) + '</b>' + (tm ? '<span>' + esc(tm) + '</span>' : '');
+if (work && xrNorm(b.dia) !== xrNorm(it.dia) && String(it.seq).trim() === String(b.seq || it.seq).trim()) h += '<em>순서표 ' + esc(it.dia) + ' 대신 이날은 ' + esc(b.dia) + '</em>';
+if (a && ptName(a) !== ptName(b)) h += '<em>바뀐 근무(내 근무표): ' + esc(ptName(a)) + '</em>';
+me.innerHTML = h;
+}
+window.ptDayMove = function (n) { ptDay = n ? snapShiftKey(ptKey(), n) : ''; if (ptDay === ptToday()) ptDay = ''; renderPattern(); };
 function pnOn() {
 if (!ptActive || (ptTeam || ptMine()) !== '부기관사조') return false;
-var t = todayKST(); return getDateKey(t.y, t.m, t.d) >= PN_FROM;
+return ptKey() >= PN_FROM;
 }
 function pnList() {
 var l = PN_DIA.slice(0, 24).map(function (x) { return Object.assign({}, x); });
@@ -33029,6 +33076,7 @@ return oRot.apply(this, arguments);
 };
 window.patternIndexFor = patternIndexFor = function () {
 if (ptActive && (ptOther() || pnOn())) return -1;            /* 다른 조를 볼 때 · 새 순서표(사람별 새 번호를 아직 모름)는 오늘 표시 없음 */
+if (ptActive && ptDay) return oIdx.call(this, ptDay);   /* PT-DAY-001: 고른 날짜 칸을 표시 */
 return oIdx.apply(this, arguments);
 };
 window.renderPattern = renderPattern = function () {
@@ -33042,6 +33090,7 @@ $('pattern-status').textContent = '';
 if ((ptTeam === '팀장조' && RS_LEADER_XROIS_ONLY) || !rotList().length) $('pattern-list').innerHTML = '<div class="dia-empty">' + ((ptTeam === '팀장조' && RS_LEADER_XROIS_ONLY) ? '팀장조는 순서표 없이 XROIS 근무표로 채워져요.' : '이 조의 순서표가 아직 없어요.') + '</div>';
 }
 ptHead();
+try { ptDayDraw(); } catch (e) {}
 } finally { ptActive = false; }
 };
 window.openPatternInfo = openPatternInfo = function () {
@@ -33049,7 +33098,7 @@ ptActive = true; try { return oInfo.apply(this, arguments); } finally { ptActive
 };
 var oSw = switchSection;
 window.switchSection = switchSection = function (id) {
-if (id === 'pattern-section') { ptTeam = ''; ptT = null; var m = $('pt-team-menu'); if (m) m.classList.remove('open'); }
+if (id === 'pattern-section') { ptTeam = ''; ptT = null; ptDay = ''; var m = $('pt-team-menu'); if (m) m.classList.remove('open'); }
 return oSw.apply(this, arguments);
 };
 document.addEventListener('click', function (e) {
