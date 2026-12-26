@@ -4820,8 +4820,39 @@ var nameCnt = {}; Object.keys(nameOf).forEach(function (id) { nameCnt[nameOf[id]
 (Array.isArray(e.members) ? e.members : []).forEach(function (x) { var n = x && nameOf[String(x.employeeId)]; if (n && nameCnt[n] === 1 && x.seq != null && String(x.seq) !== '') seqOf[n] = String(x.seq); });   /* 같은 조에 같은 이름이 둘이면 이름으로 못 가리므로 뺌 */
 (Array.isArray(src.females) ? src.females : []).forEach(function (id) { var n = nameOf[String(id)]; if (n) female[n] = 1; });
 var dia = e.dia.filter(function (x) { return x && typeof x === 'object'; }); if (!dia.length) return null; try { fixDiaTypes(dia); } catch (x) {}
+try { rsRenBuild(String(e.from), src.dia || [], dia); } catch (x) {}
 return { team: rsTeamNorm(String(e.team || src.team || '')), from: String(e.from), dia: dia, weekdayRules: (e.weekdayRules && typeof e.weekdayRules === 'object') ? e.weekdayRules : {},
 femaleRules: (e.femaleRules && typeof e.femaleRules === 'object') ? e.femaleRules : {}, seqOf: seqOf, female: female };
+}
+/* PAT-2027-004: 순서표가 바뀔 때 다이아 '이름만' 서로 바뀐 것(12201 ↔ 12401). 예전 이름으로 저장된 행로표 · 그림을 그날 열차에 맞는 쪽으로 찾음 */
+var rsRen = null;   /* { from, m: { 새 이름: { o: 예전 이름, was: 예전 표의 열차1, now: 새 표의 열차1 } } } */
+function rsTrainDigits(t) { return String(t || '').replace(/\D/g, ''); }
+function rsRenBuild(from, oldL, newL) {
+var m = {}, n = 0, up = function (x) { return String(x || '').trim().toUpperCase(); };
+newL.forEach(function (x) {
+var D = up(x.dia), t = rsTrainDigits(x.train1), b = findDiaIn(oldL, D); if (!t || !b || !rsTrainDigits(b.train1) || rsTrainDigits(b.train1) === t) return;
+var o = oldL.filter(function (y) { return rsTrainDigits(y.train1) === t && rsTrainDigits(y.train2) === rsTrainDigits(x.train2) && up(y.dia) !== D; })[0];
+if (o) { m[D] = { o: up(o.dia), was: rsTrainDigits(b.train1), now: t }; n++; }
+});
+rsRen = n ? { from: from, m: m } : null;
+}
+function rsRenOf(dia) { try { rsEraCur(); } catch (e) {} return (rsRen && rsRen.m[String(dia || '').trim().toUpperCase()]) || null; }
+function rsRenKey(dk) { var k = dk || (typeof dateKeyForSelectedDay === 'function' && dateKeyForSelectedDay()) || diaTodayKey(); return (!dk && rsEraCtx && k < rsEraCtx.from) ? rsEraCtx.from : k; }   /* 근무패턴에서 새 순서표를 보는 중이면 그 날짜로 */
+function rsRouteDia(dia, dk, trains) {   /* 그날 이 다이아의 행로가 예전 어느 이름으로 저장돼 있는지. trains = 그날 열차번호(알면) */
+var D = String(dia || '').trim().toUpperCase(), r = rsRenOf(D); if (!r || rsRenKey(dk) < rsRen.from) return D;
+var t = (trains || []).map(rsTrainDigits);
+if (t.indexOf(r.was) >= 0) return D;
+return (t.indexOf(r.now) >= 0 || rsEraCtx || rsEraOn(rsRenKey(dk))) ? r.o : D;
+}
+function rsRouteEntry(get, dia, dk, trains) {   /* 저장된 행로표 { rows, days, xr … } 중 그날 열차와 맞는 것 */
+var D = String(dia || '').trim().toUpperCase(), own = get(D) || null, r = rsRenOf(D); if (!r) return own;
+dk = rsRenKey(dk);
+if (own && own.days && Array.isArray(own.days[dk]) && own.days[dk].length) return Object.assign({}, own, { rows: own.days[dk] });
+var want = rsRouteDia(D, dk, trains) === D ? r.was : r.now, not = want === r.was ? r.now : r.was;
+var has = function (e, t) { return !!(e && Array.isArray(e.rows) && e.rows.some(function (x) { return rsTrainDigits(x.train) === t; })); };
+if (own && Array.isArray(own.rows) && own.rows.length && !has(own, not)) return own;
+var p = get(r.o); if (has(p, want)) return Object.assign({}, own || {}, { rows: p.rows, type: p.type, src: p.src });
+return own ? Object.assign({}, own, { rows: [] }) : null;
 }
 function rsEraCur() {
 var src = rsRulesTeamOverride ? ((typeof swapOther !== 'undefined' && swapOther && swapOther.team === rsRulesTeamOverride) ? swapOther : null) : (snapshot && snapshot.raw) || null;
@@ -7752,18 +7783,18 @@ try { popup.focus(); } catch (e) {}
 }
 return false;
 }
-function rsOfficialRouteUrl(diaNo) {
-var d = String(diaNo || '').trim().toUpperCase();
+function rsOfficialRouteUrl(diaNo, dk, trains) {
+var d = rsRouteDia(diaNo, dk, trains);
 if (!d) return '';
 if (DIA_IMAGE_EMBED[d]) return DIA_IMAGE_EMBED[d];
 if (DIA_IMAGE_FILES[d]) return DIA_IMAGE_BASE + DIA_IMAGE_FILES[d];
 return '';
 }
-function diaImageUrl(diaNo) {
-var d = String(diaNo || '').trim().toUpperCase();
+function diaImageUrl(diaNo, dk, trains) {
+var d = rsRouteDia(diaNo, dk, trains);
 if (!d) return '';
 if (DIA_IMAGE_EMBED[d]) return DIA_IMAGE_EMBED[d];
-return (typeof rpSavedUrl === 'function' && rpSavedUrl(d)) || '';
+return (typeof rpSavedUrl === 'function' && rpSavedUrl(diaNo, dk, trains)) || '';
 }
 var rvZoom = 1;
 var RV_MIN = 1;
@@ -8126,8 +8157,7 @@ return mem ? mem.slice() : [];
 function rsDiaOwnTrains(dia) {
 var D = String(dia || '').trim().toUpperCase(), out = [];
 try { var m = diaByNumber(D); if (m) out.push(m.train1, m.train2, m.train3); } catch (e) {}
-var me = String(((typeof getCurrentUser === 'function' && getCurrentUser()) || {}).employeeId || 'guest'), pls = [];
-try { pls.push((JSON.parse(localStorage.getItem('rs_myroutes_' + me) || '{}') || {})[D]); } catch (e) {}
+var pls = [];
 try { pls.push(rpGet(D)); } catch (e) {}
 pls.forEach(function (pl) { ((pl && pl.rows) || []).forEach(function (r) { if (/운전/.test(String(r.kind || ''))) out.push(r.train); }); });
 return rsTrainsMerge([], out).filter(function (t) { return t.toUpperCase() !== 'K'; });
@@ -8137,7 +8167,7 @@ try {
 if (typeof crewLinked !== 'function' || !crewLinked() || typeof xrCall !== 'function') return;
 var m = xrGet('meta', {}); if (m.fail) return;
 var key = dk + '|' + T; if (rsTrainRowTry[key] && Date.now() - rsTrainRowTry[key] < 600000) return; rsTrainRowTry[key] = Date.now();
-var owner = (diaList || []).filter(function (d) { return [d.train1, d.train2, d.train3].some(function (t) { return rsTrainSame(t, T); }); })[0];
+var owner = ((rsEraOn(dk) ? rsEraCur().dia : diaList) || []).filter(function (d) { return [d.train1, d.train2, d.train3].some(function (t) { return rsTrainSame(t, T); }); })[0];
 if (!owner) return;
 xrCall({ action: 'xrDia', items: [{ dia: xrNorm(owner.dia), date: dk }] }, function (err, d) {
 if (err) return;
@@ -9880,7 +9910,7 @@ return (dy && xrNorm(dy.dia) === xrNorm(D) && ok(dy)) || (rt[D] ? ok(xrTimeFor(k
 }
 try {
 var t = null;
-if (id === me) t = ok(xrTimeFor(key, D, me, typeof rpGet === 'function' ? rpGet(D) : null));
+if (id === me) t = ok(xrTimeFor(key, D, me, typeof rpGet === 'function' ? rpGet(D, key) : null));
 t = t || from(id); if (t) return t;
 var ks = Object.keys(cache); for (var i = 0; i < ks.length; i++) { if (ks[i] !== id && (t = from(ks[i]))) return t; }
 } catch (e) {}
@@ -10050,11 +10080,11 @@ wbox.innerHTML =
 function closeBriefing() { $('brief-panel').classList.remove('active'); }
 function rsRouteFor(dateKey, diaNo) {
 var d = String(diaNo || '').trim().toUpperCase();
-var off = d ? rsOfficialRouteUrl(d) : '';
+var off = d ? rsOfficialRouteUrl(d, dateKey) : '';
 if (off) return { url: off, dia: d, official: true };
 var p = (typeof rpForDate === 'function') ? rpForDate(dateKey) : null;
 if (p && p.url && (!d || String(p.dia || '').toUpperCase() === d)) return { url: p.url, dia: String(p.dia || d).toUpperCase(), official: false };
-var mine = d && typeof rpSavedUrl === 'function' ? rpSavedUrl(d) : '';
+var mine = d && typeof rpSavedUrl === 'function' ? rpSavedUrl(d, dateKey) : '';
 if (mine) return { url: mine, dia: d, official: false };
 return null;
 }
@@ -10926,7 +10956,8 @@ var type = String(info.type || (meta && meta.type) || '').trim();
 var start = String(info.start || (meta && meta.start) || '').trim();
 var end = String(info.end || (meta && meta.end) || '').trim();
 var gRouteKey = (infoFromNight && typeof prevKey !== 'undefined') ? prevKey : key;   /* NIGHT-OFF-ROUTE-001: 비번은 전날 야간 다이아 정보 그대로 */
-var groupPlan = rsEstimatedPlan(diaNo, gRouteKey, mem.employeeId);
+var gTr = [info.train1, info.train2];   /* PAT-2027-004 */
+var groupPlan = rsEstimatedPlan(diaNo, gRouteKey, mem.employeeId, gTr);
 try {   /* GROUP-SAME-001: 근무자가 자기 근무표 상세에 그리는 그대로('@days') 있으면 그것 (출근 · 퇴근도 그 사람 XROIS 시각) */
 var gMe0 = getCurrentUser(), gSh0 = String(mem.employeeId) !== String((gMe0 || {}).employeeId) && rsSharedRouteCache[String(mem.employeeId)], gR0 = gSh0 && gSh0.routes, gD0 = gR0 && gR0['@days'] && gR0['@days'][gRouteKey];
 if (gD0 && diaNo && xrNorm(gD0.dia) === xrNorm(diaNo)) {
@@ -11007,14 +11038,14 @@ html += '<div class="pi-row"><span class="pi-k">' + piKeyHtml('열차 번호') +
 var crewMe = getCurrentUser(), crewIsMe = crewMe && String(mem.employeeId || '') === String(crewMe.employeeId || '');
 if (crewIsMe && diaNo && !infoFromNight && !crewSkipDay(diaNo, type, info.status, info.label)) html += crewMatesPiRow(key, diaNo, [train1, train2, train3], mem.name);
 if (diaNo) {
-var gMemXr = !!(groupPlan && groupPlan.rows && groupPlan.rows.length && groupPlan.xrUser && !groupPlan.viaViewer && typeof rdLiveUrl === 'function')   /* R2: 보는 사람이 받아 둔 자료(viaViewer)는 동료 연동 증거 아님 → 예전처럼 시각 없는 기본 그림 */ && !(crewIsMe && (window.rsOfficialRouteRaw || rsOfficialRouteUrl)(diaNo) && rsOfficialRouteUrl(diaNo));   /* 본인 칸은 근무표 상세와 같은 조건 (FB3-04) */   /* ROUTE-DETAIL-003: 근무자가 XROIS 연동자면 그린 행로표 */
+var gMemXr = !!(groupPlan && groupPlan.rows && groupPlan.rows.length && groupPlan.xrUser && !groupPlan.viaViewer && typeof rdLiveUrl === 'function')   /* R2: 보는 사람이 받아 둔 자료(viaViewer)는 동료 연동 증거 아님 → 예전처럼 시각 없는 기본 그림 */ && !(crewIsMe && (window.rsOfficialRouteRaw || rsOfficialRouteUrl)(diaNo, gRouteKey, gTr) && rsOfficialRouteUrl(diaNo, gRouteKey, gTr));   /* 본인 칸은 근무표 상세와 같은 조건 (FB3-04) */   /* ROUTE-DETAIL-003: 근무자가 XROIS 연동자면 그린 행로표 */
 var gSrc = (groupPlan && groupPlan.rows && groupPlan.rows.length) ? (groupPlan.day ? (groupPlan.merged ? '병합(근무자 근무표 + 같은 다이아 XROIS 행로)' : '근무자 근무표 그대로') : groupPlan.viaViewer ? '보는사람 XROIS(gplan)' : '근무자 공유/내 행로표') : '';   /* GROUP-ROUTE-001 진단 */
 var gDraw = (groupPlan && groupPlan.rows && groupPlan.rows.length) ? groupPlan.rows : null;   /* ROUTE-PRIO-001: XROIS 다이아 자료가 있으면 철도비서 그림 우선, 없을 때만 관리자 사진 */
 if (!gDraw) { try { var gVp = (typeof xrGroupPlanGet === 'function') ? xrGroupPlanGet(diaNo, gRouteKey) : null; if (gVp && gVp.rows && gVp.rows.length) { gDraw = gVp.rows; gSrc = '보는사람 XROIS 캐시'; } } catch (e) {} }
-if (!gDraw) { try { var gRg = (typeof rpGet === 'function') ? rpGet(diaNo) : null; if (gRg && gRg.rows && gRg.rows.length) { gDraw = gRg.rows; gSrc = '보는사람 저장 행로표'; } } catch (e) {} }
-var gOfficial = (gMemXr || gDraw) ? '' : (window.rsOfficialRouteRaw || rsOfficialRouteUrl)(diaNo);   /* 연동 안 한 근무자 = 관리자 사진(보는 사람과 무관) */
+if (!gDraw) { try { var gRg = (typeof rpGet === 'function') ? rpGet(diaNo, gRouteKey, gTr) : null; if (gRg && gRg.rows && gRg.rows.length) { gDraw = gRg.rows; gSrc = '보는사람 저장 행로표'; } } catch (e) {} }
+var gOfficial = (gMemXr || gDraw) ? '' : (window.rsOfficialRouteRaw || rsOfficialRouteUrl)(diaNo, gRouteKey, gTr);   /* 연동 안 한 근무자 = 관리자 사진(보는 사람과 무관) */
 var gTm = crewIsMe ? undefined : ((groupPlan && groupPlan.xr && !groupPlan.xr.est && (groupPlan.xr.start || groupPlan.xr.end)) ? { start: groupPlan.xr.start || '', end: groupPlan.xr.end || '' } : null);   /* R2: 그림의 출근 · 퇴근은 그 근무자가 공유한 그 날짜 XROIS 시각만(보는 사람 XROIS 자료와 섞지 않음). 그 날짜 자료가 없으면 출근 · 퇴근 없이 그림 */
-var url = gOfficial || ((gDraw && typeof rpUrl === 'function') ? (gMemXr ? rdLiveUrl(gRouteKey, diaNo, groupPlan.rows, gTm, !!crewIsMe) : rdLiveUrl(gRouteKey, diaNo, gDraw, gTm, !!crewIsMe)) : (window.diaImageUrlRaw || diaImageUrl)(diaNo));
+var url = gOfficial || ((gDraw && typeof rpUrl === 'function') ? (gMemXr ? rdLiveUrl(gRouteKey, diaNo, groupPlan.rows, gTm, !!crewIsMe) : rdLiveUrl(gRouteKey, diaNo, gDraw, gTm, !!crewIsMe)) : (window.diaImageUrlRaw || diaImageUrl)(diaNo, gRouteKey, gTr));
 try {   /* GROUP-ROUTE-001: 근무그룹 팝업이 어떤 자료로 그렸는지 (진단 내용 복사용, 사번 · 이름 없음) */
 var gOwn = String(mem.employeeId || ''), gSh = (typeof rsSharedRouteCache === 'object' && rsSharedRouteCache[gOwn]) || null, gShR = gSh && gSh.routes && gSh.routes[String(diaNo).toUpperCase()];
 window.__piDiag = { at: Date.now(), date: key, routeDate: gRouteKey, dia: diaNo, type: type, regularDia: !!meta, me: !!crewIsMe, fromNight: !!infoFromNight,
@@ -12010,10 +12041,10 @@ html += row(weekdayText(wRules[wr].days), wRules[wr].dia);
 }
 }
 if (diaNo) {
-var url = diaImageUrl(diaNo);
+var piK = '', piT = [it.train1, it.train2], url = diaImageUrl(diaNo, piK, piT);
 if (url) {
 html += '<div class="pi-route">' +
-'<div class="pi-route-cap">' + (rsOfficialRouteUrl(diaNo) ? '행로표' : '예상 행로표') + '</div>' +
+'<div class="pi-route-cap">' + (rsOfficialRouteUrl(diaNo, piK, piT) ? '행로표' : '예상 행로표') + '</div>' +
 '<img src="' + url + '"' + routeArAttr(url, diaNo) + ' alt="DIA ' + esc(diaNo) + ' 행로표" data-dia="' + esc(String(diaNo).toUpperCase()) + '" data-try="0" ' +
 'onerror="diaImgFallback(this)" decoding="async">' +
 '<div class="pi-none" style="display:none">행로표 이미지가 없습니다.</div></div>';
@@ -19602,7 +19633,7 @@ add(train3, dateOf(train3));
 try {   /* 행로표 · XROIS 열차 목록에만 적힌 연계 대상 열차(예: M6129 · L6129)도 연계 열차 조회 */
 var more = [], xi = (typeof xrGet === 'function') ? (xrGet('info', {})[key] || {}) : {};
 /* NX-LINK-DATE-001: 야간 근무의 다음 날 아침 열차(예: 12/11 야간 → 12/12 M6129)는 연계 열차도 다음 날로 조회 (전에는 근무 시작일로 조회해서 운휴를 놓침) */
-var rpa = (typeof rpAll === 'function') ? rpAll() : {}, rpd = d.dia && rpa[String(d.dia).toUpperCase()], rowDate = {};
+var rpa = (typeof rpAll === 'function') ? rpAll() : {}, rpd = d.dia && rsRouteEntry(function (x) { return rpa[x]; }, d.dia, key, [d.train1, d.train2]), rowDate = {};
 var stM = parseHM(String(d.start || (meta && meta.start) || '').slice(0, 5));
 (((nxCover && nxCover.rows && nxCover.rows.length) ? nxCover.rows : (rpd && rpd.rows)) || []).forEach(function (r) {
 var dm = parseHM(String(r.dep || '').slice(0, 5));
@@ -24598,7 +24629,7 @@ if (dk && rows && rows.length) d[dk] = rows;
 var ks = Object.keys(d).sort(); while (ks.length > 25) delete d[ks.shift()];
 return d;
 }
-function rpGet(dia) { var a = rpAll(); return a[String(dia || '').toUpperCase()] || null; }
+function rpGet(dia, dk, trains) { var a = rpAll(); return rsRouteEntry(function (d) { return a[d]; }, dia, dk, trains); }
 function rpEsc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function rpTime(t) { var m = String(t || '').match(/(\d{1,2})\s*:?\s*(\d{2})/); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; }
 function rpIsMove(r) { return (r.kind === '운전' || r.kind === '편승' || r.kind === '출고운전' || r.kind === '입고운전') && r.from && r.to && r.from !== r.to; }
@@ -24797,17 +24828,17 @@ function chk() { try { var u = getCurrentUser(); if (!u || !u.token || !u.employ
 setTimeout(chk, 12000); setInterval(chk, 5 * 60000); document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(chk, 6000); });
 })();
 setTimeout(function () { try { rsGrpKeepMerge(); } catch (e) {} }, 0); setTimeout(function () { try { rsGrpKeepMerge(); } catch (e) {} }, 4000);   /* 앱을 켜자마자(서버 응답 전)도 보관본으로 */
-function rsEstimatedPlan(diaNo, dateKey, employeeId) {
+function rsEstimatedPlan(diaNo, dateKey, employeeId, trains) {
 var dia = String(diaNo || '').trim().toUpperCase();
 if (!dia || typeof rpTempTimes !== 'function') return null;
 var owner = String(employeeId || ((typeof getCurrentUser === 'function' && getCurrentUser()) || {}).employeeId || 'guest');
 var saved = null;
 try {
 var all = JSON.parse(localStorage.getItem('rs_myroutes_' + owner) || '{}') || {};
-saved = all[dia];
+saved = rsRouteEntry(function (d) { return all[d]; }, dia, dateKey, trains);
 } catch (e) { return null; }
 if ((!saved || !Array.isArray(saved.rows) || !saved.rows.length) && rsSharedRouteCache[owner] && rsSharedRouteCache[owner].routes) {
-saved = rsSharedRouteCache[owner].routes[dia] || null;
+saved = rsRouteEntry(function (d) { return rsSharedRouteCache[owner].routes[d]; }, dia, dateKey, trains);
 }
 if (!saved || ((!Array.isArray(saved.rows) || !saved.rows.length) && !saved.xr && !(dateKey && saved.xrDates && saved.xrDates[dateKey]))) return null;
 /* 날짜가 명시적으로 다른 DIA에 묶여 있으면 가져오지 않습니다.
@@ -25325,7 +25356,7 @@ try {
 if (typeof crewLinked !== 'function' || !crewLinked() || typeof xrCall !== 'function' || xrGet('meta', {}).fail) return;
 var cand = [];
 (roster || []).forEach(function (r) { if (xrNorm(r.dia) !== my && [r.train1, r.train2].some(function (t) { return String(t || '').toUpperCase() === T; })) cand.push(xrNorm(r.dia)); });
-(diaList || []).forEach(function (d) { if (xrNorm(d.dia) !== my && [d.train1, d.train2, d.train3].some(function (t) { return String(t || '').trim().toUpperCase() === T; })) cand.push(xrNorm(d.dia)); });
+((rsEraOn(dk) ? rsEraCur().dia : diaList) || []).forEach(function (d) { if (xrNorm(d.dia) !== my && [d.train1, d.train2, d.train3].some(function (t) { return String(t || '').trim().toUpperCase() === T; })) cand.push(xrNorm(d.dia)); });
 cand = cand.filter(function (d, i) { return d && cand.indexOf(d) === i && !rsDiaRowMem[dk + '|' + d] && !(rsDiaRowTry[dk + '|' + d] && Date.now() - rsDiaRowTry[dk + '|' + d] < 600000) && !rsIsStandbyDia(d); }).slice(0, 2);
 cand.forEach(function (d) {
 rsDiaRowTry[dk + '|' + d] = Date.now();
@@ -25427,7 +25458,7 @@ var lv = rdLiveMode(dk, rows);
 if (tm === undefined) tm = (typeof xrTimeFor === 'function') ? xrTimeFor(dk, dia) : null;
 return rpUrl(dia, rows, tm, lv ? lv.now : '', { nowNext: lv && lv.next, mids: mine === false ? [] : rdMidsFor(dk), delays: lv ? rdDelaysFor(dk, rows) : null, times: lv ? rdTimesFor(dk, rows) : null, relay: null /* RELAY-OFF-001: 행로표에 교대 승무원 이름 표시 안 함 (사용자 요청 2026-12-23 · rsRelayFor 조회도 안 함, 함수는 남겨 둠) */, cancels: rdCancelsFor(dk, rows) });   /* RELAY-001 · ROUTE-CANCEL-001/002 */
 }   /* ROUTE-DETAIL-001: tm = XROIS 출근 · 퇴근 */
-function rpSavedUrl(dia, dk) { var s = rpGet(dia); if (!(s && s.rows && s.rows.length)) return ''; var D = String(dia).toUpperCase(); try { if (!dk) dk = (typeof dateKeyForSelectedDay === 'function' && dateKeyForSelectedDay()) || ''; if (!dk) { var t = todayKST(); dk = getDateKey(t.y, t.m, t.d); } if (typeof rdLiveUrl === 'function') return rdLiveUrl(dk, D, s.rows); } catch (e) {} return rpUrl(D, s.rows); }   /* ROUTE-004: 어디서 열어도 오늘이면 '지금' 표시 */
+function rpSavedUrl(dia, dk, trains) { var s = rpGet(dia, dk, trains); if (!(s && s.rows && s.rows.length)) return ''; var D = String(dia).toUpperCase(); try { if (!dk) dk = (typeof dateKeyForSelectedDay === 'function' && dateKeyForSelectedDay()) || ''; if (!dk) { var t = todayKST(); dk = getDateKey(t.y, t.m, t.d); } if (typeof rdLiveUrl === 'function') return rdLiveUrl(dk, D, s.rows); } catch (e) {} return rpUrl(D, s.rows); }   /* ROUTE-004: 어디서 열어도 오늘이면 '지금' 표시 */
 function rpRowHtml(r, i) {
 var opts = RP_KINDS.map(function (k) { return '<option' + (k === r.kind ? ' selected' : '') + '>' + k + '</option>'; }).join('');
 var f = function (key, ph, cls, mode) { return '<input class="rp-in ' + cls + '" value="' + rpEsc(r[key]) + '" placeholder="' + ph + '"' + (mode ? ' inputmode="' + mode + '"' : '') + ' oninput="rpEdit(' + i + ',\'' + key + '\',this.value)">'; };
@@ -32157,13 +32188,13 @@ if (JSON.stringify(GH_DIA) !== before) { try { if (typeof renderDayDetail === 'f
 }
 (function () {
 var oOff = rsOfficialRouteUrl, oUrl = diaImageUrl;
-window.rsOfficialRouteUrl = rsOfficialRouteUrl = function (diaNo) {
+window.rsOfficialRouteUrl = rsOfficialRouteUrl = function (diaNo, dk, trains) {
 var u = oOff.apply(this, arguments); if (u) return u;
-var d = String(diaNo || '').trim().toUpperCase();
+var d = rsRouteDia(diaNo, dk, trains);
 return (d && GH_DIA[d]) ? ghDiaUrl(GH_DIA[d]) : '';
 };
-window.diaImageUrl = diaImageUrl = function (diaNo) {
-var d = String(diaNo || '').trim().toUpperCase();
+window.diaImageUrl = diaImageUrl = function (diaNo, dk, trains) {
+var d = rsRouteDia(diaNo, dk, trains);
 if (d && !DIA_IMAGE_EMBED[d] && GH_DIA[d]) return ghDiaUrl(GH_DIA[d]);
 return oUrl.apply(this, arguments);
 };
@@ -36422,7 +36453,7 @@ return true;
 }
 function aiRows(dia, k) {
 try { var pl = typeof rsEstimatedPlan === 'function' ? rsEstimatedPlan(dia, k) : null; if (pl && pl.rows && pl.rows.length) return pl.rows; } catch (e) {}
-try { var sv = typeof rpGet === 'function' ? rpGet(dia) : null; if (sv && sv.rows && sv.rows.length) return sv.rows; } catch (e) {}
+try { var sv = typeof rpGet === 'function' ? rpGet(dia, k) : null; if (sv && sv.rows && sv.rows.length) return sv.rows; } catch (e) {}
 return null;
 }
 function aiWhere(rows, nowMin) {
@@ -37291,8 +37322,8 @@ if (!lv) return;
 if (typeof rdDelayFetch === 'function') rdDelayFetch(dk, rows, function () { if (my === cbRtSeq) { var u = rdLiveUrl(dk, d, rows, tm, false), im = document.querySelector('#cbrt-bd img'); if (im && im.getAttribute('src') !== u) im.src = u; } });
 cbRtTick = setTimeout(function () { var p = document.getElementById('cb-rt-pop'); if (my === cbRtSeq && p && p.classList.contains('open')) cbRtDraw(dk, d, rows, tm, my); }, 60000);   /* 열려 있으면 1분마다 '지금' 다시 */
 }
-function cbRtPhoto(d, why) {   /* 그릴 자료가 없을 때만 관리자 사진 */
-var off = ''; try { off = (window.rsOfficialRouteRaw || rsOfficialRouteUrl)(d); } catch (e) {}
+function cbRtPhoto(d, why, dk) {   /* 그릴 자료가 없을 때만 관리자 사진 */
+var off = ''; try { off = (window.rsOfficialRouteRaw || rsOfficialRouteUrl)(d, dk); } catch (e) {}
 if (off) { cbRtImage(d, off, true); return true; }
 var bd = document.getElementById('cbrt-bd'); if (bd) bd.textContent = why; return false;
 }
@@ -37302,20 +37333,20 @@ var my = ++cbRtSeq;
 if (tm === undefined || tm === null) tm = cbTmOf(dk, d);
 cbRtShow('DIA ' + d + ' 행로표', '불러오는 중…', '');
 var key = dk + '|' + d, rows = cbRtRows[key];
-if (!rows) { try { var sv = (typeof rpGet === 'function') ? rpGet(d) : null; if (sv && sv.rows && sv.rows.length) rows = sv.rows; } catch (e) {} }
+if (!rows) { try { var sv = (typeof rpGet === 'function') ? rpGet(d, dk) : null; if (sv && sv.rows && sv.rows.length) rows = sv.rows; } catch (e) {} }
 if (rows && rows.length) { cbRtDraw(dk, d, rows, tm, my); return; }
 if (rsIsStandbyDia(d)) { document.getElementById('cbrt-bd').textContent = d + '은 대기근무라 행로표가 없어요.'; return; }
-if (typeof crewLinked !== 'function' || !crewLinked()) { cbRtPhoto(d, '[ 마이페이지 - CREW 연동 필요 ]'); return; }
+if (typeof crewLinked !== 'function' || !crewLinked()) { cbRtPhoto(d, '[ 마이페이지 - CREW 연동 필요 ]', dk); return; }
 var pw = getCrewPw(), meta = xrGet('meta', {});
 if (meta.fail && meta.pwSig === xrSig(pw)) { document.getElementById('cbrt-bd').textContent = 'XROIS 로그인 실패 상태예요. 마이페이지 › CREW 연동에서 비밀번호를 다시 저장해주세요.'; return; }
 xrCall({ action: 'xrDia', items: [{ dia: d, date: dk }] }, function (err, res) {
 if (err && err.code === 'LOGIN_FAILED') { var mm = xrGet('meta', {}); mm.fail = true; mm.pwSig = xrSig(pw); xrPut('meta', mm); }   /* v116 수정: 로그인 실패 → 멈춤 상태 기록 */
 if (my !== cbRtSeq) return;   /* 그 사이 팝업을 닫았거나 다른 다이아를 눌렀으면 무시 */
 var bd = document.getElementById('cbrt-bd'); if (!bd) return;
-if (err) { cbRtPhoto(d, err.message || 'XROIS에서 가져오지 못했어요.'); return; }
+if (err) { cbRtPhoto(d, err.message || 'XROIS에서 가져오지 못했어요.', dk); return; }
 var x = (res && res.results && res.results[0]) || {};
 var rows = (x.rows || []).map(function (q) { return { kind: String(q.kind || '').replace(/\s+/g, ''), train: String(q.train || '').toUpperCase(), from: q.from || '', to: q.to || '', dep: rpTime(q.dep), arr: rpTime(q.arr) }; }).filter(function (q) { return q.kind && (q.dep || q.arr); });
-if (!rows.length) { cbRtPhoto(d, 'XROIS에서 ' + d + ' 행로표 내역을 받지 못했어요.'); return; }
+if (!rows.length) { cbRtPhoto(d, 'XROIS에서 ' + d + ' 행로표 내역을 받지 못했어요.', dk); return; }
 cbRtRows[key] = rows; cbRtDraw(dk, d, rows, tm, my);
 });
 }
@@ -39564,9 +39595,9 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
 var oOff = rsOfficialRouteUrl, oUrl = diaImageUrl;
 window.rsOfficialRouteRaw = oOff; window.diaImageUrlRaw = oUrl;   /* ROUTE-DETAIL-003: 근무그룹은 근무자 기준 */
 var linked = function () { try { if (typeof crewLinked !== 'function' || !crewLinked()) return false; var mt = (typeof xrGet === 'function') ? xrGet('meta', {}) : {}; return !(mt && mt.fail); } catch (e) { return false; } };   /* XROIS 로그인 실패 중이면 사진 유지 (FB2-02) */
-var drawable = function (d) { try { if (typeof rsEstimatedPlan === 'function') { var pl = rsEstimatedPlan(d, (typeof dateKeyForSelectedDay === 'function' && dateKeyForSelectedDay()) || ''); if (pl && pl.rows && pl.rows.length) return true; } var g = (typeof rpGet === 'function') ? rpGet(d) : null; return !!(g && g.rows && g.rows.length); } catch (e) { return false; } };   /* 철도비서가 그릴 자료가 있을 때만 사진을 숨김 (FB2-02) */
-window.rsOfficialRouteUrl = rsOfficialRouteUrl = function (diaNo) { var d = String(diaNo || '').trim().toUpperCase(); return (d && drawable(d)) ? '' : oOff.apply(this, arguments);   /* UI-006: 모두 철도비서 그림 우선 */ };
-window.diaImageUrl = diaImageUrl = function (diaNo) { var d = String(diaNo || '').trim().toUpperCase(); if (!d || !drawable(d)) return oUrl.apply(this, arguments);   /* UI-006 */ return (typeof rpSavedUrl === 'function' && rpSavedUrl(d)) || oUrl.apply(this, arguments); };
+var drawable = function (d, dk, trains) { try { if (typeof rsEstimatedPlan === 'function') { var pl = rsEstimatedPlan(d, dk || (typeof dateKeyForSelectedDay === 'function' && dateKeyForSelectedDay()) || '', undefined, trains); if (pl && pl.rows && pl.rows.length) return true; } var g = (typeof rpGet === 'function') ? rpGet(d, dk, trains) : null; return !!(g && g.rows && g.rows.length); } catch (e) { return false; } };   /* 철도비서가 그릴 자료가 있을 때만 사진을 숨김 (FB2-02) */
+window.rsOfficialRouteUrl = rsOfficialRouteUrl = function (diaNo, dk, trains) { var d = String(diaNo || '').trim().toUpperCase(); return (d && drawable(d, dk, trains)) ? '' : oOff.apply(this, arguments);   /* UI-006: 모두 철도비서 그림 우선 */ };
+window.diaImageUrl = diaImageUrl = function (diaNo, dk, trains) { var d = String(diaNo || '').trim().toUpperCase(); if (!d || !drawable(d, dk, trains)) return oUrl.apply(this, arguments);   /* UI-006 */ return (typeof rpSavedUrl === 'function' && rpSavedUrl(d, dk, trains)) || oUrl.apply(this, arguments); };
 })();
 </script>
 <style id="ui002-ui">/* UI-002 ① 동료이름 검색칸을 열차번호 검색칸과 같은 폭 · 높이로 */
@@ -40502,7 +40533,7 @@ function tmin(t) { var m = String(t || '').match(/^(\d{1,2}):(\d{2})$/); return 
 function emp() { try { return String((getCurrentUser() || {}).employeeId || ''); } catch (e) { return ''; } }
 function rowsFor(key, dia) {
 var D = String(dia || '').toUpperCase(), r = null;
-try { var a = rpAll(); if (a[D] && a[D].rows && a[D].rows.length) r = a[D].rows; } catch (e) {}
+try { var a = rpGet(D, key); if (a && a.rows && a.rows.length) r = a.rows; } catch (e) {}
 if (!r) try { var g = xrGroupPlanGet(D, key); if (g && g.rows && g.rows.length) r = g.rows; } catch (e) {}
 if (!r) try { if (crewLinked()) xrGroupPlanFetch(D, key, function (ok) { if (ok) setTimeout(tick, 500); }); } catch (e) {}
 return r || [];
