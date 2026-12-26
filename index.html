@@ -43984,7 +43984,9 @@ html.ui-dark .bee-box{background:#262015;color:#fff3d6}html.ui-dark .bee-hd smal
    서버(app_trainstate)는 날짜별 운휴 열차만 줌(개인 자료 없음). 누가 몇 개인지는 이 폰이 이미 받은 내 조 근무표로 계산 → 다른 조는 계산할 자료가 없음
    하루 2개 운휴면 2개로 셈 · XROIS에는 접속하지 않음 · BEE-002: 이번 달 1일부터. 조 열차 중 서버가 아직 확인 안 한 것만 10개씩 조회(서버 순번: 전체에서 2분에 한 폰만) */
 (function () {
+var BEE_FROM = '2027-01-01';   /* BEE-004: 이 날부터 집계 시작 (사용자 요청 2026-12-26). 그 전에는 조회하지 않고 안내만 */
 var st = null, at = 0, busy = false, off = false, rows = [], own = '', failAt = 0, need = [], tmr = 0;
+function beeWait() { return today() < BEE_FROM; }
 function reset() { st = null; need = []; if (tmr) { clearTimeout(tmr); tmr = 0; } at = 0; rows = []; failAt = 0; var c = $('bee-card'); if (c) c.hidden = true; closeBee(); ['bee-t', 'bee-s', 'bee-list', 'bee-ps'].forEach(function (i) { var e = $(i); if (e) e.textContent = ''; }); }
 function me() { return String((getCurrentUser() || {}).employeeId || ''); }
 function clean(t) { var m = String(t || '').replace(/\s+/g, '').toUpperCase().match(/[A-Z]?\d{1,6}/); return m && alertTrainOk(m[0]) && !/^[A-Z]?8/.test(m[0]) ? m[0] : ''; }   /* 8000번대는 서버가 조회 못 함 */
@@ -44040,6 +44042,7 @@ function late() { var td = today(), m0 = td.slice(0, 8) + '01'; return st && st.
 function span() { var n = late(); return (+today().slice(5, 7)) + '월 1일부터 오늘까지' + (n ? ' · 지난 열차 ' + n + '개 확인 중' : ''); }
 function draw() {
 var c = $('bee-card'); if (!c) return;
+if (beeWait()) { rows = []; need = []; closeBee(); $('bee-k').textContent = '이달의 꿀벌 · ' + team(); $('bee-t').textContent = '1월 1일부터 시작해요'; $('bee-s').textContent = '운휴가 가장 많은 사람은?'; c.hidden = (typeof mmTab === 'function' ? mmTab() : 'work') !== 'work'; return; }
 var r = null; try { r = calc(); } catch (e) {}
 if (!r || !r.length) { rows = []; c.hidden = true; closeBee(); return; }
 rows = r; c.hidden = (typeof mmTab === 'function' ? mmTab() : 'work') !== 'work';
@@ -44079,6 +44082,7 @@ kick(122000 + Math.random() * 10000);
 function load(force) {
 var u = getCurrentUser() || {}; if (own !== me()) { reset(); own = me(); }   /* 사용자가 바뀌면 이전 조 내용을 지움 */
 if (off || busy || !u.token || u.employeeId === 'guest' || document.hidden || window.rsBgMode || !snapshotUsable()) return;
+if (beeWait()) { draw(); return; }
 if (!force && Date.now() - at < 600000) { draw(); kick(1500); return; }
 if (!force && Date.now() - failAt < 300000) return;
 busy = true; var id = me();
@@ -44091,7 +44095,7 @@ st = r; at = Date.now(); draw(); kick(1500);
 window.openBee = function () { if (!rows.length || own !== me()) return; list(); $('bee-pop').classList.add('active'); };
 window.closeBee = function () { $('bee-pop').classList.remove('active'); };
 window.beeLoad = function () { try { if (!$('main-section').classList.contains('active')) return; if (!rsRouteFetchAt && typeof rsShareFetch === 'function') { rsShareFetch(function () { load(false); }); return; } load(false); } catch (e) {} };
-if (typeof mmApply === 'function') { var oA = mmApply; window.mmApply = mmApply = function () { var v = oA.apply(this, arguments); try { var c = $('bee-card'); if (c && rows.length) c.hidden = mmTab() !== 'work'; } catch (e) {} return v; }; }
+if (typeof mmApply === 'function') { var oA = mmApply; window.mmApply = mmApply = function () { var v = oA.apply(this, arguments); try { var c = $('bee-card'); if (c && (rows.length || (beeWait() && $('bee-t').textContent))) c.hidden = mmTab() !== 'work'; } catch (e) {} return v; }; }
 var oS = switchSection; window.switchSection = switchSection = function (id) { var v = oS.apply(this, arguments); if (id === 'main-section') setTimeout(beeLoad, 600); return v; };
 if (typeof clearDataCache === 'function') { var oC = clearDataCache; window.clearDataCache = clearDataCache = function () { reset(); return oC.apply(this, arguments); }; }
 window.addEventListener('load', function () { setTimeout(beeLoad, 9000); });
