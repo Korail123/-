@@ -4820,9 +4820,9 @@ var nameCnt = {}; Object.keys(nameOf).forEach(function (id) { nameCnt[nameOf[id]
 (Array.isArray(e.members) ? e.members : []).forEach(function (x) { var n = x && nameOf[String(x.employeeId)]; if (n && nameCnt[n] === 1 && x.seq != null && String(x.seq) !== '') seqOf[n] = String(x.seq); });   /* 같은 조에 같은 이름이 둘이면 이름으로 못 가리므로 뺌 */
 (Array.isArray(src.females) ? src.females : []).forEach(function (id) { var n = nameOf[String(id)]; if (n) female[n] = 1; });
 var dia = e.dia.filter(function (x) { return x && typeof x === 'object'; }); if (!dia.length) return null; try { fixDiaTypes(dia); } catch (x) {}
-try { rsRenBuild(String(e.from), src.dia || [], dia); } catch (x) {}
+var ren = null; try { ren = rsRenBuild(String(e.from), src.dia || [], dia); } catch (x) {}
 return { team: rsTeamNorm(String(e.team || src.team || '')), from: String(e.from), dia: dia, weekdayRules: (e.weekdayRules && typeof e.weekdayRules === 'object') ? e.weekdayRules : {},
-femaleRules: (e.femaleRules && typeof e.femaleRules === 'object') ? e.femaleRules : {}, seqOf: seqOf, female: female };
+femaleRules: (e.femaleRules && typeof e.femaleRules === 'object') ? e.femaleRules : {}, seqOf: seqOf, female: female, ren: ren };   /* PAT-2027-007: 바뀐 이름은 조마다 따로 */
 }
 /* PAT-2027-004: 순서표가 바뀔 때 다이아 '이름만' 서로 바뀐 것(12201 ↔ 12401). 예전 이름으로 저장된 행로표 · 그림을 그날 열차에 맞는 쪽으로 찾음 */
 var rsRen = null;   /* { from, m: { 새 이름: { o: 예전 이름, was: 예전 표의 열차1, now: 새 표의 열차1 } } } */
@@ -4836,9 +4836,9 @@ if (!t || !b || !rsTrainDigits(b.train1) || rsTrainDigits(b.train1) === t) retur
 var o = oldL.filter(function (y) { return rsTrainDigits(y.train1) === t && rsTrainDigits(y.train2) === rsTrainDigits(x.train2) && up(y.dia) !== D; })[0];
 if (o) { m[D] = { o: up(o.dia), was: rsTrainDigits(b.train1), now: t }; n++; }
 });
-rsRen = n ? { from: from, m: m } : null;
+return n ? { from: from, m: m } : null;
 }
-function rsRenOf(dia) { try { rsEraCur(); } catch (e) {} return (rsRen && rsRen.m[String(dia || '').trim().toUpperCase()]) || null; }
+function rsRenOf(dia) { try { var e0 = rsEraCtx || rsEraCur(); rsRen = (e0 && e0.ren) || null; } catch (e) {} return (rsRen && rsRen.m[String(dia || '').trim().toUpperCase()]) || null; }
 function rsRenKey(dk) { var k = dk || (typeof dateKeyForSelectedDay === 'function' && dateKeyForSelectedDay()) || diaTodayKey(); return (!dk && rsEraCtx && k < rsEraCtx.from) ? rsEraCtx.from : k; }   /* 근무패턴에서 새 순서표를 보는 중이면 그 날짜로 */
 function rsRouteDia(dia, dk, trains) {   /* 그날 이 다이아의 행로가 예전 어느 이름으로 저장돼 있는지. trains = 그날 열차번호(알면) */
 var D = String(dia || '').trim().toUpperCase(), r = rsRenOf(D); if (!r || rsRenKey(dk) < rsRen.from) return D;
@@ -4867,6 +4867,7 @@ function rsEraSeq(e, seq, anchor, name) {
 if (anchor && String(anchor) >= e.from && seq) return { seq: String(seq), anchor: String(anchor) };
 var s2 = e.seqOf[String(name || '').trim()]; return s2 ? { seq: s2, anchor: e.from } : null;
 }
+function rsEraMine() { try { var t = todayKST(); return rsEraOn(getDateKey(t.y, t.m, t.d)) && !!rsEraCur().seqOf[String((getCurrentUser() || {}).name || '').trim()]; } catch (e) { return false; } }   /* PAT-2027-007: 근무설정을 안 했어도 새 순서표에 내 번호가 있음 */
 function rsEraWith(e, fn) { var prev = rsEraCtx; rsEraCtx = e; try { return fn(); } finally { rsEraCtx = prev; } }
 function rsEraAt(dk, fn, dia) { if (rsEraOn(dk)) { var e = rsEraCur(); return rsEraWith(e, function () { return fn(e.dia); }); } return fn(dia); }   /* dk 날짜에 맞는 순서표·규칙으로 fn 실행 */
 function rsEraTodayDia(dia) { var t = todayKST(), tk = getDateKey(t.y, t.m, t.d); return rsEraOn(tk) ? rsEraCur().dia : dia; }
@@ -5935,7 +5936,7 @@ todayInfo.label = todayInfo.overrideType === 'status' ? (todayInfo.status || '�
 });
 }
 myMonth = { y: y, m: m, days: monthDays };
-st.textContent = (rsLeaderXrOnly() || (me && me.settings.seq && me.settings.anchor))
+st.textContent = (rsLeaderXrOnly() || (me && me.settings.seq && me.settings.anchor) || rsEraMine())
 ? ''
 : '환경설정에서 근무를 먼저 설정하세요.';
 renderCalendar();
@@ -20282,6 +20283,7 @@ if (loc.seq && loc.anchor) return false;
 var mb = findMyMember();
 if (mb && mb.seq && mb.anchor) return false;
 if (mySettings && mySettings.seq && mySettings.anchor) return false;
+if (rsEraMine()) return false;
 return true;
 }
 function promptWorkSettingIfNeeded(gen) {
