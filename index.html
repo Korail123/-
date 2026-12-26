@@ -2849,7 +2849,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
       </span>
     </div>
     <div class="mp-field"><span>조</span>
-      <span class="mp-selects"><select id="mp-team" onchange="saveMyTeam()"><option value="1종조">1종조</option><option value="디젤조">디젤조</option><option value="2종조">2종조</option><option value="부기관사조" selected>부기관사조</option><option value="지부조">지부조</option><option value="팀장조">팀장조</option></select></span>
+      <span class="mp-selects"><select id="mp-team" onchange="saveMyTeam()"><option value="1종조">1종조</option><option value="디젤조">디젤조</option><option value="2종조">2종조</option><option value="부기관사조" selected>부기관사조</option><option value="지부조">지부조</option><option value="팀장조">팀장조</option><option value="기장조">기장조</option></select></span>
     </div>
     <div class="mp-note" style="margin-top:4px">※ 호봉은 매년 1월 1일에 자동으로 1호봉씩 올라갑니다.</div>
   </div>
@@ -11253,7 +11253,7 @@ return txt + ' · ' + days.toLocaleString('ko-KR') + '일째';
 }
 /* ============ 조 (1종조 · 디젤조 · 2종조 · 부기관사조 · 입환조) ============
 서버 members.crew_team · app_getteams(읽기) · app_setmyteam(내 조 바꾸기) */
-var RS_TEAMS_CRL = ['1종조', '디젤조', '2종조', '부기관사조', '지부조', '팀장조'];   /* 청량리 조 */
+var RS_TEAMS_CRL = ['1종조', '디젤조', '2종조', '부기관사조', '지부조', '팀장조', '기장조'];   /* 청량리 조 */
 var RS_TEAMS = RS_TEAMS_CRL.slice();   /* ORG-TEAM-001: 지금 쓰는 사람의 사업소 조만 들어 있음 (서버가 준 목록 · rsTeamsSync가 바꿈) */
 var RS_TEAM_NONE = '미정';   /* 아직 안 골랐거나 조가 없는 사업소 */
 function rsTeamOkName(t) { return /^[가-힣A-Za-z0-9]{1,12}$/.test(t); }   /* 버튼 안에 들어가는 이름이라 글자 · 숫자만 */
@@ -11331,20 +11331,22 @@ function saveMyTeam() {
 var sel = $('mp-team'); if (!sel) return;
 var t = sel.value, before = myTeam() || '부기관사조';
 if (t === before || t === RS_TEAM_NONE) return;
-var xo = rsOrgXrOnly() || rsOrgNoDia();   /* 순서표가 없는 사업소는 조 이름만 바꿈 */
-if (!confirm(xo ? t + '(으)로 정할까요?\n\n같은 조 사람끼리 근무그룹에 보여요.' : t + '로 바꿀까요?\n\n· 오늘 전까지의 근무는 지금(' + before + ') 그대로 남아요.\n· 바꾼 뒤 ' + t + ' 근무 순서표에서 오늘 근무를 고르면, 오늘부터 근무표가 바뀌어요.')) { sel.value = before; return; }
+var xo = rsOrgXrBase() || rsOrgNoDia(), nx = !xo && rsTeamXrOnly(t);   /* 순서표가 없는 사업소는 조 이름만 바꿈. nx = 순서표가 없는 조로 옮김 */
+if (!confirm(xo ? t + '(으)로 정할까요?\n\n같은 조 사람끼리 근무그룹에 보여요.' : nx ? t + '로 바꿀까요?\n\n· 오늘 전까지의 근무는 지금(' + before + ') 그대로 남아요.\n· ' + t + '는 아직 순서표가 없어서 오늘부터 XROIS 근무표로만 채워져요.' : t + '로 바꿀까요?\n\n· 오늘 전까지의 근무는 지금(' + before + ') 그대로 남아요.\n· 바꾼 뒤 ' + t + ' 근무 순서표에서 오늘 근무를 고르면, 오늘부터 근무표가 바뀌어요.')) { sel.value = before; return; }
 sel.disabled = true;
 teamSetRemote(t, function (r) {
 sel.disabled = false;
 if (r && r.success) {
+/* 지난 근무 고정은 조 이름을 바꾸기 전에: 기장조로 바뀐 뒤에는 순서표 대신 XROIS로 계산돼 지난 근무가 비어 버림 (TEAM-CAP-001 M1) */
+if (!xo) try { var tk = todayKST(), tdk = getDateKey(tk.y, tk.m, tk.d); rsTeamHistAdd(tdk, t, before); rsFreezePast(getCurrentUser().employeeId, tdk, '', { all: true, team: before, backup: true }); } catch (e) {}
 teamPut(t); rsTeams[getCurrentUser().employeeId] = t; groupTeamMapUser = String(getCurrentUser().employeeId || ''); groupTeamMapLoadedAt = 0; showToast(xo ? t + '(으)로 정했어요.' : t + '로 바꿨어요. 근무표·근무그룹을 ' + t + ' 기준으로 다시 불러와요.');
 try { renderMyPageProfile(); } catch (e) {}
-if (!xo) try { var tk = todayKST(), tdk = getDateKey(tk.y, tk.m, tk.d); rsTeamHistAdd(tdk, t, before); rsFreezePast(getCurrentUser().employeeId, tdk, '', { all: true, team: before, backup: true }); } catch (e) {}
 try {
 snapTeamMissing = false; groupData = null; myMonth = null;
 refreshSnapshot(true, function () {
 try { onSnapshotUpdated(); } catch (e) {}
-if (!xo) teamOpenSeqPicker(t);
+if (nx) { if (crewLinked()) { try { xrAutoSync(true, false); } catch (e) {} } else onbOpen(); }
+else if (!xo) teamOpenSeqPicker(t);
 });
 } catch (e) {}
 }
@@ -13603,7 +13605,7 @@ w.textContent = k === diaTodayKey() ? '' : (+p[1]) + '월 ' + (+p[2]) + '일 근
 function diaStartChanged() { diaStartPreselect(); diaStartNote(); renderDiaSelector(); }
 function diaStartToday() { var el = $('dia-start'); if (el) el.value = diaTodayKey(); diaStartChanged(); }
 function openDiaSelector() {
-if (rsOrgXrOnly()) { showToast('우리 사업소는 아직 순서표가 없어서 XROIS로만 근무표를 만들어요.'); if (!crewLinked()) onbOpen(); return; }   /* ORG-XR-001 */
+if (rsOrgXrOnly()) { showToast(rsXrWho() + '는 아직 순서표가 없어서 XROIS로만 근무표를 만들어요.'); if (!crewLinked()) onbOpen(); return; }   /* ORG-XR-001 */
 var panel = $('dia-panel');
 var ds = $('dia-start');
 if (ds) { ds.value = diaTodayKey(); ds.min = getDateKey(RS_START.y, RS_START.m, RS_START.d); }
@@ -13691,6 +13693,7 @@ var start = getDateKey(RS_START.y, RS_START.m, RS_START.d), n = 0, k = start, st
 var fs = (typeof rsLocalWorkStart === 'function' && rsLocalWorkStart()) || rsFirstSetKey(empId);
 if (fs && /^\d{4}-\d{2}-\d{2}$/.test(fs) && fs > start) start = k = fs;
 while (k < todayKey) {
+if (RS_TEAM_XR.indexOf(rsTeamAt(k)) >= 0) { k = snapShiftKey(k, 1); continue; }   /* TEAM-CAP-001 N1: 순서표 없는 조였던 날은 다른 조 순서로 채우지 않음 */
 if (ownSt[k]) {                                           /* 휴가 넣은 날: 바꾸기 전 다이아를 적어 둠 (화면은 그대로 휴가) */
 var ob = snapBaseDay(k, oSeq, oAnc, list, name);
 if (ob && String(ob.dia || '').trim()) { ownSt[k][2] = String(ob.dia).trim(); n++; }
@@ -26371,7 +26374,7 @@ out.__ty = out.__ty || {}; if (ty) out.__ty[k] = { ty: ty, d: d };
 if (!ty || (off && !d)) return;                                  /* 휴가 · 알 수 없는 날은 휴가 연동(XR-LEAVE)에 맡김 */
 var cur = (ensureLocal(emp).overrides || []).filter(function (r) { return r && r[0] === k; })[0];
 if (cur && !/^auto/.test(String(cur[1] || ''))) return;            /* 직접 바꾼 날 · 교환 · 휴가는 그대로 */
-var st = '고정:' + ty, du = (d && ty !== '비' && (nI.start || nI.end)) ? 'XR:' + (nI.start || '') + '-' + (nI.end || '') : 'XR:-';   /* 비번 날에는 시각을 넣지 않음 (근무시간은 야간 날에) */
+var st = '고정:' + ty + (!rsOrgXrBase() && rsTeamXrOnly(myTeam()) ? '@' + myTeam() : ''), du = (d && ty !== '비' && (nI.start || nI.end)) ? 'XR:' + (nI.start || '') + '-' + (nI.end || '') : 'XR:-';   /* 비번 날에는 시각을 넣지 않음 (근무시간은 야간 날에) */
 if (cur && cur[1] === 'auto-dia' && String(cur[2] || '') === d && String(cur[3] || '') === st && String(cur[7] || '') === du) return;   /* 같으면 그대로 */
 out.push([k, 'auto-dia', d, st, stampNow(), '', '', du]);
 }
@@ -26427,11 +26430,12 @@ mergeLocalIntoSnapshot(); snapAfterLocalChange();
 }
 /* 다른 기기: 서버에서 받은 내 근무 기록에 XROIS 방식 근무가 있으면 이 기기도 XROIS 방식으로 (근무설정 팝업 안 띄움) */
 function rsHasXrRows() {
+var byTeam = function (st) { var f = rsFrozenParse(st); return !!f && RS_TEAM_XR.indexOf(f.team) >= 0; };   /* TEAM-CAP-001 M2: 순서표 없는 조라서 쌓인 기록은 본인이 고른 'XROIS 방식'이 아님 */
 try {
 var u = getCurrentUser() || {}, id = String(u.employeeId || ''); if (!id) return false;
-if ((ensureLocal(id).overrides || []).some(function (r) { return r && r[1] === 'auto-dia' && /^XR:/.test(String(r[7] || '')) && !String(r[5] || '').trim(); })) return true;   /* Fable SYNC-01: 교환 상대가 적힌 기록은 판단에 쓰지 않음 */
+if ((ensureLocal(id).overrides || []).some(function (r) { return r && r[1] === 'auto-dia' && /^XR:/.test(String(r[7] || '')) && !String(r[5] || '').trim() && !byTeam(r[3]); })) return true;   /* Fable SYNC-01: 교환 상대가 적힌 기록은 판단에 쓰지 않음 */
 var m = (typeof snapshot === 'object' && snapshot && snapshot.ovMap) || {};
-for (var key in m) if (key.indexOf(id + '|') === 0 && m[key] && m[key].type === 'auto-dia' && /^XR:/.test(String(m[key].dutyStatus || '')) && !String(m[key].partnerId || '').trim()) return true;
+for (var key in m) if (key.indexOf(id + '|') === 0 && m[key] && m[key].type === 'auto-dia' && /^XR:/.test(String(m[key].dutyStatus || '')) && !String(m[key].partnerId || '').trim() && !byTeam(m[key].status)) return true;
 } catch (e) {}
 return false;
 }
@@ -26520,7 +26524,7 @@ else if (!xsRefused(k, nI, ['dia'])) changes.push({ date: k, kind: 'dia', from: 
 if (rsLeaderXrOnly()) { info[k] = nI; if (/^[0-9A-Z]{3,8}$/.test(dia)) seen[k] = dia; xsDone[k] = 1; try { xrSyncRow(xrRows, emp, k, dia, nI); } catch (e) {}
 try {   /* XR-WARN-002: XROIS 방식에서도 직접 바꾼 날 · 교환한 날은 덮지 않음 → XROIS와 다르면 경고만 (출근 착각 방지) */
 if (k >= today) { var kd = xrGet('keptDiff', {}), ov2 = xrMyOverride(emp, k), my2 = mine[k] || {};
-var myD = xrNorm((ov2 && ov2[2]) || my2.dia || ''), myL = String(my2.label || my2.type || (ov2 && ov2[3]) || '').replace(/^고정:/, '');
+var myD = xrNorm((ov2 && ov2[2]) || my2.dia || ''), myL = String(my2.label || my2.type || (ov2 && ov2[3]) || '').replace(/^고정:/, '').replace(/@.*$/, '');
 var isDia = /^[0-9A-Z]{3,8}$/.test(dia) && /[0-9]/.test(dia), myIsDia = /^[0-9A-Z]{3,8}$/.test(myD) && /[0-9]/.test(myD);
 var xl = isDia ? '' : xrLab(dia), diff = false;
 if (ov2 && !/^auto/.test(String(ov2[1] || ''))) {
@@ -32354,7 +32358,7 @@ var leader = rsLeaderXrOnly(), team = curTeam();
 $('onb-team').textContent = team ? teamLabel(team) : '';
 var s1 = $('onb-s1'), set = !myWorkSettingMissing() && !leader;
 if (leader) {
-s1.classList.add('done'); $('onb-s1-d').textContent = (rsOrgXrOnly() ? '우리 사업소는' : '팀장조는') + ' XROIS 근무표로 채워져요. 아래에서 연동만 해 주세요.'; $('onb-s1-btn').style.display = 'none';
+s1.classList.add('done'); $('onb-s1-d').textContent = (rsOrgXrOnly() ? rsXrWho() + '는' : '팀장조는') + ' XROIS 근무표로 채워져요. 아래에서 연동만 해 주세요.'; $('onb-s1-btn').style.display = 'none';
 } else {
 s1.classList.toggle('done', set);
 var t = todayKST(), info = null; try { info = rsDayInfo(getDateKey(t.y, t.m, t.d)); } catch (e) {}
@@ -32469,7 +32473,11 @@ function rsOrgTeamsOf(orgs, code) { var o = (orgs || []).filter(function (x) { r
 function rsOrgPending() { var s = rsOrgState(); return !!(s && !s.approved); }
 /* ORG-XR-001: 순서표가 아직 없어 XROIS로만 근무표를 만드는 사업소. 순서표를 넣으면 여기서 빼면 됨 */
 var RS_ORG_XR = ['YSN'];
-function rsOrgXrOnly() { var s = rsOrgState(); return !!(s && RS_ORG_XR.indexOf(s.org) >= 0); }
+var RS_TEAM_XR = ['기장조'];   /* TEAM-CAP-001: 청량리 안에서 순서표가 아직 없는 조. 서버 순서표(dia_gijang)에 자료가 들어오면 저절로 다른 조처럼 됨 */
+function rsOrgXrBase() { var s = rsOrgState(); return !!(s && RS_ORG_XR.indexOf(s.org) >= 0); }
+function rsTeamXrOnly(t) { t = rsTeamNorm(t); if (RS_TEAM_XR.indexOf(t) < 0) return false; try { var r = snapshotUsable() && snapshot.raw; if (r && rsTeamNorm(r.team) === t && (r.dia || []).length) return false; } catch (e) {} return true; }
+function rsOrgXrOnly() { return rsOrgXrBase() || rsTeamXrOnly(myTeam()); }
+function rsXrWho() { return rsOrgXrBase() ? '우리 사업소' : teamLabel(myTeam()); }
 function rsOrgNoDia() { try { var s = rsOrgState(); return !!(s && s.approved && s.org !== 'CRL' && !(snapshot.raw.dia || []).length); } catch (e) { return false; } }   /* 승인됐지만 순서표가 아직 없는 사업소 */
 function rsOrgShort(n) { return String(n || '').replace(/기관차승무사업소$/, '').replace(/고속철도$/, ''); }
 function rsOrgFetch(cb) { var u = getCurrentUser() || {}; api({ action: 'orgs', employeeId: u.employeeId, token: u.token }, cb); }
@@ -32760,11 +32768,13 @@ fit();
 }
 function drawOrgs() { var b = el('wel-orgs'); if (b) { b.innerHTML = rsOrgListHtml(orgs, orgSt && orgSt.org ? orgSt.org : orgPick, !!(orgSt && orgSt.org), 'welOrg'); fit(); } }
 function orgPend() { return !orgOff && !!orgSt && !!orgSt.org && !orgSt.approved; }
-function xrOrg() { return rsOrgXrOnly() || !!(orgSt && RS_ORG_XR.indexOf(orgSt.org) >= 0); }
+function xrOrg() { return rsOrgXrBase() || rsTeamXrOnly(team || myTeam()) || !!(orgSt && RS_ORG_XR.indexOf(orgSt.org) >= 0); }
+var xrForced = false;
 function forceXr() {   /* ORG-XR-001: 순서표 없는 사업소는 XROIS 방식만 */
 var on = xrOrg(), b = document.querySelector('#wel-srcs [data-k="mix"]'), x = document.querySelector('#wel-srcs [data-k="xr"]'); if (!b || !x) return;
-b.style.display = on ? 'none' : ''; el('wel-srcsub').textContent = on ? '우리 사업소는 아직 순서표가 없어서 XROIS로만 근무표를 만들어요.' : '나중에 바꿀 수 있어요.';
-if (on && src !== 'xr') welPick('src', x);
+b.style.display = on ? 'none' : ''; el('wel-srcsub').textContent = on ? (rsTeamXrOnly(team || myTeam()) ? (team || myTeam()) : '우리 사업소') + '는 아직 순서표가 없어서 XROIS로만 근무표를 만들어요.' : '나중에 바꿀 수 있어요.';
+if (on && src !== 'xr') { xrForced = true; welPick('src', x); }
+else if (!on && xrForced) { xrForced = false; if (src === 'xr') welPick('src', b); }   /* 순서표 있는 조로 다시 고르면 원래대로 */
 }
 function noSeq() { return orgPend() || rsOrgNoDia(); }
 window.welOrg = function (c) { if (orgSt && orgSt.org) return; orgPick = c; drawOrgs(); render(); };
@@ -32836,13 +32846,13 @@ window.welPick = function (kind, b) {
 [].forEach.call(b.parentNode.querySelectorAll('.w-li'), function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
 var k = b.getAttribute('data-k');
 if (kind === 'team') {
-if (team !== k) { seqPick = ''; team = k; saveTeam(k); }
+if (team !== k) { seqPick = ''; team = k; saveTeam(k); forceXr(); }
 } else if (kind === 'type') {
 try { if (k === 'basic') localStorage.removeItem(rsLabelStyleKey()); else localStorage.setItem(rsLabelStyleKey(), k); } catch (e) {}
 try { renderCalendar(); } catch (e) {}
 } else if (kind === 'src') {
 src = k;
-try { if (k === 'xr') localStorage.setItem('rs_src_' + emp(), 'xr'); else localStorage.removeItem('rs_src_' + emp()); } catch (e) {}
+try { if (k === 'xr' && !(xrForced && !rsOrgXrBase() && rsTeamXrOnly(team || myTeam()))) localStorage.setItem('rs_src_' + emp(), 'xr'); else localStorage.removeItem('rs_src_' + emp()); } catch (e) {}
 drawXr();
 }
 drawSeq(); render();
