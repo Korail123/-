@@ -40158,6 +40158,83 @@ return r;
 };
 })();
 </script>
+<style id="tq-crew-css">/* TQ-CREW-001: 열차운행정보 › 승무원 줄 */
+#pass-pop-panel .pp-row.tqc{align-items:flex-start}#pass-pop-panel .pp-row.tqc span{flex:none;padding-top:1px}
+#pass-pop-panel .pp-row.tqc b{max-width:78%;line-height:1.45;word-break:keep-all}#pass-pop-panel .pp-row.tqc b i{display:block;font-style:normal}#pass-pop-panel .pp-row.tqc b i+i{margin-top:6px}
+#pass-pop-panel .pp-row.tqc small{display:block;font-size:11.5px;font-weight:600;opacity:.72}
+</style>
+<script id="tq-crew-js">/* TQ-CREW-001 (사용자 요청 2026-12-26): 조회한 열차 · 날짜를 맡은 승무원을 XROIS 승무근무표 현황에서 찾아 '운행 정보' 맨 위에 적음
+   · 이미 폰에 받아 둔 현황을 먼저 쓰고, 없거나 12시간이 지난 날짜(그날 · 전날)만 XROIS에서 받음
+   · 밤샘 근무의 뒷열차는 다음 날 열차이므로 전날 표에서 찾음. 이름은 XROIS가 가린 그대로, 같은 조 회원이면 이름을 붙임 */
+(function () {
+var panel = $('pass-pop-panel'); if (!panel || typeof passDraw !== 'function') return;
+var asked = {}, busy = false, errAt = 0, errMsg = '';
+function dayOf(d) { var m = String((d && d.date) || '').match(/^(\d{4})[-.]?(\d{2})[-.]?(\d{2})/); return m ? m[1] + '-' + m[2] + '-' + m[3] : String(($('tq-day') || {}).value || ''); }
+function today() { var t = todayKST(); return getDateKey(t.y, t.m, t.d); }
+function rowsOf(k) {   /* 이 폰에 받아 둔 그날 현황 { rows, at } — 더 최근 것 */
+var a = null, b = null; try { a = (cbStore() || {})[k]; } catch (e) {} try { var m = cbfStore(); if (m && m.board && Array.isArray(m.board[k])) b = { rows: m.board[k], at: m.at || 0 }; } catch (e) {}
+a = a && Array.isArray(a.rows) ? { rows: a.rows, at: a.at || 0 } : null;
+return a && b ? (b.at > a.at ? b : a) : a || b;
+}
+function real(c, k, dia) {   /* 같은 조 회원이면 실제 이름 (이름과 그날 다이아가 모두 같고 한 명일 때만) */
+try {
+var ro = xrGet('roster', {}) || {}, h = matesMembers().filter(function (mb) { if (!matesMaskEq(String(mb.name || ''), c)) return false; var d = matesDayOf(mb, k, ro); return !!(d && d.dia && xrNorm(d.dia) === xrNorm(dia)); });
+return h.length === 1 ? String(h[0].name) : c;
+} catch (e) { return c; }
+}
+function find(train, k) {
+var out = [];
+[snapShiftKey(k, -1), k].forEach(function (D) {
+((rowsOf(D) || {}).rows || []).forEach(function (r) {
+if (!r) return;
+var t1 = String(r.t1 || ''), hit = false;
+[r.t1, r.t2].concat(r.trains || []).filter(Boolean).map(String).forEach(function (t) { if (!hit && matesTrainEq(t, train)) hit = (t === t1 ? D : rsNightTrainDate(t, D, r.start, r.end, r.dia)) === k; });
+if (!hit) return;
+var nm = cbNames(r).map(function (c) { return String(c || '').trim(); }).filter(Boolean).map(function (c) { return real(c, D, r.dia); }); if (!nm.length) return;
+if (!out.some(function (z) { return z.dia === String(r.dia || '') && z.nm.join() === nm.join(); })) out.push({ dia: String(r.dia || ''), nm: nm, start: String(r.start || '').slice(0, 5), prev: D < k });
+});
+});
+return out;
+}
+function html(train, k) {
+var l = find(train, k);
+if (l.length) return l.map(function (z) { return '<i>' + esc(z.nm.join(' · ')) + '<small>' + esc((z.dia ? '다이아 ' + z.dia : '') + (z.start ? ' · ' + (z.prev ? '전날 ' : '') + z.start + ' 출근' : '')) + '</small></i>'; }).join('');
+if (busy) return 'XROIS에서 찾는 중…';
+if (rowsOf(k)) return '승무원 정보 없음<small>우리 사업소 승무근무표에 이 열차가 없어요</small>';
+if (typeof crewLinked !== 'function' || !crewLinked()) return '알 수 없음<small>마이페이지에서 XROIS를 연동하면 나와요</small>';
+return errMsg ? '가져오지 못했어요<small>' + esc(errMsg) + '</small>' : '승무원 정보 없음';
+}
+function put() {
+var d = passPopData, box = $('pp-info'); if (!box || !window.__rsTrainQuery || !panel.classList.contains('ppf') || !d || !d.train || (d.kind === 'err' && d.loading)) return;
+var k = dayOf(d); if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
+var e = box.querySelector('.tqc'); if (!e) { e = document.createElement('div'); e.className = 'pp-row tqc'; e.innerHTML = '<span>승무원</span><b></b>'; box.insertBefore(e, box.firstChild); }
+var h = html(String(d.train), k), b = e.querySelector('b'); if (b.__h !== h) { b.innerHTML = h; b.__h = h; }
+return k;
+}
+function load(k, n) {
+var now = Date.now(), td = today();
+if (busy || typeof crewLinked !== 'function' || !crewLinked() || now - errAt < 5 * 60000) return;
+if (k < getDateKey(RS_START.y, RS_START.m, RS_START.d) || k > snapShiftKey(td, 31)) return;
+var need = [snapShiftKey(k, -1), k].filter(function (D) { var r = rowsOf(D); return !(r && (D < td || now - r.at < XR_EVERY)) && !(asked[D] && now - asked[D] < XR_EVERY); });
+if (!need.length) return;
+if (xrBusy || cbBusy || (typeof cbLoginBusy !== 'undefined' && cbLoginBusy) || cbfBusy || matesXrBusy) {   /* 같은 XROIS 계정으로 동시에 로그인하지 않게, 다른 조회가 끝난 뒤 */
+if ((n || 0) < 90) setTimeout(function () { if (put() === k) load(k, (n || 0) + 1); }, 700);
+return;
+}
+busy = true; matesXrBusy = true; errMsg = ''; put();
+xrCall({ action: 'xrBoardRange', dates: need.map(function (D) { return D.replace(/-/g, ''); }) }, function (err, d) {
+busy = false; matesXrBusy = false;
+if (err) { errAt = Date.now(); errMsg = err.message || 'XROIS 연결 오류'; put(); return; }
+var b = (d && d.board) || {}, st = cbStore() || {}, at = Date.now(), got = need.filter(function (D) { return Array.isArray(b[D]); });
+need.forEach(function (D) { asked[D] = at; });
+got.forEach(function (D) { st[D] = { at: at, rows: b[D] }; }); if (got.length) cbSave(st, got);
+var k2 = put(); if (k2 && k2 !== k) load(k2);
+});
+}
+var oD = passDraw;
+window.passDraw = passDraw = function () { var v = oD.apply(this, arguments); try { var k = put(); if (k) { load(k); } } catch (e) {} return v; };
+})();
+</script>
 <style id="tq-set-css">/* TQ-SET-001 */
 #pass-pop-panel .ppf-gos{display:flex;flex:none;gap:6px}
 #pass-pop-panel .ppf-set svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
