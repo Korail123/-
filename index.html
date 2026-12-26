@@ -19482,6 +19482,14 @@ var it = (nxShowing && nxShowing[0]) || null;
 if (it && typeof openNxLogisDirect === 'function') { openNxLogisDirect(it.train, it.date); return; }
 try { window.open('https://nxlogis.kr/', '_blank', 'noopener'); } catch (e) {}
 }
+/* NIGHT-DATE-001: 야간 근무의 2번째부터 열차가 근무 시작일 열차인지 다음 날 열차인지
+퇴근이 같은 날이면(예: 12942 12:00~23:00, 표에는 '야') 모두 그날 열차 · 열차 시각을 알면 출근 시각보다 이를 때만 다음 날 · 모르면 전처럼 다음 날 */
+function rsNightTrainDate(train, key, st, en) {
+var s = parseHM(String(st || '').slice(0, 5)), e = parseHM(String(en || '').slice(0, 5)), nx = snapShiftKey(key, 1);
+if (!isNaN(s) && !isNaN(e) && e > s) return key;
+var m = NaN; try { var r = rsTrainRows(train, key)[0]; if (r) m = parseHM(String(r.dep || r.arr || '').slice(0, 5)); } catch (x) {}
+return (!isNaN(s) && !isNaN(m) && m >= s) ? key : nx;
+}
 function nxCollectTrains(daysOverride) {
 var out = [];
 var mb = findMyMember();
@@ -19537,8 +19545,10 @@ if (nxCover && nxCover.trains && nxCover.trains.length) { train1 = nxCover.train
 try { var nxXi = (typeof xrGet === 'function') ? xrGet('info', {})[key] : null; if (nxXi && d.dia && xrNorm(nxXi.dia) === xrNorm(d.dia) && !train1) { train1 = nxXi.t1 || (nxXi.trains || [])[0] || ''; train2 = train2 || nxXi.t2 || (nxXi.trains || [])[1] || ''; } } catch (e) {}
 add(train1, key);
 var followDate = type === '야' ? snapShiftKey(key, 1) : key;
-add(train2, followDate);
-add(train3, followDate);
+var nSt = d.start || (meta && meta.start) || (nxCover && nxCover.start) || '', nEn = d.end || (meta && meta.end) || (nxCover && nxCover.end) || '';
+var dateOf = function (t) { return type === '야' ? rsNightTrainDate(t, key, nSt, nEn) : key; };
+add(train2, dateOf(train2));
+add(train3, dateOf(train3));
 try {   /* 행로표 · XROIS 열차 목록에만 적힌 연계 대상 열차(예: M6129 · L6129)도 연계 열차 조회 */
 var more = [], xi = (typeof xrGet === 'function') ? (xrGet('info', {})[key] || {}) : {};
 /* NX-LINK-DATE-001: 야간 근무의 다음 날 아침 열차(예: 12/11 야간 → 12/12 M6129)는 연계 열차도 다음 날로 조회 (전에는 근무 시작일로 조회해서 운휴를 놓침) */
@@ -19549,7 +19559,7 @@ var dm = parseHM(String(r.dep || '').slice(0, 5));
 var dk = (type === '야' && !isNaN(dm) && !isNaN(stM) && dm < stM) ? followDate : key;
 more.push({ t: r.train, d: dk }); var dg0 = String(r.train || '').replace(/[^0-9]/g, ''); if (dg0 && !rowDate[dg0]) rowDate[dg0] = dk;
 });
-(xi.trains || []).forEach(function (x) { var dg0 = String(x || '').replace(/[^0-9]/g, ''); more.push({ t: x, d: rowDate[dg0] || (type === '야' ? followDate : key) }); });
+(xi.trains || []).forEach(function (x) { var dg0 = String(x || '').replace(/[^0-9]/g, ''); more.push({ t: x, d: rowDate[dg0] || dateOf(x) }); });
 more.forEach(function (m) {
 var x = m.t, dk = m.d, lk = nxLinksFor(x, more.map(function (q) { return q.t; }).concat([train1, train2, train3]));
 if (!lk) return;
@@ -43955,11 +43965,11 @@ if (!act.some(clean) && xd) act = [xd.t1, xd.t2];
 }
 if (!act.some(clean)) { var rr = rsGroupRosterRow(key, dia, mb.name); if (rr) act = rr.trains; }
 var base = rsIsStandbyDia(dia) ? [] : [d.train1 || (meta && meta.train1), d.train2 || (meta && meta.train2), d.train3 || (meta && meta.train3)];
-var list = rsTrainsMerge(base, act.filter(Boolean)), nx = snapShiftKey(key, 1), s0 = parseHM(String(d.start || (meta && meta.start) || '').slice(0, 5)), seen = {}, out = [];
+var list = rsTrainsMerge(base, act.filter(Boolean)), seen = {}, out = [];
 list.forEach(function (t, i) {
 var c = clean(t); if (!c || seen[c]) return; seen[c] = 1;
 var dt = key;
-if (String(d.type).trim() === '야') { var r0 = rsTrainRows(c, key)[0], m0 = r0 ? parseHM(String(r0.dep || r0.arr || '').slice(0, 5)) : NaN; dt = (!isNaN(m0) && !isNaN(s0)) ? (m0 < s0 ? nx : key) : (i ? nx : key); }   /* 야간: 출근 시각보다 이른 열차는 다음 날 아침 */
+var ns = d.start || (meta && meta.start); if (String(d.type).trim() === '야' && (i || (ns && rsTrainRows(c, key).length))) dt = rsNightTrainDate(c, key, ns, d.end || (meta && meta.end));   /* 야간: 운휴 알림과 같은 규칙 (NIGHT-DATE-001) */
 out.push([c, dt]);
 });
 return out;
