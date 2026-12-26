@@ -4830,7 +4830,9 @@ function rsTrainDigits(t) { return String(t || '').replace(/\D/g, ''); }
 function rsRenBuild(from, oldL, newL) {
 var m = {}, n = 0, up = function (x) { return String(x || '').trim().toUpperCase(); };
 newL.forEach(function (x) {
-var D = up(x.dia), t = rsTrainDigits(x.train1), b = findDiaIn(oldL, D); if (!t || !b || !rsTrainDigits(b.train1) || rsTrainDigits(b.train1) === t) return;
+var D = up(x.dia), t = rsTrainDigits(x.train1), b = findDiaIn(oldL, D);
+if (t && x.ren && x.ren.o) { m[D] = { o: up(x.ren.o), was: rsTrainDigits(x.ren.was), now: t }; n++; return; }   /* PAT-2027-006: 예전 표에 짝이 없는 조(1종조)는 서버 순서표에 적힌 예전 이름으로 */
+if (!t || !b || !rsTrainDigits(b.train1) || rsTrainDigits(b.train1) === t) return;
 var o = oldL.filter(function (y) { return rsTrainDigits(y.train1) === t && rsTrainDigits(y.train2) === rsTrainDigits(x.train2) && up(y.dia) !== D; })[0];
 if (o) { m[D] = { o: up(o.dia), was: rsTrainDigits(b.train1), now: t }; n++; }
 });
