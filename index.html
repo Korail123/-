@@ -19484,9 +19484,16 @@ try { window.open('https://nxlogis.kr/', '_blank', 'noopener'); } catch (e) {}
 }
 /* NIGHT-DATE-001: 야간 근무의 2번째부터 열차가 근무 시작일 열차인지 다음 날 열차인지
 퇴근이 같은 날이면(예: 12942 12:00~23:00, 표에는 '야') 모두 그날 열차 · 열차 시각을 알면 출근 시각보다 이를 때만 다음 날 · 모르면 전처럼 다음 날 */
-function rsNightTrainDate(train, key, st, en) {
+function rsNightEndsSameDay(dia) {   /* NIGHT-DATE-002: 순서표에서 다음 칸이 X(휴무)인 야간은 그날 끝나는 근무(12942 · 12304 · 12004). 비번이 붙는 야간은 밤샘. 근무교환 · 실제 퇴근이 자정을 넘긴 날에도 맞게 다이아 기준으로 봄 */
+try {
+var D = xrNorm(dia), L = ((snapshot && snapshot.raw && snapshot.raw.dia) || []).filter(function (x) { return /^\d+$/.test(String(x.seq || '').trim()); }).sort(function (a, b) { return a.seq - b.seq; });
+for (var i = 0; D && i < L.length; i++) if (xrNorm(L[i].dia) === D && String(L[i].type || '').trim() === '야') return String(L[(i + 1) % L.length].type || '').trim().toUpperCase() === 'X';
+} catch (e) {}
+return false;
+}
+function rsNightTrainDate(train, key, st, en, dia) {
 var s = parseHM(String(st || '').slice(0, 5)), e = parseHM(String(en || '').slice(0, 5)), nx = snapShiftKey(key, 1);
-if (!isNaN(s) && !isNaN(e) && e > s) return key;
+if ((!isNaN(s) && !isNaN(e) && e > s) || rsNightEndsSameDay(dia)) return key;
 var m = NaN; try { var r = rsTrainRows(train, key)[0]; if (r) m = parseHM(String(r.dep || r.arr || '').slice(0, 5)); } catch (x) {}
 return (!isNaN(s) && !isNaN(m) && m >= s) ? key : nx;
 }
@@ -19546,7 +19553,7 @@ try { var nxXi = (typeof xrGet === 'function') ? xrGet('info', {})[key] : null; 
 add(train1, key);
 var followDate = type === '야' ? snapShiftKey(key, 1) : key;
 var nSt = d.start || (meta && meta.start) || (nxCover && nxCover.start) || '', nEn = d.end || (meta && meta.end) || (nxCover && nxCover.end) || '';
-var dateOf = function (t) { return type === '야' ? rsNightTrainDate(t, key, nSt, nEn) : key; };
+var dateOf = function (t) { return type === '야' ? rsNightTrainDate(t, key, nSt, nEn, d.dia) : key; };
 add(train2, dateOf(train2));
 add(train3, dateOf(train3));
 try {   /* 행로표 · XROIS 열차 목록에만 적힌 연계 대상 열차(예: M6129 · L6129)도 연계 열차 조회 */
@@ -43969,7 +43976,7 @@ var list = rsTrainsMerge(base, act.filter(Boolean)), seen = {}, out = [];
 list.forEach(function (t, i) {
 var c = clean(t); if (!c || seen[c]) return; seen[c] = 1;
 var dt = key;
-var ns = d.start || (meta && meta.start); if (String(d.type).trim() === '야' && (i || (ns && rsTrainRows(c, key).length))) dt = rsNightTrainDate(c, key, ns, d.end || (meta && meta.end));   /* 야간: 운휴 알림과 같은 규칙 (NIGHT-DATE-001) */
+var ns = d.start || (meta && meta.start); if (String(d.type).trim() === '야' && (i || (ns && rsTrainRows(c, key).length))) dt = rsNightTrainDate(c, key, ns, d.end || (meta && meta.end), dia);   /* 야간: 운휴 알림과 같은 규칙 (NIGHT-DATE-001) */
 out.push([c, dt]);
 });
 return out;
