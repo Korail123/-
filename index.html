@@ -8101,6 +8101,7 @@ var rows = (r.rows || []).map(function (x) { return { kind: String(x.kind || '')
 if (!rows.length) { rsTrainRowTry[key] = Date.now() + XR_EVERY; return; }   /* XR-LOCK-001: 답은 왔는데 그 열차가 없으면 10분마다 다시 묻지 않음 */
 rsTrainRowMem[key] = rows;
 try { if (dateKeyForSelectedDay() === dk) renderDayDetail(); } catch (e) {}
+try { var gi = window.__giCover, gp = $('group-info-panel'); if (gi && gi.dk === dk && gp && gp.classList.contains('active') && groupRows[gi.k] && String(groupRows[gi.k].employeeId) === String(getCurrentUser().employeeId)) openGroupInfo(gi.k, gi.key); } catch (e) {}   /* GROUP-SELF-COVER-001 */
 });
 } catch (e) {}
 }
@@ -10889,6 +10890,14 @@ var gDrv0 = []; gRows0.forEach(function (r) { var tn = String(r.train || '').toU
 var gMg0 = gD0.ref ? null : rsMergeDayRows(gRows0, gR0[xrNorm(diaNo)], gRouteKey);   /* GROUP-MERGE-001 */
 groupPlan = { dia: xrNorm(diaNo), rows: gMg0 || gRows0, xr: (gD0.start || gD0.end) ? { start: gD0.start || '', end: gD0.end || '', date: gRouteKey } : null, xrUser: true, viaViewer: false, trains: gDrv0, type: '', start: gD0.start || '', end: gD0.end || '', basis: '', day: true, merged: gMg0 ? { day: gRows0.length, shared: gR0[xrNorm(diaNo)].rows.length } : null };
 }
+}
+} catch (e) {}
+window.__giCover = null;
+try {   /* GROUP-SELF-COVER-001: 본인 칸도 내 근무표 상세처럼, 그 날 행로가 없으면 충당한 열차 구간으로 그림 (대기 다이아: 남에게는 보이고 본인에게만 안 보이던 것) */
+if (diaNo && gMe0 && String(mem.employeeId) === String(gMe0.employeeId) && !(groupPlan && groupPlan.rows && groupPlan.rows.length)) {
+var gCv = rsCoverFor(gRouteKey, diaNo);
+if (gCv && gCv.rows.length) groupPlan = Object.assign({ dia: xrNorm(diaNo), type: '', start: '', end: '', basis: '', xr: null }, groupPlan || {}, { rows: gCv.rows, trains: gCv.trains, xrUser: true, viaViewer: false, day: true }, !(groupPlan && groupPlan.xr) && ((gCv.start && !gCv.startEst) || (gCv.end && !gCv.endEst)) ? { xr: { start: gCv.startEst ? '' : gCv.start, end: gCv.endEst ? '' : gCv.end, t1: gCv.trains[0] || '', t2: gCv.trains[1] || '', date: gRouteKey } } : {});
+else if (gCv) window.__giCover = { k: k, key: key, dk: gRouteKey };   /* 구간을 XROIS에서 받는 중 → 오면 다시 그림 */
 }
 } catch (e) {}
 /* 다른 사람 근무는 그 사람이 공유한 자료로만 보여 줌 (보는 사람 폰이 XROIS에 따로 접속하지 않음)
