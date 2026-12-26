@@ -13665,7 +13665,7 @@ if (selHide && selHide[selNumber.trim()]) selNumber = '';
 b.innerHTML = '<span class="dia-seq">' + esc(it.seq) + '</span>' +
 '<span class="dia-number">' + esc(selNumber) + '</span>' +
 trainLabels +
-(it.__otherNote ? '<span class="dia-base-note">' + esc(it.__otherNote) + '</span>' : '');
+(it.__otherNote ? '<span class="dia-base-note">' + esc(it.__otherNote).split(' / ').join('<br>') + '</span>' : '');
 b.onclick = function () {
 tempSeq = String(it.seq);
 renderDiaSelector();
@@ -24579,7 +24579,7 @@ function closeIconPanel() { document.getElementById('icon-panel').classList.remo
 .ls-opt.on .ic-ck{border-color:#2f6fd6;background:#2f6fd6}
 .ls-opt.on .ic-ck::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .sch-tools .sch-tool-sm{padding:8px 6px;font-size:12px;gap:4px}
-.dia-item .dia-base-note{display:block;font-size:9.5px;color:#b07a00;font-weight:700;margin-top:1px;white-space:nowrap}
+.dia-item .dia-base-note{display:block;font-size:9.5px;color:#b07a00;font-weight:700;margin-top:1px;line-height:1.25;text-align:center;word-break:keep-all}   /* TEAM-CAP-002: 요일 대용이 둘이면 옆 칸을 덮어서 칸 안에서 줄바꿈 */
 #group-swap-select-panel #group-swap-user-list .swap-team-btn{position:relative!important}#group-swap-select-panel #group-swap-user-list .swap-team-btn > small.swap-team-mine{position:absolute!important;top:1px;left:50%;transform:translateX(-50%);display:block!important;margin:0!important;font-size:8px!important;line-height:12px!important;padding:0 6px!important;border-radius:6px!important;white-space:nowrap;background:#2f6fd6!important;color:#fff!important}   /* SWAP-MINE-001: '내 조'는 칸 맨 위에 작게 (이름 · 인원 줄이 다른 칸과 나란히) */   
 .swap-team-btn small.swap-team-mine{display:inline-block;margin-left:0!important;padding:1px 7px;border-radius:9px;background:#e8f0fe;color:#1a73e8;font-size:11px;font-weight:700}
 .swap-team-btn.empty{opacity:.45}
@@ -32473,7 +32473,7 @@ function rsOrgTeamsOf(orgs, code) { var o = (orgs || []).filter(function (x) { r
 function rsOrgPending() { var s = rsOrgState(); return !!(s && !s.approved); }
 /* ORG-XR-001: 순서표가 아직 없어 XROIS로만 근무표를 만드는 사업소. 순서표를 넣으면 여기서 빼면 됨 */
 var RS_ORG_XR = ['YSN'];
-var RS_TEAM_XR = ['기장조'];   /* TEAM-CAP-001: 청량리 안에서 순서표가 아직 없는 조. 서버 순서표(dia_gijang)에 자료가 들어오면 저절로 다른 조처럼 됨 */
+var RS_TEAM_XR = [];   /* TEAM-CAP-001: 청량리 안에서 순서표가 아직 없는 조 (XROIS로만). 기장조는 순서표가 생겨서 뺌 (TEAM-CAP-002) */
 function rsOrgXrBase() { var s = rsOrgState(); return !!(s && RS_ORG_XR.indexOf(s.org) >= 0); }
 function rsTeamXrOnly(t) { t = rsTeamNorm(t); if (RS_TEAM_XR.indexOf(t) < 0) return false; try { var r = snapshotUsable() && snapshot.raw; if (r && rsTeamNorm(r.team) === t && (r.dia || []).length) return false; } catch (e) {} return true; }
 function rsOrgXrOnly() { return rsOrgXrBase() || rsTeamXrOnly(myTeam()); }
