@@ -10912,6 +10912,8 @@ var groupXi = null;
 try { var gMe = getCurrentUser(); if (gMe && String(mem.employeeId) === String(gMe.employeeId) && typeof xrGet === 'function') { var gx = xrGet('info', {})[gRouteKey]; if (gx && xrNorm(gx.dia) === xrNorm(diaNo)) groupXi = gx; } } catch (e) {}
 if (!groupXi && groupPlan && groupPlan.xr) groupXi = groupPlan.xr;
 if (!groupXi && !infoFromNight && diaNo && !(gMe && String(mem.employeeId) === String(gMe.employeeId))) { try { var gRos = rsGroupRosterRow(key, diaNo, mem.name); if (gRos) groupXi = gRos; } catch (e) {} }
+/* GROUP-ROS-TRAIN-001: 동료가 올린 자료에 열차번호가 비어 있으면(올린 뒤 대기 다이아에 열차가 정해진 경우), 이 폰이 받아 둔 승무근무표의 같은 사람 줄에서 열차번호만 채움 */
+try { if (groupXi && diaNo && !(gMe && String(mem.employeeId) === String(gMe.employeeId)) && !groupXi.t1 && !groupXi.t2 && !(groupXi.trains || []).length) { var gRt = rsGroupRosterRow(gRouteKey, diaNo, mem.name); if (gRt && gRt.trains.length) groupXi = Object.assign({}, groupXi, { t1: gRt.t1 || gRt.t2, t2: gRt.t1 ? gRt.t2 : '', trains: gRt.trains }); } } catch (e) {}
 if (groupXi && !groupXi.est) {
 if (groupXi.start) start = groupXi.start;
 if (groupXi.end) end = groupXi.end;
