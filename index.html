@@ -20942,7 +20942,10 @@ var overlays = [
 ['regulations-panel', closeRegulationsPanel],
 ['route-viewer', closeRouteViewer],
 ['notice-popup-panel', closeNoticePopup],
-['pass-pop-panel', closePassPop],
+['cs-panel', function () { $('cs-panel').classList.remove('active'); }],   /* TQ-BACK-001: 열차조성 → 조회 결과로 */
+['tt-pop', function () { ttClose(); }],   /* TQ-BACK-001: 열차시간표 → 조회 결과로 */
+['pv-panel', function () { closePassView(); }],   /* TQ-BACK-001: 설정 창이 떠 있으면 그것부터 */
+['pass-pop-panel', function () { tqBack(); }],
 ['trainq-panel', closeTrainQuery],
 ['png-panel', closePngPanel],
 ['anim-panel', closeAnimSettings],
@@ -40083,7 +40086,7 @@ html.wbg-on:not(#f1):not(#f2):not(#f3):not(#f4):not(#f5) body #pass-pop-panel .p
 var panel = $('pass-pop-panel'); if (!panel) return;
 var dlg = panel.querySelector('.pp-dialog'); if (!dlg) return;
 var top = document.createElement('div'); top.className = 'ppf-top';
-top.innerHTML = '<button type="button" class="ppf-back" onclick="closePassPop()" aria-label="뒤로">‹</button><span>열차운행정보</span>';
+top.innerHTML = '<button type="button" class="ppf-back" onclick="tqBack()" aria-label="뒤로">‹</button><span>열차운행정보</span>';
 dlg.insertBefore(top, dlg.firstChild);
 var sc = document.createElement('div'); sc.className = 'ppf-scroll';
 sc.innerHTML = '<div class="ppf-hint">날짜와 열차번호를 넣고<br>[조회]를 눌러 주세요.</div>';
@@ -40131,6 +40134,13 @@ var oClose = closePassPop;
 closePassPop = function () {
 if (panel.classList.contains('ppf')) { tqBackOnClose = false; try { closeTrainQuery(); } catch (e) {} var r = oClose.apply(this, arguments); leave(); return r; }
 return oClose.apply(this, arguments);
+};
+/* TQ-BACK-001 (사용자 요청 2026-12-26): 조회 결과에서 뒤로 가면(밀기 · 뒤로 버튼 · ‹) 메인이 아니라 조회 첫 화면으로. 첫 화면에서 한 번 더 가면 닫힘 */
+window.tqBack = function () {
+var res = panel.classList.contains('ppf') && !panel.classList.contains('ppf-empty');
+if (res) passRunSeq++;   /* 아직 오지 않은 조회 답이 첫 화면 위에 뜨지 않게 */
+closePassPop();
+if (res) openTrainQuery();
 };
 var oInput = trainQueryInput;
 trainQueryInput = function () {
