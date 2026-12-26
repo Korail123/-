@@ -43850,12 +43850,15 @@ html.ui-dark .bee-box{background:#262015;color:#fff3d6}html.ui-dark .bee-hd smal
 </style>
 <script id="bee-js">/* BEE-001: 이달의 꿀벌 — 내 조에서 이번 달 맡은 화물열차가 가장 많이 운휴된 사람
    서버(app_trainstate)는 날짜별 운휴 열차만 줌(개인 자료 없음). 누가 몇 개인지는 이 폰이 이미 받은 내 조 근무표로 계산 → 다른 조는 계산할 자료가 없음
-   하루 2개 운휴면 2개로 셈 · XROIS에는 접속하지 않음 · 어제 · 오늘 조 열차 중 서버가 아직 확인 안 한 것만 운휴 조회(3시간에 한 번) */
+   하루 2개 운휴면 2개로 셈 · XROIS에는 접속하지 않음 · BEE-002: 이번 달 1일부터. 조 열차 중 서버가 아직 확인 안 한 것만 10개씩 조회(서버 순번: 전체에서 2분에 한 폰만) */
 (function () {
-var st = null, at = 0, busy = false, off = false, rows = [], own = '', failAt = 0;
-function reset() { st = null; at = 0; rows = []; failAt = 0; var c = $('bee-card'); if (c) c.hidden = true; closeBee(); ['bee-t', 'bee-s', 'bee-list', 'bee-ps'].forEach(function (i) { var e = $(i); if (e) e.textContent = ''; }); }
+var st = null, at = 0, busy = false, off = false, rows = [], own = '', failAt = 0, need = [], tmr = 0;
+function reset() { st = null; need = []; if (tmr) { clearTimeout(tmr); tmr = 0; } at = 0; rows = []; failAt = 0; var c = $('bee-card'); if (c) c.hidden = true; closeBee(); ['bee-t', 'bee-s', 'bee-list', 'bee-ps'].forEach(function (i) { var e = $(i); if (e) e.textContent = ''; }); }
 function me() { return String((getCurrentUser() || {}).employeeId || ''); }
 function clean(t) { var m = String(t || '').replace(/\s+/g, '').toUpperCase().match(/[A-Z]?\d{1,6}/); return m && alertTrainOk(m[0]) && !/^[A-Z]?8/.test(m[0]) ? m[0] : ''; }   /* 8000번대는 서버가 조회 못 함 */
+/* BEE-003: L6129 = 6129 (한쪽에 앞 글자가 없으면 같은 열차, M6129 와 L6129 는 따로 = rsTrainSame 과 같은 규칙) */
+function put(m, x) { m[x] = 1; var y = x.replace(/\|[A-Z]/, '|'); if (y !== x) m['*' + y] = 1; }
+function has(m, x) { var y = x.replace(/\|[A-Z]/, '|'); return !!(m[x] || (y !== x ? m[y] : m['*' + x])); }
 function trainsOf(mb, key, d) {   /* 그 사람이 그날 맡은 열차 [번호, 운행일] */
 var dia = String(d.dia || '').trim(), D = xrNorm(dia), id = String(mb.employeeId), own = id === me(), meta = dia ? diaByNumber(dia) : null, act = [];
 if (own) { var xi = xrGet('info', {})[key]; if (xi && !xi.est && xrNorm(xi.dia) === D) act = [xi.t1, xi.t2].concat(xi.trains || []); }
@@ -43890,23 +43893,27 @@ return mem;
 function today() { var t = todayKST(); return getDateKey(t.y, t.m, t.d); }
 function calc() {
 var td = today(), m0 = td.slice(0, 8) + '01', cx = {}, by = {}; if (!st || st.ym !== td.slice(0, 7) || !snapshotUsable()) return null;
-(st.cancelled || []).forEach(function (x) { cx[x] = 1; });
-var mem = duties(snapShiftKey(m0, -1), td, function (mb, t, dt) { if (dt < m0 || dt > td || !cx[dt + '|' + t]) return; var a = by[mb.employeeId] || (by[mb.employeeId] = []); if (a.indexOf(dt + '|' + t) < 0) a.push(dt + '|' + t); });
+(st.cancelled || []).forEach(function (x) { put(cx, x); });
+var yd = snapShiftKey(td, -1), lo = yd < m0 ? yd : m0, ok = {}, seen = {}, tr = triedGet(); need = [];
+(st.checked || []).forEach(function (x) { put(ok, x); });
+var mem = duties(snapShiftKey(lo, -1), td, function (mb, t, dt) { var k0 = dt + '|' + t; if (dt >= lo && dt <= td && !has(ok, k0) && !has(seen, k0)) { put(seen, k0); if (!(tr[k0] && Date.now() - tr[k0] < (dt < yd ? 6 : 3) * 3600000)) need.push({ train: t, date: dt }); }
+if (dt < m0 || dt > td || !has(cx, k0)) return; var a = by[mb.employeeId] || (by[mb.employeeId] = []); if (a.indexOf(k0) < 0) a.push(k0); });
 var r = mem.map(function (mb) { return { id: String(mb.employeeId), name: String(mb.name || ''), l: (by[mb.employeeId] || []).sort() }; });
 r.sort(function (a, b) { return b.l.length - a.l.length || a.name.localeCompare(b.name, 'ko'); });
 r.forEach(function (x) { x.rank = 1 + r.filter(function (y) { return y.l.length > x.l.length; }).length; });
 return r;
 }
 function team() { return String((snapshot && snapshot.raw && snapshot.raw.team) || curTeam() || ''); }
-function span() { var td = today(), s = /^\d{4}-\d\d-\d\d$/.test(st.since) ? st.since : td, m0 = td.slice(0, 8) + '01'; if (s < m0) s = m0; return (+s.slice(5, 7)) + '월 ' + (+s.slice(8)) + '일부터 오늘까지'; }
+function late() { var td = today(), m0 = td.slice(0, 8) + '01'; return st && st.fill ? need.filter(function (x) { return x.date >= m0 && x.date < td; }).length : 0; }   /* 아직 확인 못 한 지난 열차 */
+function span() { var n = late(); return (+today().slice(5, 7)) + '월 1일부터 오늘까지' + (n ? ' · 지난 열차 ' + n + '개 확인 중' : ''); }
 function draw() {
 var c = $('bee-card'); if (!c) return;
 var r = null; try { r = calc(); } catch (e) {}
 if (!r || !r.length) { rows = []; c.hidden = true; closeBee(); return; }
 rows = r; c.hidden = (typeof mmTab === 'function' ? mmTab() : 'work') !== 'work';
 var top = r.filter(function (x) { return x.l.length && x.rank === 1; }), mine = r.filter(function (x) { return x.id === me(); })[0], sec = r.filter(function (x) { return x.l.length && x.rank > 1; })[0];
-$('bee-k').textContent = '이달의 꿀벌 · ' + team();
-$('bee-t').innerHTML = top.length ? esc(top[0].name) + (top.length > 1 ? ' 외 ' + (top.length - 1) + '명' : '') + ' <u>운휴 ' + top[0].l.length + '개</u>' : '아직 운휴가 없어요';
+$('bee-k').textContent = '이달의 꿀벌 · ' + team() + (late() ? ' · 세는 중' : '');
+$('bee-t').innerHTML = top.length ? esc(top[0].name) + (top.length > 1 ? ' 외 ' + (top.length - 1) + '명' : '') + ' <u>운휴 ' + top[0].l.length + '개</u>' : late() ? '운휴를 세고 있어요' : '아직 운휴가 없어요';
 $('bee-s').innerHTML = !top.length ? esc(span()) : [sec && sec.id !== me() ? sec.rank + '위 ' + esc(sec.name) + ' ' + sec.l.length + '개' : '', mine ? '<u>나 ' + mine.l.length + '개' + (mine.l.length ? ' (' + mine.rank + '위)' : '') + '</u>' : ''].filter(Boolean).join(' · ');
 if ($('bee-pop').classList.contains('active')) list();
 }
@@ -43916,27 +43923,37 @@ $('bee-list').innerHTML = rows.map(function (x) {
 return '<div class="bee-r' + (x.l.length && x.rank === 1 ? ' top' : '') + (x.id === me() ? ' me' : '') + '"><i>' + (x.l.length ? x.rank + '위' : '-') + '</i><span>' + esc(x.name) + (x.l.length ? '<small>' + x.l.map(function (k) { return (+k.slice(5, 7)) + '/' + (+k.slice(8, 10)) + ' ' + esc(k.slice(11)); }).join(' · ') + '</small>' : '') + '</span><b>' + x.l.length + '개</b></div>';
 }).join('');
 }
-function sweep() {   /* 어제 · 오늘 우리 조 열차 중 아직 확인 안 된 것 */
-var k = 'rs_bee_sweep_' + me(), last = 0; try { last = +localStorage.getItem(k) || 0; } catch (e) {}
-if (Date.now() - last < 3 * 3600000) return;
-var td = today(), yd = snapShiftKey(td, -1), ok = {}, need = {};
-(st.checked || []).forEach(function (x) { ok[x] = 1; });
-duties(snapShiftKey(yd, -1), td, function (mb, t, dt) { if ((dt === td || dt === yd) && !ok[dt + '|' + t]) need[dt + '|' + t] = { train: t, date: dt }; });
-try { localStorage.setItem(k, String(Date.now())); } catch (e) {}
-var a = Object.keys(need).slice(0, 90).map(function (x) { return need[x]; }); if (!a.length) return;
-nxCallServer(a, function () { setTimeout(function () { load(true, true); }, 2500); });
+function triedGet() { var o = {}; try { o = JSON.parse(localStorage.getItem('rs_bee_tried_' + me())) || {}; } catch (e) {} return o; }   /* 물어봤지만 답이 없던 열차 (지난 날짜 6시간 · 어제 오늘 3시간 뒤 다시) */
+function triedAdd(a) { var o = triedGet(), n = Date.now(); Object.keys(o).forEach(function (k) { if (n - o[k] > 86400000) delete o[k]; }); a.forEach(function (x) { o[x.date + '|' + x.train] = n; }); try { localStorage.setItem('rs_bee_tried_' + me(), JSON.stringify(o)); } catch (e) {} }
+function kick(ms) { if (!tmr && st && st.fill && need.length) tmr = setTimeout(function () { tmr = 0; try { fill(); } catch (e) {} }, ms); }
+function fill() {   /* 확인 안 된 열차 10개 조회 → 서버가 기록 → 다시 받아서 그림. 메인 화면을 보고 있을 때만 */
+var u = getCurrentUser() || {}, id = me(), yd = snapShiftKey(today(), -1);
+if (own !== id || !u.token || document.hidden || window.rsBgMode || !$('main-section').classList.contains('active') || !need.length) return;
+api({ action: 'trainSlot', employeeId: u.employeeId, token: u.token }, function (r) {
+if (id !== me()) return;
+if (!r || !r.success) { kick(300000); return; }
+if (!r.ok) { kick(30000 + Math.random() * 60000); return; }
+var rk = {}, cost = 0, a = need.slice();   /* 어제 · 오늘 먼저, 나머지는 날짜를 섞되 같은 날짜끼리 (서버가 날짜별로 묶어 조회). 글자 붙은 번호는 서버가 두 번 찾으므로 2로 셈 → 한 번에 logis 조회 최대 10회 */
+a.forEach(function (x) { if (!rk[x.date]) rk[x.date] = x.date >= yd ? Math.random() : 1 + Math.random(); });
+a = a.sort(function (x, y) { return rk[x.date] - rk[y.date]; }).filter(function (x) { var c = /^[A-Z]/.test(x.train) ? 2 : 1; if (cost + c > 10) return false; cost += c; return true; });
+nxCallServer(a, function (res) {
+if (id !== me()) return;
+if (res) triedAdd(a);
+setTimeout(function () { load(true); }, 2500);
+kick(122000 + Math.random() * 10000);
+});
+});
 }
-function load(force, noSweep) {
+function load(force) {
 var u = getCurrentUser() || {}; if (own !== me()) { reset(); own = me(); }   /* 사용자가 바뀌면 이전 조 내용을 지움 */
 if (off || busy || !u.token || u.employeeId === 'guest' || document.hidden || window.rsBgMode || !snapshotUsable()) return;
-if (!force && Date.now() - at < 600000) { draw(); return; }
+if (!force && Date.now() - at < 600000) { draw(); kick(1500); return; }
 if (!force && Date.now() - failAt < 300000) return;
 busy = true; var id = me();
 api({ action: 'trainState', employeeId: u.employeeId, token: u.token, ym: today().slice(0, 7) }, function (r) {
 busy = false; if (id !== me()) return;
 if (!r || !r.success) { if (r && /PGRST202|Could not find the function/i.test(String(r.message || ''))) off = true; failAt = Date.now(); return; }
-st = r; at = Date.now(); draw();
-if (!noSweep) try { sweep(); } catch (e) {}
+st = r; at = Date.now(); draw(); kick(1500);
 });
 }
 window.openBee = function () { if (!rows.length || own !== me()) return; list(); $('bee-pop').classList.add('active'); };
