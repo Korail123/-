@@ -32458,7 +32458,7 @@ setInterval(function () { var lg = $('leader-guide'), op = $('onb-pop'); if (lg 
 .oa-r button{flex:none;height:38px;padding:0 13px;border:0;border-radius:10px;background:#2f6fd6;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
 .oa-r button.g{background:rgba(127,140,160,.22);color:inherit}.oa-r button[disabled]{opacity:.5}
 .oa-m{padding:22px 8px;text-align:center;font-size:13.5px;opacity:.75}
-#tv-panel .tv-orgs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:8px}#tv-panel .tv-orgs[hidden]{display:none}
+#tv-panel .tv-orgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:4px;margin-bottom:8px}#tv-panel .tv-orgs[hidden]{display:none}
 #tv-panel .tv-orgs button{height:36px;border-radius:10px;border:1px solid rgba(127,140,160,.35);background:rgba(127,140,160,.12);color:inherit;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #tv-panel .tv-orgs button.on{background:#12213a;border-color:#12213a;color:#fff}html.ui-dark #tv-panel .tv-orgs button.on{background:#fff;color:#12213a}
 html.ui-dark .org-list{border-color:#2a3446}html.ui-dark .org-it{background:#1d2533;color:#e6ecf5;border-color:#2a3446}html.ui-dark .org-it.on{background:#243552}
@@ -32472,14 +32472,14 @@ function rsTeamNeed() { var s = rsOrgState(); return !!(s && s.org && myTeam() =
 function rsOrgTeamsOf(orgs, code) { var o = (orgs || []).filter(function (x) { return x.code === code; })[0], l = o && Array.isArray(o.teams) ? o.teams : (code && code !== 'CRL' ? [] : RS_TEAMS_CRL); return l.map(String).filter(function (t) { return t !== RS_TEAM_NONE && rsTeamOkName(t); }); }   /* 그 사업소에서 고를 수 있는 조 */
 function rsOrgPending() { var s = rsOrgState(); return !!(s && !s.approved); }
 /* ORG-XR-001: 순서표가 아직 없어 XROIS로만 근무표를 만드는 사업소. 순서표를 넣으면 여기서 빼면 됨 */
-var RS_ORG_XR = ['YSN'];
+var RS_ORG_XR = ['YSN', 'CRE'];   /* YSN 용산 · CRE 청량리전동열차 (ORG-CRE-001) */
 var RS_TEAM_XR = [];   /* TEAM-CAP-001: 청량리 안에서 순서표가 아직 없는 조 (XROIS로만). 기장조는 순서표가 생겨서 뺌 (TEAM-CAP-002) */
 function rsOrgXrBase() { var s = rsOrgState(); return !!(s && RS_ORG_XR.indexOf(s.org) >= 0); }
 function rsTeamXrOnly(t) { t = rsTeamNorm(t); if (RS_TEAM_XR.indexOf(t) < 0) return false; try { var r = snapshotUsable() && snapshot.raw; if (r && rsTeamNorm(r.team) === t && (r.dia || []).length) return false; } catch (e) {} return true; }
 function rsOrgXrOnly() { return rsOrgXrBase() || rsTeamXrOnly(myTeam()); }
 function rsXrWho() { return rsOrgXrBase() ? '우리 사업소' : teamLabel(myTeam()); }
 function rsOrgNoDia() { try { var s = rsOrgState(); return !!(s && s.approved && s.org !== 'CRL' && !(snapshot.raw.dia || []).length); } catch (e) { return false; } }   /* 승인됐지만 순서표가 아직 없는 사업소 */
-function rsOrgShort(n) { return String(n || '').replace(/기관차승무사업소$/, '').replace(/고속철도$/, ''); }
+function rsOrgShort(n) { return String(n || '').replace(/(기관차|열차)승무사업소$/, '').replace(/고속철도$/, ''); }
 function rsOrgFetch(cb) { var u = getCurrentUser() || {}; api({ action: 'orgs', employeeId: u.employeeId, token: u.token }, cb); }
 function rsOrgListHtml(orgs, sel, locked, fn) {
 if (!orgs) return '<div class="org-note">소속 목록을 불러오는 중…</div>';
@@ -44109,7 +44109,7 @@ r.sort(function (a, b) { return b.l.length - a.l.length || a.name.localeCompare(
 r.forEach(function (x) { x.rank = 1 + r.filter(function (y) { return y.l.length > x.l.length; }).length; });
 return r;
 }
-function team() { return String((snapshot && snapshot.raw && snapshot.raw.team) || curTeam() || ''); }
+function team() { var t = String((snapshot && snapshot.raw && snapshot.raw.team) || curTeam() || ''); return t === RS_TEAM_NONE && RS_TEAMS.indexOf(t) >= 0 ? '우리 사업소' : t; }   /* 조가 없는 사업소 (ORG-CRE-001) */
 function late() { var td = today(), m0 = td.slice(0, 8) + '01'; return st && st.fill ? need.filter(function (x) { return x.date >= m0 && x.date < td; }).length : 0; }   /* 아직 확인 못 한 지난 열차 */
 function span() { var n = late(); return (+today().slice(5, 7)) + '월 1일부터 오늘까지' + (n ? ' · 지난 열차 ' + n + '개 확인 중' : ''); }
 function draw() {
