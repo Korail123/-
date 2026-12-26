@@ -4308,7 +4308,7 @@ var snapInflight = null;    // 진행 중인 서버 요청의 콜백 목록
 var snapGen = 0;            // 폰에서 직접 수정/삭제할 때마다 증가 (오래된 응답 무시)
 var snapLastJson = '';
 function snapCompareJson(raw) {
-return JSON.stringify({ d: raw.dia, m: raw.members, o: raw.overrides });
+return JSON.stringify({ d: raw.dia, m: raw.members, o: raw.overrides, e: raw.era || null });
 }
 var DIA_TYPE_FIX = { '12401': '주' };
 function fixDiaTypes(list) {
@@ -4527,7 +4527,7 @@ return (snapshot && snapshot.owner === owner && snapshot.raw && snapshot.raw.ver
 function rsTeamDiaKey(team) { return 'rs_team_dia_v1_' + String(team || ''); }
 function rsTeamDiaSave(team, r) {
 if (!team || !Array.isArray(r.dia) || !r.dia.length) return;
-try { localStorage.setItem(rsTeamDiaKey(team), JSON.stringify({ at: Date.now(), dia: r.dia, weekdayRules: r.weekdayRules || {}, femaleRules: r.femaleRules || null, females: Array.isArray(r.females) ? r.females : null })); } catch (e) {}
+try { localStorage.setItem(rsTeamDiaKey(team), JSON.stringify({ at: Date.now(), dia: r.dia, weekdayRules: r.weekdayRules || {}, femaleRules: r.femaleRules || null, females: Array.isArray(r.females) ? r.females : null, era: r.era || null })); } catch (e) {}
 }
 function rsTeamDiaCache(team) {
 try { var c = JSON.parse(localStorage.getItem(rsTeamDiaKey(team)) || 'null'); return (c && Array.isArray(c.dia) && c.dia.length) ? c : null; } catch (e) { return null; }
@@ -4556,6 +4556,7 @@ function snapFetch(cb2) {
 조별 근무표를 못 받으면 '내 조'가 마지막으로 받은 순서표로만 계산 (다른 조 순서표를 절대 섞지 않음) */
 var mt0 = (typeof myTeam === 'function' && myTeam()) || '부기관사조';
 function plain(r1) {
+if (r1 && r1.success && !r1.unchanged && !r1.era) { var ce = rsTeamDiaCache(mt0); if (ce && ce.era) { r1.era = ce.era; if (!r1.females && ce.females) r1.females = ce.females; } }   /* PAT-2027-001: 조별 근무표를 못 받아도 마지막에 받은 '순서표 바뀌는 날'은 유지 */
 if (!r1 || !r1.success || r1.unchanged || mt0 === '부기관사조') return cb2(r1);
 var c = rsTeamDiaCache(mt0);
 if (!c) return cb2({ success: false, message: mt0 + ' 근무표를 불러오지 못했어요. 잠시 후 다시 열어 주세요.' });
@@ -4630,6 +4631,7 @@ return isF && src.femaleRules[sq] ? String(src.femaleRules[sq]) : '';
 }
 function seqRuleDia(name, seq) {
 var nm = String(name || '').trim(), sq = String(seq);
+if (rsEraCtx) return (rsEraCtx.female[nm] && rsEraCtx.femaleRules[sq]) ? String(rsEraCtx.femaleRules[sq]) : '';   /* 바뀐 순서표에서는 예전 이름 목록·seq_rules를 쓰지 않음 */
 for (var i = 0; i < seqRulesServer.length; i++) {
 var r = seqRulesServer[i];
 if (String(r.name || '').trim() === nm && String(r.seq) === sq && r.dia) return String(r.dia).trim();
@@ -4691,6 +4693,7 @@ function curTeam() {
 return rsTeamNorm((snapshot && snapshot.raw && snapshot.raw.team) || (typeof myTeam === 'function' && myTeam()) || '부기관사조');
 }
 function curWeekdayRules() {
+if (rsEraCtx) return rsEraCtx.weekdayRules;
 if (rsRulesTeamOverride) { if (swapOther && swapOther.team === rsRulesTeamOverride && swapOther.rules) return swapOther.rules; }
 else if (snapshot && snapshot.raw && snapshot.raw.weekdayRules && typeof snapshot.raw.weekdayRules === 'object') return snapshot.raw.weekdayRules;
 var t = rsRulesTeamOverride || curTeam();
@@ -4748,7 +4751,10 @@ rot[i] = copy;
 }
 return rot;
 }
-function rotList() {
+function rotList(dk) {   /* dk: 그 날짜의 순서표 (없으면 오늘) */
+if (rsEraCtx) return rotationFor(rsEraCtx.dia, getCurrentUser().name);
+var t = todayKST(), tk = /^\d{4}-\d{2}-\d{2}$/.test(String(dk || '')) ? String(dk) : getDateKey(t.y, t.m, t.d);
+if (rsEraOn(tk)) { var e0 = rsEraCur(); return rsEraWith(e0, function () { return rotationFor(e0.dia, getCurrentUser().name); }); }
 return rotationFor(diaList, getCurrentUser().name);
 }
 function findDiaIn(list, number) {
@@ -4802,7 +4808,37 @@ cycleUsed: rot.length, missing: missing, tailMissingVsCodeMax: tailMissing, dupl
 ok: !missing.length && !tailMissing.length && !dup.length && !bad.length && (nums[0] || 1) === 1,
 note: codeMax ? '' : '끝 번호 누락은 운영 주기(실제 순번 수)와 대조해야 확인 가능' };
 }
+/* PAT-2027-001: 순서표 바뀌는 날(era) — 서버 app_getteamsnapshot의 era { from, dia, weekdayRules, femaleRules, members:[{employeeId, seq}] }
+바뀌는 날부터 새 순서표 · 요일 대용 · 여자 규칙 · 사람별 새 순서를 쓰고, 그 전 날짜는 예전 순서표 그대로.
+바뀐 날 이후에 근무설정을 다시 고른 사람(anchor >= from)은 그 설정을 새 순서표로 씀. 새 순서가 없는 사람은 바뀐 날부터 기본 근무를 비워 둠(틀린 근무 대신) */
+var rsEraCtx = null;
+function rsEraBuild(src) {
+var e = src && src.era; if (!e || !/^\d{4}-\d{2}-\d{2}$/.test(String(e.from || '')) || !Array.isArray(e.dia) || !e.dia.length) return null;
+var nameOf = {}, seqOf = {}, female = {};
+(src.members || []).forEach(function (m) { if (m && m.employeeId != null) nameOf[String(m.employeeId)] = String(m.name || '').trim(); });
+var nameCnt = {}; Object.keys(nameOf).forEach(function (id) { nameCnt[nameOf[id]] = (nameCnt[nameOf[id]] || 0) + 1; });
+(Array.isArray(e.members) ? e.members : []).forEach(function (x) { var n = x && nameOf[String(x.employeeId)]; if (n && nameCnt[n] === 1 && x.seq != null && String(x.seq) !== '') seqOf[n] = String(x.seq); });   /* 같은 조에 같은 이름이 둘이면 이름으로 못 가리므로 뺌 */
+(Array.isArray(src.females) ? src.females : []).forEach(function (id) { var n = nameOf[String(id)]; if (n) female[n] = 1; });
+var dia = e.dia.filter(function (x) { return x && typeof x === 'object'; }); if (!dia.length) return null; try { fixDiaTypes(dia); } catch (x) {}
+return { team: rsTeamNorm(String(e.team || src.team || '')), from: String(e.from), dia: dia, weekdayRules: (e.weekdayRules && typeof e.weekdayRules === 'object') ? e.weekdayRules : {},
+femaleRules: (e.femaleRules && typeof e.femaleRules === 'object') ? e.femaleRules : {}, seqOf: seqOf, female: female };
+}
+function rsEraCur() {
+var src = rsRulesTeamOverride ? ((typeof swapOther !== 'undefined' && swapOther && swapOther.team === rsRulesTeamOverride) ? swapOther : null) : (snapshot && snapshot.raw) || null;
+if (!src || !src.era) return null;
+if (src.__eraSrc !== src.era) { try { Object.defineProperty(src, '__eraSrc', { value: src.era, writable: true, configurable: true, enumerable: false }); Object.defineProperty(src, '__era', { value: rsEraBuild(src), writable: true, configurable: true, enumerable: false }); } catch (x) { return rsEraBuild(src); } }
+return src.__era;
+}
+function rsEraOn(dateKey) { if (rsEraCtx) return false; var e = rsEraCur(); return !!(e && dateKey >= e.from && e.team === (rsRulesTeamOverride || curTeam())); }
+function rsEraSeq(e, seq, anchor, name) {
+if (anchor && String(anchor) >= e.from && seq) return { seq: String(seq), anchor: String(anchor) };
+var s2 = e.seqOf[String(name || '').trim()]; return s2 ? { seq: s2, anchor: e.from } : null;
+}
+function rsEraWith(e, fn) { var prev = rsEraCtx; rsEraCtx = e; try { return fn(); } finally { rsEraCtx = prev; } }
+function rsEraAt(dk, fn, dia) { if (rsEraOn(dk)) { var e = rsEraCur(); return rsEraWith(e, function () { return fn(e.dia); }); } return fn(dia); }   /* dk 날짜에 맞는 순서표·규칙으로 fn 실행 */
+function rsEraTodayDia(dia) { var t = todayKST(), tk = getDateKey(t.y, t.m, t.d); return rsEraOn(tk) ? rsEraCur().dia : dia; }
 function snapBaseDay(dateKey, seq, anchor, dia, name) {
+if (rsEraOn(dateKey)) { var e0 = rsEraCur(), es = rsEraSeq(e0, seq, anchor, name); if (!es) return snapEmptyDay(); return rsEraWith(e0, function () { return snapBaseDay(dateKey, es.seq, es.anchor, e0.dia, name); }); }
 if (!seq || !anchor || !dia.length) return snapEmptyDay();
 var rot = rotationFor(dia, name);
 if (!rot.length) return snapEmptyDay();
@@ -4822,6 +4858,7 @@ train1: String(it.train1 || ''), train2: String(it.train2 || ''), train3: String
 }
 function snapBuildDay(dateKey, seq, anchor, dia, ov, name) {
 var d;
+if (ov && rsEraOn(dateKey)) dia = rsEraCur().dia.concat(dia || []);   /* PAT-2027-001: 바뀐 날 이후 근무변경 다이아는 새 순서표 값을 먼저 찾음 */
 if (ov) {
 if (ov.type === 'auto-dia') {
 var autoDia = null;
@@ -5666,8 +5703,8 @@ if (id === 'signup-section' && $('signup-message')) $('signup-message').textCont
 }
 var diaList = (snapshot && snapshot.raw && snapshot.raw.dia) || [];
 var mySettings = { seq: '', anchor: '' };
-function diaIndexBySeq(seq) {
-var rl = rotList();
+function diaIndexBySeq(seq, dk) {
+var rl = rotList(dk);
 for (var i = 0; i < rl.length; i++) {
 if (String(rl[i].seq) === String(seq)) return i;
 }
@@ -5676,6 +5713,8 @@ return -1;
 function diaByNumber(dia) {
 var wanted = String(dia == null ? '' : dia).trim().toUpperCase();
 if (!wanted) return null;
+var e0 = rsEraCur(), er = e0 && findDiaIn(e0.dia, wanted);
+if (er && rsEraOn(diaTodayKey())) return er;   /* PAT-2027-003: 바뀐 날부터 새 순서표 값 먼저 */
 for (var i = 0; i < diaList.length; i++) {
 if (String(diaList[i].dia == null ? '' : diaList[i].dia).trim().toUpperCase() === wanted) return diaList[i];
 }
@@ -5686,7 +5725,7 @@ for (var j = 0; j < diaList.length; j++) {
 if (String(diaList[j].dia == null ? '' : diaList[j].dia).trim().toUpperCase() === w2) return diaList[j];
 }
 }
-return DIA_FALLBACK[wanted] || null;
+return er || DIA_FALLBACK[wanted] || null;
 }
 function rsDiaSame(a, b) {
 var x = String(a || '').replace(/\s+/g, '').toUpperCase(), y = String(b || '').replace(/\s+/g, '').toUpperCase();
@@ -5696,8 +5735,10 @@ var ma = /(?:12|K9)(U0[1378])(?![0-9])/.exec(x), mb = /(?:12|K9)(U0[1378])(?![0-
 return !!(ma && mb && ma[1] === mb[1]);
 }
 function patternIndexFor(dateKey) {
-var idx0 = diaIndexBySeq(mySettings.seq);
-var rlen = rotList().length;
+if (rsEraOn(dateKey)) { var e0 = rsEraCur(), es = rsEraSeq(e0, mySettings.seq, mySettings.anchor, getCurrentUser().name); if (!es) return -1;
+return rsEraWith(e0, function () { var rl = rotationFor(e0.dia, getCurrentUser().name), i0 = -1; for (var i = 0; i < rl.length; i++) if (String(rl[i].seq) === es.seq) { i0 = i; break; } return i0 < 0 ? -1 : mod(i0 + dayDiff(es.anchor, dateKey), rl.length); }); }
+var idx0 = diaIndexBySeq(mySettings.seq, dateKey);
+var rlen = rotList(dateKey).length;
 if (idx0 < 0 || !mySettings.anchor || !rlen) return -1;
 return mod(idx0 + dayDiff(mySettings.anchor, dateKey), rlen);
 }
@@ -10111,7 +10152,7 @@ ov[row[0] + '|' + String(row[1] || '').slice(0, 10)] = { type: rType, dia: rDia,
 });
 var dia = r.dia || []; try { fixDiaTypes(dia); rsKnownDiaRemember(team, dia); } catch (e) {}
 swapOther = { team: team, members: r.members, dia: dia, ovMap: ov, rules: (r.weekdayRules && typeof r.weekdayRules === 'object') ? r.weekdayRules : null,
-femaleRules: r.femaleRules || null, females: Array.isArray(r.females) ? r.females.map(String) : null };
+femaleRules: r.femaleRules || null, females: Array.isArray(r.females) ? r.females.map(String) : null, era: r.era || null };
 var rows = r.members.filter(function (m) { return String(m.employeeId) !== String(u.employeeId); });
 swapShowUsers(team, rows);
 });
@@ -11889,7 +11930,7 @@ var it = rl[i];
 var tone = toneOf(it.type);
 var lc = tone === 'day' ? ' l-day' : tone === 'night' ? ' l-bi' : (tone === 'off' || tone === 'status') ? ' l-off' : '';
 var isTwentieth = hasSeq20 ? String(it.seq || '').trim() === '20' : i === 19;
-var hide = isTwentieth ? { '3331': true } : null;
+var hide = (isTwentieth || (rsEraCtx && String(it.train1 || '').trim() === '3334')) ? { '3331': true } : null;
 var trainLabels = diaTrainMarkup(it, rl, i, hide);
 var numberText = String(it.dia || it.type || '-');
 if (hide && hide[numberText.trim()]) numberText = '';
@@ -13519,7 +13560,7 @@ return /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= min ? v : diaTodayKey();
 }
 function diaStartPreselect() {
 var idx = -1; try { idx = patternIndexFor(diaStartKey()); } catch (e) {}
-var rl = rotList();
+var rl = rotList(diaStartKey());
 tempSeq = idx >= 0 && rl[idx] ? String(rl[idx].seq) : '';
 }
 function diaStartNote() {
@@ -13554,7 +13595,8 @@ listEl.innerHTML = '<div class="dia-empty">근무 순서를 불러오는 중...<
 return;
 }
 listEl.innerHTML = '';
-var selRot = rotList();
+var selKey = diaStartKey();   /* PAT-2027-001: 적용 시작일의 순서표로 보여 주고 고르게 함 */
+var selRot = rotList(selKey);
 var selHasSeq20 = selRot.some(function (x) { return String(x && x.seq || '').trim() === '20'; });
 /* 근무 설정에는 1주일 중 가장 많이 적용되는 다이아로 보여줌 (예: 1종조 1번 → 월~금 12182)
 나머지 요일에 바뀌는 다이아는 아래에 작게 (예: 토·일 12C82) */
@@ -13563,7 +13605,7 @@ selRot = selRot.map(function (it) {
 var cnt = {}, byDia = {}, days = {};
 for (var w = 0; w < 7; w++) {
 var dk = getDateKey(2026, 10, 15 + w);            /* 2026-11-15(일) ~ 21(토): 요일 0~6 */
-var x = applyWeekdayRule(it, dk, diaList || []) || it;
+var x = rsEraAt(selKey, function (L) { return applyWeekdayRule(it, dk, L); }, diaList || []) || it;
 var d = String(x.dia || x.type || '');
 cnt[d] = (cnt[d] || 0) + 1; byDia[d] = x; (days[d] = days[d] || []).push(w);
 }
@@ -13579,7 +13621,7 @@ return c;
 selRot.forEach(function (it, selIdx) {
 var tone = toneOf(it.type);
 var lc = tone === 'day' ? ' l-day' : tone === 'night' ? ' l-bi' : (tone === 'off' || tone === 'status') ? ' l-off' : '';   /* COLOR-001: 근무패턴과 같은 색 규칙 */
-var selHide = (selHasSeq20 ? String(it.seq || '').trim() === '20' : selIdx === 19) ? { '3331': true } : null;
+var selHide = ((selHasSeq20 ? String(it.seq || '').trim() === '20' : selIdx === 19) || (rsEraOn(selKey) && String(it.train1 || '').trim() === '3334')) ? { '3331': true } : null;
 var b = document.createElement('div');
 b.className = 'dia-item dia-name' + lc + (String(it.seq) === tempSeq ? ' selected' : '');
 var currentRotation = selRot;   /* 1주일 중 가장 많은 다이아 기준 열차번호 */
@@ -25496,7 +25538,7 @@ var settings = (typeof mySettings !== 'undefined' && mySettings) || {};
 var seq = (local && local.seq) || settings.seq || '';
 var anchor = (local && local.anchor) || settings.anchor || '';
 if (seq && anchor && typeof snapBaseDay === 'function') {
-var base = snapBaseDay(dateKey, seq, anchor, diaList || [], '');
+var base = snapBaseDay(dateKey, seq, anchor, diaList || [], (getCurrentUser() || {}).name || '');
 if (base && String(base.label || base.dia || base.status || '').trim()) return true;
 }
 if (typeof snapshotUsable === 'function' && snapshotUsable() && snapshot.raw) {
@@ -28421,7 +28463,7 @@ ov[row[0] + '|' + String(row[1] || '').slice(0, 10)] = { type: rType, dia: rDia,
 });
 var dia = r.dia || []; try { fixDiaTypes(dia); } catch (e) {}
 return { team: team, members: r.members || [], dia: dia, ovMap: ov, rules: (r.weekdayRules && typeof r.weekdayRules === 'object') ? r.weekdayRules : null,
-femaleRules: r.femaleRules || null, females: Array.isArray(r.females) ? r.females.map(String) : null, at: Date.now() };
+femaleRules: r.femaleRules || null, females: Array.isArray(r.females) ? r.females.map(String) : null, era: r.era || null, at: Date.now() };
 }
 function gfLoadTeam(team, cb) {
 var c = gfTeams[team]; if (c && Date.now() - c.at < 10 * 60000) { cb(c); return; }
@@ -33017,10 +33059,6 @@ ptT = T; renderPattern();
 }
 (function () {
 var oRot = rotList, oIdx = patternIndexFor, oRender = renderPattern, oInfo = openPatternInfo;
-/* PAT-2027-002: 부기관사조 순서표가 2027-01-01부터 바뀜 — 근무패턴 화면에만 적용 (근무표·근무그룹 계산은 그대로). 마지막 줄은 여자 사용자 4번 대용 */
-var PN_FROM = '2027-01-01';
-var PN_DIA = [["1","12601","주","07:30","18:38","L6121","6122"],["2","12581","야","22:06","10:24","9999","L6129"],["3","12581~","비"],["4","12551","주","07:45","17:47","K","M6129"],["5","휴무","휴"],["6","휴무","휴"],["7","12101","주","08:32","19:06","1279","1208"],["8","12402","주","12:59","20:59","3226","3227"],["9","12403","야","18:20","08:29","717","3262"],["10","12403~","비"],["11","휴무","휴"],["12","휴무","휴"],["13","12201","주","09:10","18:10","3224","3223"],["14","12404","야","18:20","07:49","717","3252"],["15","12404~","비"],["16","12602","주","07:43","18:46","6127","6128"],["17","휴무","휴"],["18","휴무","휴"],["19","12401","주","10:45","20:31","3334","D1208"],["20","12942","야","12:00","23:00"],["21","12902","야","19:00","07:00"],["22","12902~","비"],["23","휴무","휴"],["24","휴무","휴"],["28","12937","주","07:00","18:00"]].map(function (r) { return { seq: r[0], dia: r[1], type: r[2], start: r[3] || '', end: r[4] || '', train1: r[5] || '', train2: r[6] || '', train3: '' }; });
-var PN_RULES = {"1":[{"days":[6],"dia":"12932"},{"days":[0],"dia":"12B07"}],"14":[{"days":[6],"dia":"12902"}],"16":[{"days":[3,4,5,6,0],"dia":"12924"}],"20":[{"days":[4],"dia":"12702"}]};
 /* PT-DAY-001: ‹ › 로 날짜를 옮기며 그날 내가 타는 순서 · 다이아 보기. ptDay 가 비어 있으면 오늘 */
 var ptDay = '';
 function ptToday() { var t = todayKST(); return getDateKey(t.y, t.m, t.d); }
@@ -33031,50 +33069,43 @@ if (ptOther()) { box.hidden = true; return; }
 var k = ptKey(), p = k.split('-').map(Number), today = k === ptToday(), me = $('pt-day-me');
 box.hidden = false;
 $('pt-day-date').innerHTML = (p[0] !== +ptToday().slice(0, 4) ? p[0] + '년 ' : '') + p[1] + '월 ' + p[2] + '일 (' + '일월화수목금토'.charAt(new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()) + ')<small>' + (today ? '오늘' : '오늘로') + '</small>';
-me.textContent = pnOn() ? '새 순서표예요. 내 순서 번호는 정해지면 표시할게요.' : '';   /* 평소에는 날짜 한 줄만 (사용자 요청 2026-12-26). 그날 내 칸은 아래 순서표에서 색으로 표시 */
+me.textContent = ''; try { if (rsEraOn(k) && patternIndexFor(k) < 0) me.textContent = '새 순서표예요. 내 순서 번호가 없으면 환경설정에서 근무를 골라 주세요.'; } catch (e) {}   /* 평소에는 날짜 한 줄만 (사용자 요청 2026-12-26) */
 }
 window.ptDayMove = function (n) { ptDay = n ? snapShiftKey(ptKey(), n) : ''; if (ptDay === ptToday()) ptDay = ''; renderPattern(); };
-function pnOn() {
-if (!ptActive || (ptTeam || ptMine()) !== '부기관사조') return false;
-return ptKey() >= PN_FROM;
-}
-function pnList() {
-var l = PN_DIA.slice(0, 24).map(function (x) { return Object.assign({}, x); });
-var w = ptOther() ? '' : seqRuleDia(getCurrentUser().name, '16');      /* 예전 16번 여자 대용(12937) → 새 순서표에서는 4번 */
-if (w === PN_DIA[24].dia) l[3] = Object.assign({}, PN_DIA[24], { seq: '4' });
-return l;
-}
-var oRules = curWeekdayRules;
-window.curWeekdayRules = curWeekdayRules = function () { return pnOn() ? PN_RULES : oRules.apply(this, arguments); };
-window.rotList = rotList = function () {
-if (pnOn()) return pnList();
-if (ptActive && ptOther() && ptT) {
+/* PAT-2027-003: 고른 날짜(다른 조는 오늘)가 순서표 바뀌는 날 이후면 서버의 새 순서표 · 요일 규칙으로 그림 */
+function ptAsTeam(fn) {
+if (!ptOther()) return fn();
 var keep = swapOther, ko = rsRulesTeamOverride; swapOther = ptT; rsRulesTeamOverride = ptT.team;
-try { return rotationFor(ptT.dia || [], ''); } finally { swapOther = keep; rsRulesTeamOverride = ko; }
+try { return fn(); } finally { swapOther = keep; rsRulesTeamOverride = ko; }
 }
+function ptEra() { return ptAsTeam(function () { var k = ptOther() ? ptToday() : ptKey(); return rsEraWith(null, function () { return rsEraOn(k) ? rsEraCur() : null; }); }); }
+function ptRun(fn) { ptActive = true; try { var e = (ptOther() && !ptT) ? null : ptEra(); return e ? rsEraWith(e, fn) : rsEraWith(null, fn); } finally { ptActive = false; } }
+window.rotList = rotList = function () {
+if (ptActive && ptOther() && ptT) return ptAsTeam(function () { return rotationFor(rsEraCtx ? rsEraCtx.dia : (ptT.dia || []), ''); });
+if (ptActive && !rsEraCtx) return rotationFor(diaList, getCurrentUser().name);
 return oRot.apply(this, arguments);
 };
 window.patternIndexFor = patternIndexFor = function () {
-if (ptActive && (ptOther() || pnOn())) return -1;            /* 다른 조를 볼 때 · 새 순서표(사람별 새 번호를 아직 모름)는 오늘 표시 없음 */
-if (ptActive && ptDay) return oIdx.call(this, ptDay);   /* PT-DAY-001: 고른 날짜 칸을 표시 */
+if (ptActive && ptOther()) return -1;            /* 다른 조를 볼 때는 오늘 표시 없음 */
+if (ptActive) { var k = ptKey(), self = this; ptActive = false; try { return rsEraWith(null, function () { return oIdx.call(self, k); }); } finally { ptActive = true; } }   /* PT-DAY-001: 고른 날짜 칸을 표시 */
 return oIdx.apply(this, arguments);
 };
 window.renderPattern = renderPattern = function () {
 if (ptOther() && !ptT) return;
-ptActive = true;
-try {
-oRender.apply(this, arguments);
-if (pnOn()) $('pattern-status').textContent = '';
+var self = this, args = arguments;
+ptRun(function () {
+oRender.apply(self, args);
+if (patternIndexFor(ptKey()) >= 0) $('pattern-status').textContent = '';
 if (ptOther()) {
 $('pattern-status').textContent = '';
 if ((ptTeam === '팀장조' && RS_LEADER_XROIS_ONLY) || !rotList().length) $('pattern-list').innerHTML = '<div class="dia-empty">' + ((ptTeam === '팀장조' && RS_LEADER_XROIS_ONLY) ? '팀장조는 순서표 없이 XROIS 근무표로 채워져요.' : '이 조의 순서표가 아직 없어요.') + '</div>';
 }
 ptHead();
+});
 try { ptDayDraw(); } catch (e) {}
-} finally { ptActive = false; }
 };
 window.openPatternInfo = openPatternInfo = function () {
-ptActive = true; try { return oInfo.apply(this, arguments); } finally { ptActive = false; }
+var self = this, args = arguments; return ptRun(function () { return oInfo.apply(self, args); });
 };
 var oSw = switchSection;
 window.switchSection = switchSection = function (id) {
