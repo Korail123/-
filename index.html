@@ -43699,14 +43699,28 @@ if (o && o.sc >= sc && o.cid !== cid) return;
 trains[key] = { key: key, no: r.no, g: r.g || '', cid: cid, s: r.s, ymd: d.ymd, sc: sc };
 });
 }
-function load() {   /* RAIL-FAST-001: 노선 9개를 한꺼번에 요청(서버는 하루치를 저장해 둠) · 30분마다 새로 · '준비 중'인 노선만 20초 뒤 다시 */
+/* CALL-SAVE-001: 하루치 시간표라 휴대폰에 저장해 두고 그날은 다시 씀 (서버도 같은 자료를 6시간씩 저장) — 앱을 켤 때마다 9번씩 부르던 것 */
+var full = {}, keep = null, KEEP_URL = 'raillive.json';
+function today() { return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10).replace(/-/g, ''); }
+function fresh(id, ms) { if (!got[id]) return false; return full[id] ? full[id] === today() && Date.now() - got[id] < ms : Date.now() - got[id] < 30 * 60000; }
+function keepRead(cb) {
+if (keep) { cb(); return; }
+var end = false; function fin(j) { if (end) return; end = true; if (keep) { cb(); return; } keep = { d: today(), c: {} };
+try { if (j && j.d === keep.d && j.c) Object.keys(C).forEach(function (id) { var x = j.c[id]; if (!x || !x.v || x.st !== C[id].st.join() || !Array.isArray(x.v.trains) || !(x.t <= Date.now())) return; take(id, x.v); keep.c[id] = x; got[id] = x.t; full[id] = keep.d; }); } catch (e) {}
+try { draw(); kick(); } catch (e) {} cb(); }
+setTimeout(function () { fin(null); }, 1500);
+try { caches.open('rs-prefs').then(function (c) { return c.match(new URL(KEEP_URL, location.href).href); }).then(function (r) { return r ? r.json() : null; }).then(fin, function () { fin(null); }); } catch (e) { fin(null); }
+}
+function keepSave() { try { var t = JSON.stringify(keep); caches.open('rs-prefs').then(function (c) { return c.put(new URL(KEEP_URL, location.href).href, new Response(t, { headers: { 'Content-Type': 'application/json' } })); }).catch(function () {}); } catch (e) {} }
+function load(pre) { if (busy) return; if (!keep) { keepRead(function () { load(pre); }); return; } load1(pre === true ? 24 * 3600000 : 6 * 3600000); }   /* 미리 받기 = 오늘 것이 있으면 그대로 · 노선도를 열었을 때 = 6시간 지난 것만 새로 */
+function load1(ms) {   /* RAIL-FAST-001: 노선 9개를 한꺼번에 요청(서버는 하루치를 저장해 둠) · '준비 중'인 노선만 20초 뒤 다시 */
 if (busy || typeof dstRequest !== 'function') return;
-var ids = Object.keys(C).filter(function (id) { return !got[id] || Date.now() - got[id] > 30 * 60000; }), left = ids.length, wait = 0;
+var ids = Object.keys(C).filter(function (id) { return !fresh(id, ms); }), left = ids.length, wait = 0;
 if (!left) return; busy = true;
 ids.forEach(function (id) {
 dstRequest({ railLive: { st: C[id].st } }, function (d) {
-if (d && d.success && d.trains && !d.pending) { got[id] = Date.now(); take(id, d); draw(); kick(); } else if (d && (d.pending || d.net)) wait = 1;
-if (--left) return; busy = false; if (wait) setTimeout(load, 20000);
+if (d && d.success && d.trains && !d.pending) { got[id] = Date.now(); full[id] = ''; take(id, d); draw(); kick(); if (d.trains.length && !d.fail && d.ymd === today()) { full[id] = d.ymd; if (keep.d !== d.ymd) keep = { d: d.ymd, c: {} }; keep.c[id] = { t: got[id], st: C[id].st.join(), v: { trains: d.trains, ymd: d.ymd } }; } } else if (d && (d.pending || d.net)) wait = 1;
+if (--left) return; busy = false; keepSave(); if (wait) setTimeout(function () { load1(ms); }, 20000);
 });
 });
 }
@@ -43790,8 +43804,8 @@ return oT.apply(this, arguments);
 };
 try { var oB = closeTopOverlayForBack; closeTopOverlayForBack = function () { var el = document.getElementById('dnm-trs-rl'), p = document.getElementById('dst-net-panel'); if (p && p.classList.contains('active') && el && !el.hidden) { dnmTrainSheet(''); return true; } return oB.apply(this, arguments); }; } catch (e) {}
 var oA = window.dnmApply; if (typeof oA === 'function') window.dnmApply = function () { var r = oA.apply(this, arguments); try { draw(); kick(); } catch (e) {} return r; };
-var oO = window.openDstNet; if (typeof oO === 'function') window.openDstNet = function () { var r = oO.apply(this, arguments); clearInterval(T); load(); kick(); T = setInterval(load, 5 * 60000); return r; };
-setTimeout(function () { try { var u = getCurrentUser(); if (u && u.token) load(); } catch (e) {} }, 6000);   /* RAIL-FAST-001: 앱을 켜고 6초 뒤 미리 받아 둠 → 노선도를 열면 바로 보임 */
+var oO = window.openDstNet; if (typeof oO === 'function') window.openDstNet = function () { var r = oO.apply(this, arguments); clearInterval(T); load(); kick(); T = setInterval(function () { load(); }, 5 * 60000); return r; };
+setTimeout(function () { try { if (window.rsBgMode || /RailSecretaryBg/.test(navigator.userAgent || '')) return; /* CALL-SAVE-001: 화면 없는 감시에서는 노선도 자료가 필요 없음 */ var u = getCurrentUser(); if (u && u.token) load(true); } catch (e) {} }, 6000);   /* RAIL-FAST-001: 앱을 켜고 6초 뒤 미리 받아 둠 → 노선도를 열면 바로 보임 */
 var oC = window.closeDstNet; if (typeof oC === 'function') window.closeDstNet = function () { clearInterval(T); if (raf) cancelAnimationFrame(raf); raf = 0; sel = ''; follow = false; var el = document.getElementById('dnm-trs-rl'); if (el) el.hidden = true; return oC.apply(this, arguments); };
 document.addEventListener('visibilitychange', function () { if (!document.hidden) kick(); });
 window.dnmRailLiveState = function () { var n = 0; Object.keys(trains).forEach(function (k) { if (trains[k].q) n++; }); return { all: Object.keys(trains).length, running: n, got: Object.keys(got).length }; };
