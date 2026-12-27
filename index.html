@@ -7967,6 +7967,7 @@ var dates = [];
 for (var i = 1; i <= last; i++) {
 dates.push(getDateKey(y, m, i).replace(/-/g, ''));
 }
+if (xrPaused()) { if (!silent) showToast(XR_PAUSE_MSG); return; }   /* XR-PAUSE-001 */
 if (window.CrewBridge && typeof window.CrewBridge.requestRoster === 'function') {
 window.CrewBridge.requestRoster(JSON.stringify(dates));
 return;
@@ -26165,7 +26166,18 @@ return !(once && old);   /* XROIS가 잠깐 느려서 '실패'로 온 경우를 
 function xrSig(t) { var h = 5381; t = String(t || ''); for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return String(h); }
 function xrNorm(v) { return String(v == null ? '' : v).replace(/\s+/g, '').replace(/[～∼〜]/g, '~').toUpperCase(); }
 function xrDateLabel(dk) { var p = dk.split('-'), w = '일월화수목금토'.charAt(new Date(+p[0], +p[1] - 1, +p[2]).getDay()); return (+p[1]) + '월 ' + (+p[2]) + '일(' + w + ')'; }
+/* XR-PAUSE-001 (사용자 요청 2026-12-27): 서버가 '쉬는 중'으로 표시한 회원은 XROIS로 어떤 요청도 보내지 않음. 표시는 이 폰에도 남겨 앱을 켠 직후에도 지킴 */
+var XR_PAUSE_MSG = '이 계정은 XROIS 접속을 잠시 쉬는 중이에요. 저장된 근무는 그대로예요.';
+function xrPaused() {
+try {
+var e = String((getCurrentUser() || {}).employeeId || ''), k = 'rs_xr_pause_' + e; if (!e) return false;
+var r = snapshot && String(snapshot.owner) === e && snapshot.raw;
+if (r && r.orgOn) { if (r.xrPause === true) { if (LS.getItem(k) !== '1') LS.setItem(k, '1'); } else if (LS.getItem(k)) LS.removeItem(k); }
+return LS.getItem(k) === '1';
+} catch (e2) { return false; }
+}
 function xrCall(body, cb, retried) {
+if (xrPaused()) return cb({ code: 'NOPW', message: XR_PAUSE_MSG });
 var u = getCurrentUser(), pw = getCrewPw();
 if (!u || !u.token || !pw) return cb({ code: 'NOPW', message: 'CREW 연동 비밀번호가 없어요.' });
 /* XR-LOCK-001: 비밀번호가 거부된 뒤에는 어떤 조회도 XROIS에 다시 로그인하지 않음(계정 잠김 방지). 근무표 확인(xrRoster)만 자기 규칙(6시간 뒤 1번 · 비밀번호를 다시 저장)대로 시도 */
