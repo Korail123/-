@@ -2565,6 +2565,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
     <button type="button" class="signup-link-btn" onclick="switchSection('signup-section')">회원가입</button>
     <div id="login-loading" class="loading">로그인 확인 중...</div>
     <div id="login-message" class="status-message"></div>
+    <div id="login-keep" hidden></div>
   </form>
 </div>
 <div id="signup-section" class="page-view">
@@ -7934,7 +7935,7 @@ st.innerHTML = m.ok
 /* 사용자가 비밀번호를 다시 저장 = 한 번 더 시도해도 된다는 뜻 → '틀림으로 멈춤' 표시를 지움 */
 function xrClearFail() { try { var fm = xrGet('meta', {}); if (fm.fail) { fm.fail = false; fm.failCount = 0; fm.tryAt = 0; xrPut('meta', fm); } } catch (e) {} }
 /* 폰이 저장공간을 정리할 때 연동 정보가 지워지지 않게 '오래 보관'을 요청 (지원하는 폰만) */
-function rsAskPersist() { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {} }
+function rsAskPersist() { try { if (navigator.storage && navigator.storage.persist) Promise.resolve(navigator.storage.persist()).catch(function () {}); } catch (e) {} }
 function saveCrewLogin() {
 var pw = $('crew-pw') ? $('crew-pw').value : '';
 if (!pw && !getCrewPw()) { showToast('xcrew.korail.com 비밀번호를 입력해주세요.'); return; }
@@ -14839,6 +14840,7 @@ var prevId = hold ? hold.employeeId : (cur0 && cur0.employeeId && cur0.employeeI
 if (prevId && prevId !== String(r.employeeId)) { try { userDataReset(prevId); } catch (e) {} }   /* 다른 사람일 때만 이전 데이터 정리 (Fable G-15) */
 authHoldClear();
 setCurrentUser({ employeeId: r.employeeId, name: r.name, token: r.token, mode: 'pin', accessExp: Date.parse(r.accessExp) || (Date.now() + 25 * 60000), remember: !!remember });
+if (remember) { try { rsAskPersist(); } catch (e) {} }   /* AUTH-REMEMBER-001: 폰이 저장공간을 정리할 때 로그인 열쇠를 지우지 않게 요청 */
 return authgRefreshSet(r.employeeId, R, remember);
 }
 function authgEnterApp(r) {
@@ -40973,6 +40975,21 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 try { if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(function (s) { window.rsGeoState = s.state; s.onchange = function () { window.rsGeoState = s.state; }; }).catch(function () {}); } catch (e) {}
 function quiet(name) { var o = window[name]; if (typeof o !== 'function') return; window[name] = function () { window.__geoQuiet = true; try { return o.apply(this, arguments); } finally { window.__geoQuiet = false; } }; }
 quiet('dstPrefetch'); quiet('dstPinFetch');
+})();
+</script>
+<style id="login-keep-css">/* AUTH-REMEMBER-001 */
+#login-keep{margin-top:14px;padding:12px 14px;border-radius:12px;background:#eaf2ff;color:#1b3a6b;font-size:13.5px;font-weight:700;line-height:1.6;word-break:keep-all;text-align:left}#login-keep[hidden]{display:none}
+html:not(#k1):not(#k2):not(#k3):not(#k4):not(#k5):not(#k6) body #login-section #login-keep{color:#1b3a6b!important;-webkit-text-fill-color:#1b3a6b!important;background:#eaf2ff!important;text-shadow:none!important}
+</style>
+<script id="login-keep-js">/* AUTH-REMEMBER-001 (사용자 제보 2026-12-27): 아이폰은 카톡 안 화면 · 사파리 · 홈 화면 앱의 저장공간이 서로 달라 로그인이 이어지지 않음 → 로그인 화면에서 알려 줌 */
+(function () {
+try { var u = getCurrentUser(); if (u && u.mode === 'pin' && u.employeeId && u.employeeId !== 'guest' && u.remember !== false && !readSavedLogin()) writeSavedLogin(u.employeeId, u.name, true); } catch (e) {}   /* 이미 로그인해 있는데 사번이 저장 안 된 폰 */
+var b = document.getElementById('login-keep'); if (!b || window.RsApp) return;
+var ua = navigator.userAgent || '', ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), home = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true, t = '';
+if (/KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|Line\/|DaumApps/i.test(ua)) t = '지금은 카카오톡 같은 앱 안에서 열린 화면이에요. 여기서 로그인해도 홈 화면 앱에는 이어지지 않아요. ' + (ios ? '사파리' : '크롬') + '에서 열어 홈 화면에 추가해 주세요.';
+else if (ios && !home) t = '아이폰은 사파리와 홈 화면 앱의 로그인이 따로예요. 홈 화면에 추가한 뒤 그 아이콘으로 열어서 로그인해 주세요.';
+else if (ios && !readSavedLogin()) t = '사파리에서 로그인했어도 홈 화면 앱에서는 한 번 더 로그인해야 해요. 로그인해 두면 다음부터는 자동 로그인을 써요.';
+b.textContent = t; b.hidden = !t;
 })();
 </script>
 <style id="auto-login-all-css">/* AUTO-LOGIN-ALL-001: 자동 로그인 체크박스 숨김 (기본값 = 자동 로그인) */
