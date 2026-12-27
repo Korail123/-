@@ -5746,11 +5746,11 @@ if (String(rl[i].seq) === String(seq)) return i;
 }
 return -1;
 }
-function diaByNumber(dia) {
+function diaByNumber(dia, dk) {   /* DIA-DATE-001: dk = 그 근무 날짜. 순서표가 바뀌면(era) 그날 표의 값을 줌 (안 주면 오늘 기준) */
 var wanted = String(dia == null ? '' : dia).trim().toUpperCase();
 if (!wanted) return null;
 var e0 = rsEraCur(), er = e0 && findDiaIn(e0.dia, wanted);
-if (er && rsEraOn(diaTodayKey())) return er;   /* PAT-2027-003: 바뀐 날부터 새 순서표 값 먼저 */
+if (er && (dk ? (String(dk) >= e0.from && e0.team === (rsRulesTeamOverride || curTeam())) : rsEraOn(diaTodayKey()))) return er;   /* PAT-2027-003: 바뀐 날부터 새 순서표 값 먼저 */
 for (var i = 0; i < diaList.length; i++) {
 if (String(diaList[i].dia == null ? '' : diaList[i].dia).trim().toUpperCase() === wanted) return diaList[i];
 }
@@ -6287,7 +6287,7 @@ var credit = info && (info.creditStatus === '대기충당' || info.creditStatus 
 : (info && (info.label === '대기충당' || info.label === '운휴충당' || info.label === '휴무충당') ? info.label : ''));
 var trs = [], wst = '', wen = '';
 try {
-var dno = info && info.dia ? String(info.dia).trim() : '', dm = dno && typeof diaByNumber === 'function' ? diaByNumber(dno) : null;
+var dno = info && info.dia ? String(info.dia).trim() : '', dm = dno && typeof diaByNumber === 'function' ? diaByNumber(dno, getDateKey(y, m, d)) : null;
 if (dno) { wst = String(info.start || (dm && dm.start) || '').slice(0, 5); wen = String(info.end || (dm && dm.end) || '').slice(0, 5); }
 trs = [info && info.train1 || (dm && dm.train1), info && info.train2 || (dm && dm.train2), info && info.train3 || (dm && dm.train3)]
 .map(function (x) { return String(x || '').trim(); }).filter(function (x) { return x; }).slice(0, 2);
@@ -8162,11 +8162,11 @@ if (got.length) return got.map(function (r) { return { kind: r.kind, train: T, f
 var mem = rsTrainRowMem[(dk || '') + '|' + T];
 return mem ? mem.slice() : [];
 }
-function rsDiaOwnTrains(dia) {
+function rsDiaOwnTrains(dia, dk) {
 var D = String(dia || '').trim().toUpperCase(), out = [];
-try { var m = diaByNumber(D); if (m) out.push(m.train1, m.train2, m.train3); } catch (e) {}
+try { var m = diaByNumber(D, dk); if (m) out.push(m.train1, m.train2, m.train3); } catch (e) {}
 var pls = [];
-try { pls.push(rpGet(D)); } catch (e) {}
+try { pls.push(rpGet(D, dk)); } catch (e) {}
 pls.forEach(function (pl) { ((pl && pl.rows) || []).forEach(function (r) { if (/운전/.test(String(r.kind || ''))) out.push(r.train); }); });
 return rsTrainsMerge([], out).filter(function (t) { return t.toUpperCase() !== 'K'; });
 }
@@ -8198,7 +8198,7 @@ if (!xi.est) { st = xi.start || ''; en = xi.end || ''; } } } catch (e) {}
 try { var me = (typeof getCurrentUser === 'function' && getCurrentUser()) || {}; var rr = rsGroupRosterRow(dk, dia, me.name); if (rr) { ts = ts.concat([rr.t1, rr.t2]); st = st || rr.start || ''; en = en || rr.end || ''; } } catch (e) {}
 ts = rsTrainsMerge([], ts).filter(function (t) { return /\d/.test(t) && t.toUpperCase() !== 'K'; });
 if (!ts.length) return null;
-if (!sb) { var own = rsDiaOwnTrains(dia); if (!own.length || ts.every(function (t) { return own.some(function (o) { return rsTrainSame(o, t); }); })) return null; }   /* COVER-PREFIX-001: M6013 = 6013 */   /* 원래 열차의 일부면 충당 아님 */
+if (!sb) { var own = rsDiaOwnTrains(dia, dk); if (!own.length || ts.every(function (t) { return own.some(function (o) { return rsTrainSame(o, t); }); })) return null; }   /* COVER-PREFIX-001: M6013 = 6013 */   /* 원래 열차의 일부면 충당 아님 */
 var rows = [];
 ts.forEach(function (t) { var got = rsTrainRows(t, dk); if (!got.length) rsTrainFetch(dk, t.toUpperCase()); rows = rows.concat(got); });
 var stEst = false, enEst = false;
@@ -8416,7 +8416,7 @@ return;
 var isStatus = info.overrideType === 'status' && !info.nightCarryover;
 var diaNo = String(info.dia || '').trim();
 if (!diaNo && !isStatus && diaByNumber(info.label)) diaNo = String(info.label);
-var diaMeta = diaNo ? diaByNumber(diaNo) : null;
+var diaMeta = diaNo ? diaByNumber(diaNo, (info.nightCarryover && typeof snapShiftKey === 'function') ? snapShiftKey(dateKeyForSelectedDay(), -1) : dateKeyForSelectedDay()) : null;
 var startTime = info.start || (diaMeta && diaMeta.start) || '';
 var endTime = info.end || (diaMeta && diaMeta.end) || '';
 var ddRouteKey = (info.nightCarryover && typeof snapShiftKey === 'function') ? snapShiftKey(dateKeyForSelectedDay(), -1) : dateKeyForSelectedDay();   /* NIGHT-OFF-ROUTE-001: 비번은 전날 야간과 같은 다이아 · 같은 날짜 정보 */
@@ -9647,7 +9647,7 @@ var cls = (!info || code === '-' || code === '') ? 'duty-none'
 : toneOf(code) === 'day' ? 'duty-day'
 : toneOf(code) === 'night' ? 'duty-night' : 'duty-off';
 var diaNo = info && !isStatus ? String(info.dia || '').trim() : '';
-var meta = diaNo ? diaByNumber(diaNo) : null;
+var meta = diaNo ? diaByNumber(diaNo, key) : null;
 var start = info && !isStatus ? String(info.start || (meta && meta.start) || '') : '';
 var work = code === '주' || code === '야';
 var off = !work;          /* 비번·휴무·휴가 = 쉬는 날 */
@@ -9888,7 +9888,7 @@ if (isStatus || (type !== '주' && type !== '야')) {
 return { off: true, label: isStatus ? String(info.status || info.label || '휴무') : (kindMap[type] || type || '휴무') };
 }
 var diaNo = String(info.dia || '').trim();
-var meta = diaNo ? diaByNumber(diaNo) : null;
+var meta = diaNo ? diaByNumber(diaNo, key) : null;
 var start = String(info.start || (meta && meta.start) || '').slice(0, 5);
 var end = String(info.end || (meta && meta.end) || '').slice(0, 5);
 if (!start || !end) { var xt1 = rsXrDutyTimes(mb.employeeId, key, diaNo); if (xt1) { start = start || xt1.start; end = end || xt1.end; } }   /* DBS-TIME-001 */
@@ -9934,7 +9934,7 @@ try { info = (String(mb.employeeId) === String((getCurrentUser() || {}).employee
 if (!info || info.overrideType === 'status') continue;
 var type = String(info.type || info.label || '').trim();
 if (type !== '주' && type !== '야') continue;
-var diaNo = String(info.dia || '').trim(), meta = diaNo ? diaByNumber(diaNo) : null;
+var diaNo = String(info.dia || '').trim(), meta = diaNo ? diaByNumber(diaNo, key) : null;
 var s0 = parseHM(String(info.start || (meta && meta.start) || '').slice(0, 5));
 var e0 = parseHM(String(info.end || (meta && meta.end) || '').slice(0, 5));
 if (isNaN(s0) || isNaN(e0)) { var xt0 = rsXrDutyTimes(mb.employeeId, key, diaNo); if (xt0) { s0 = parseHM(xt0.start); e0 = parseHM(xt0.end); } }   /* DBS-TIME-001 */
@@ -10348,7 +10348,7 @@ if (bt !== '비' || it.partnerId) return it;
 var st = String(it.status || '').replace(/^\*/, '');
 if (it.type === 'status' && /^(비|비번)$/.test(st)) return { date: it.date, type: 'clear' };
 if (it.type === 'dia' && it.dia && !st) {
-var dt = String((diaByNumber(it.dia) || {}).type || '');
+var dt = String((diaByNumber(it.dia, it.date) || {}).type || '');
 var prevDia = rsBaseDiaFor(empId, snapShiftKey(it.date, -1));
 if (dt === '야' || dt === '야간' || (prevDia && prevDia.toUpperCase() === String(it.dia).toUpperCase())) return { date: it.date, type: 'clear' };
 }
@@ -10465,7 +10465,7 @@ var credit = /충당/.test(String(info.creditStatus || info.status || ''));
 if (code !== '주' && code !== '야' && !(credit && info.dia)) return null;
 if (info.overrideType === 'status' && !credit) return null;
 var dia = String(info.dia || '').trim().toUpperCase(), meta = null;
-try { meta = dia ? diaByNumber(dia) : null; } catch (e) {}
+try { meta = dia ? diaByNumber(dia, key) : null; } catch (e) {}
 var st = info.start || (meta && meta.start) || '', en = info.end || (meta && meta.end) || '';
 if ((!st || !en) && dia) {
 try { var x = xrGet('info', {})[key]; if (x && xrNorm(x.dia) === dia) { st = st || x.start || ''; en = en || x.end || ''; } } catch (e) {}
@@ -10959,7 +10959,7 @@ html += piRow('근무 교환', String(info.swapPartnerName || info.swapPartnerId
 html += '<div class="pi-none">' + (info.auto ? '야간 근무 변경에 따라 비번도 자동 변경되었습니다. (*)' : (info.manual ? (function () { try { var lvR = (typeof xrLeaveReg === 'function') ? xrLeaveReg(String(mem.employeeId || '')) : {}, lvS = String(info.status || info.label || '').replace(/^\*/, ''); if (lvR[key] && typeof vacKeyNorm === 'function' && vacKeyNorm(lvS) === lvR[key]) return 'XROIS 승무근무표에서 가져온 휴가입니다.'; } catch (e) {} return '직접 변경한 근무입니다.'; })() : '')) + '</div>';   /* XR-LEAVE-LBL-001: XROIS 자동 휴가는 '직접 변경'으로 안 보이게 */
 } else {
 var diaNo = String(info.dia || '').trim();
-var meta = diaNo ? diaByNumber(diaNo) : null;
+var meta = diaNo ? diaByNumber(diaNo, (infoFromNight && typeof prevKey !== 'undefined') ? prevKey : key) : null;
 var type = String(info.type || (meta && meta.type) || '').trim();
 var start = String(info.start || (meta && meta.start) || '').trim();
 var end = String(info.end || (meta && meta.end) || '').trim();
@@ -11403,7 +11403,7 @@ continue;
 var type = String(info.type || info.label || '').trim();
 if (type === '주' || type === '야') {
 if (type === '주') st.day++; else st.night++;
-var meta = info.dia ? diaByNumber(info.dia) : null;
+var meta = info.dia ? diaByNumber(info.dia, key) : null;
 var a = parseHM(info.start || (meta && meta.start)), b = parseHM(info.end || (meta && meta.end));
 if (!isNaN(a) && !isNaN(b)) { var diff = b - a; if (diff <= 0) diff += 1440; st.minutes += diff; }
 } else if (type === '비') st.off++;
@@ -12336,7 +12336,7 @@ if (!isCredit) st.regDays += (type === '야' ? 2 : 1);
 if (type === '야') st.nightN++; else st.dayN++;
 var diaNo = String(info.dia || '').trim().toUpperCase();
 if (!(typeof CREW_STANDBY_DIAS !== 'undefined' && CREW_STANDBY_DIAS.indexOf(diaNo) >= 0)) st.crew++;
-var meta = diaNo ? diaByNumber(diaNo) : null;
+var meta = diaNo ? diaByNumber(diaNo, key) : null;
 var a = parseHM(info.start || (meta && meta.start)), b = parseHM(info.end || (meta && meta.end));
 var xs = null; try { xs = isCredit && typeof xrGet === 'function' ? xrGet('spec', {})[key] : null; } catch (e) {}
 if (isCredit && xs && xs.hldy > 0) {
@@ -14106,7 +14106,7 @@ var info = null; try { info = swapMemberInfo(mb.employeeId, k); } catch (e) {}
 if (!info) return null;
 var code = swapDutyLabel(info), st = info.overrideType === 'status';
 var dia = st ? '' : String(info.dia || '').trim();
-var meta = dia ? (findDiaIn(snapshot.raw.dia || [], dia) || (typeof diaByNumber === 'function' ? diaByNumber(dia) : null)) : null;
+var meta = dia ? ((typeof diaByNumber === 'function' ? diaByNumber(dia, k) : null) || findDiaIn(snapshot.raw.dia || [], dia)) : null;
 var trains = [], slot = ['train1', 'train2', 'train3'].map(function (f) { return String(info[f] || '').trim() || String((meta && meta[f]) || '').trim(); });   /* 그 날 근무(변경 · 교환 포함)의 열차 → 없으면 다이아표 */
 try {   /* 다른 회원이 XROIS 변경에 동의해 공유한 그 날 열차번호1·2 (이미 받은 동병상련 자료만 · 새로 받지 않음) */
 var sh = (String(mb.employeeId) !== String((getCurrentUser() || {}).employeeId) && typeof rsSharedRouteCache === 'object') ? rsSharedRouteCache[String(mb.employeeId)] : null;
@@ -15737,7 +15737,7 @@ if (!info) info = snapDayWithAuto(d, mb, (snapshot.raw && snapshot.raw.dia) || [
 if (!info) return null;
 var type = String(info.type || info.label || '').trim();
 if (info.overrideType === 'status' || (type !== '주' && type !== '야')) return false;   /* 비번 · 휴무 · 연차 등: 출근이 없는 날 */
-var meta = info.dia ? diaByNumber(String(info.dia).trim()) : null;
+var meta = info.dia ? diaByNumber(String(info.dia).trim(), d) : null;
 var st = parseHM(String(info.start || (meta && meta.start) || '').slice(0, 5)); if (isNaN(st)) return null;
 var df = Math.abs(st - hm); df = Math.min(df, 1440 - df);
 return df <= 40;
@@ -19662,7 +19662,7 @@ if (!d) d = snapDayWithAuto(key, mb, snapshot.raw.dia || [], snapshot.ovMap);
 if (!d || d.overrideType === 'status') continue;
 var type = String(d.type || '').trim();
 if (type !== '주' && type !== '야') continue;
-var meta = d.dia ? diaByNumber(d.dia) : null;
+var meta = d.dia ? diaByNumber(d.dia, key) : null;
 var train1 = d.train1 || (meta && meta.train1) || '';
 var train2 = d.train2 || (meta && meta.train2) || '';
 var train3 = d.train3 || (meta && meta.train3) || '';
@@ -26427,7 +26427,7 @@ else if (/~$/.test(dia) || dia === '-') { ty = '비'; if (dia.length > 1) d = di
 else if (dia === 'S') ty = '휴';
 else if (dia === 'X') ty = 'X';
 else if (/^[0-9A-Z]{3,8}$/.test(dia)) {
-d = dia; var meta = null; try { meta = diaByNumber(dia); } catch (e) {}
+d = dia; var meta = null; try { meta = diaByNumber(dia, k); } catch (e) {}
 var mt = String(meta && meta.type || '');
 if (nI.nx) ty = '야'; else if (mt === '주' || mt === '야') ty = mt; else { var a = parseHM(nI.start), b = parseHM(nI.end); ty = (!isNaN(a) && !isNaN(b) && b < a) ? '야' : '주'; }
 }
@@ -26446,7 +26446,7 @@ try {
 var i = xrGet('info', {})[pk]; if (!i) return '';
 var pd = xrNorm(i.dia); if (!/^[0-9A-Z]{3,8}$/.test(pd)) return '';
 if (i.nx) return pd;
-var meta = null; try { meta = diaByNumber(pd); } catch (e) {}
+var meta = null; try { meta = diaByNumber(pd, pk); } catch (e) {}
 var mt = String(meta && meta.type || ''); if (mt) return mt === '야' ? pd : '';
 var a = parseHM(i.start), b = parseHM(i.end); return (!isNaN(a) && !isNaN(b) && b < a) ? pd : '';
 } catch (e) { return ''; }
@@ -27131,7 +27131,7 @@ var isCredit = info.creditStatus === '휴무충당' || info.status === '휴무�
 if (info.overrideType === 'status' && !isCredit) continue;
 var type = String(info.type || info.label || '').trim();
 if (type !== '주' && type !== '야' && !isCredit) continue;
-var diaNo = String(info.dia || '').trim().toUpperCase(), meta = diaNo ? diaByNumber(diaNo) : null;
+var diaNo = String(info.dia || '').trim().toUpperCase(), meta = diaNo ? diaByNumber(diaNo, key) : null;
 var a = parseHM(info.start || (meta && meta.start)), b = parseHM(info.end || (meta && meta.end));
 var xs = sp[key];
 if (isNaN(a) || isNaN(b)) { if (xs && xs.tot > 0) { a = 9 * 60; b = a + xs.tot; } else continue; }
@@ -29660,7 +29660,7 @@ if (isStatus) return o;
 if (calDuty && !info.nightCarryover && !/^(주|야|비)$/.test(calDuty)) return o;
 var diaNo = String(info.dia || '').trim();
 if (!diaNo && diaByNumber(info.label)) diaNo = String(info.label);
-var meta = diaNo ? diaByNumber(diaNo) : null;
+var meta = diaNo ? diaByNumber(diaNo, info.nightCarryover ? snapShiftKey(key, -1) : key) : null;
 o.dia = diaNo;
 o.crew = ''; o.crewSolo = false;
 o.start = info.start || (meta && meta.start) || '';
@@ -30127,7 +30127,7 @@ rsAppCall('notify', { tag: tag, title: title, body: body, mode: rsAlertMode(kind
 function rsDayBrief(key) {
 try {
 var w = alarmWorkInfo(key); if (!w) return {};
-var dm = w.dia && typeof diaByNumber === 'function' ? diaByNumber(w.dia) : null;
+var dm = w.dia && typeof diaByNumber === 'function' ? diaByNumber(w.dia, key) : null;
 var trs = dm ? [dm.train1, dm.train2, dm.train3].map(function (x) { return String(x || '').trim(); }).filter(function (x) { return x; }).slice(0, 2) : [];
 return { start: w.start.slice(0, 5), type: w.type === '주' ? '주간' : '야간', dia: w.dia, trains: trs.join(' · '), startMs: alarmStartMs(key, w.startMin), date: key };
 } catch (e) { return {}; }
@@ -31641,7 +31641,7 @@ else { g = 'leave'; lab = sn.replace(/휴가$/, '') || sn; }
 var tp = String(info.type || info.label || '').trim();
 if (tp === '주' || tp === '야') {
 g = tp === '주' ? 'day' : 'night'; lab = tp;
-var meta = info.dia ? diaByNumber(info.dia) : null;
+var meta = info.dia ? diaByNumber(info.dia, key) : null;
 var a = parseHM(info.start || (meta && meta.start)), b = parseHM(info.end || (meta && meta.end));
 if (!isNaN(a) && !isNaN(b)) { min = b - a; if (min <= 0) min += 1440; }
 var rr = { min: 0, known: false };
@@ -31892,7 +31892,7 @@ if (raw === 'S') { d.type = '휴'; return d; }
 if (/~$/.test(raw) || raw === '-') { d.type = '비'; if (raw.length > 1) d.dia = raw; try { var pn = (typeof xrNightBefore === 'function') ? xrNightBefore({}, dateKey) : ''; if (pn) d.dia = pn + '~'; } catch (e) {} return d; }   /* XR-NIGHT-001 */
 if (raw === 'X') { d.type = 'X'; return d; }
 if (!/^[0-9A-Z]{3,8}$/.test(raw)) { d.type = raw; return d; }
-var meta = typeof diaByNumber === 'function' ? diaByNumber(raw) : null;
+var meta = typeof diaByNumber === 'function' ? diaByNumber(raw, dateKey) : null;
 d.dia = raw;
 d.start = x.start || (meta && meta.start) || '';
 d.end = x.end || (meta && meta.end) || '';
@@ -33282,7 +33282,7 @@ try { info = isMe ? (rsDayInfo(key) || snapDayWithAuto(key, mb, dia, snapshot.ov
 if (!info || info.overrideType === 'status') continue;
 var type = String(info.type || info.label || '').trim();
 if (type !== '주' && type !== '야') continue;
-var diaNo = String(info.dia || '').trim(), meta = diaNo ? diaByNumber(diaNo) : null;
+var diaNo = String(info.dia || '').trim(), meta = diaNo ? diaByNumber(diaNo, key) : null;
 var s0 = parseHM(String(info.start || (meta && meta.start) || '').slice(0, 5)), e0 = parseHM(String(info.end || (meta && meta.end) || '').slice(0, 5));
 if (isNaN(s0) || isNaN(e0)) { var xt0 = rsXrDutyTimes(mb.employeeId, key, diaNo); if (xt0) { s0 = parseHM(xt0.start); e0 = parseHM(xt0.end); } }   /* DBS-TIME-001 */
 if (isNaN(s0) || isNaN(e0)) continue;
@@ -44749,7 +44749,7 @@ function clean(t) { var m = String(t || '').replace(/\s+/g, '').toUpperCase().ma
 function put(m, x) { m[x] = 1; var y = x.replace(/\|[A-Z]/, '|'); if (y !== x) m['*' + y] = 1; }
 function has(m, x) { var y = x.replace(/\|[A-Z]/, '|'); return !!(m[x] || (y !== x ? m[y] : m['*' + x])); }
 function trainsOf(mb, key, d) {   /* 그 사람이 그날 맡은 열차 [번호, 운행일] */
-var dia = String(d.dia || '').trim(), D = xrNorm(dia), id = String(mb.employeeId), own = id === me(), meta = dia ? diaByNumber(dia) : null, act = [];
+var dia = String(d.dia || '').trim(), D = xrNorm(dia), id = String(mb.employeeId), own = id === me(), meta = dia ? diaByNumber(dia, key) : null, act = [];
 if (own) { var xi = xrGet('info', {})[key]; if (xi && !xi.est && xrNorm(xi.dia) === D) act = [xi.t1, xi.t2].concat(xi.trains || []); }
 else {
 var rt = ((rsSharedRouteCache || {})[id] || {}).routes || {}, dy = rt['@days'] && rt['@days'][key], xd = rt[D] && rt[D].xrDates && rt[D].xrDates[key];
