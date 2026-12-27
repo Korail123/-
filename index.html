@@ -16738,7 +16738,7 @@ var u = getCurrentUser();
 if (!c || !u.token) return;
 var days = passSyncDays(c), sq = passEditSeq;
 api({ action: 'passcfg_save', employeeId: u.employeeId, token: u.token, trains: c.trains, stations: c.stations,
-lead: c.lead, soon: c.soon, pass: c.pass, off: passOffList(c), liveOn: passLiveOn(c), days: days }, function (r) {
+lead: c.lead, soon: c.soon, pass: c.pass, off: passOffList(c), liveOn: passLiveOn(c), days: days, edited: passDirty() }, function (r) {
 if (r && r.success) {
 try { if (sq === passEditSeq) { LS.setItem(passCfgKey(), JSON.stringify(c)); LS.removeItem('passDirty_' + u.employeeId); } LS.setItem('passSync_' + u.employeeId, JSON.stringify({ at: Date.now(), days: days })); } catch (e) {}
 if ($('pass-saved')) $('pass-saved').textContent = '저장됨';
@@ -16756,6 +16756,19 @@ var c = passCfgLocal(); if (!c) { LS.setItem(fk, '1'); return; }
 if ((c.soon !== false || c.pass !== false) && !passLiveOn(c)) { c.liveOn = true; delete c.live; LS.setItem(passCfgKey(), JSON.stringify(c)); if (passCfg) { passCfg.liveOn = true; delete passCfg.live; } LS.removeItem('passSync_' + u.employeeId); }   /* Fable F2: 서버처럼 값이 없으면 켠 것으로 · F3: 바로 서버에 올림 */
 LS.setItem(fk, '1'); } catch (e) {}
 }
+var passPullAt = 0;
+function passPull() {   /* PASS-KEEP-002: 화면의 켬 · 끔을 서버 값에 맞추기만 함 (서버에 쓰지 않음) — 다른 기기에서 바꾼 것이 몇 시간씩 옛 값으로 보이던 것 */
+if (window.rsBgMode || passSyncing || passDirty() || !passAllowed() || !getCurrentUser().token || Date.now() - passPullAt < 15000) return;
+passPullAt = Date.now();
+var u = getCurrentUser(), sq = passEditSeq;
+api({ action: 'passcfg_get', employeeId: u.employeeId, token: u.token }, function (r) {
+if (!r || !r.success || !r.cfg || sq !== passEditSeq || passDirty() || String((getCurrentUser() || {}).employeeId) !== String(u.employeeId)) return;
+passCfg = passFromSrv(r.cfg, passCfgLocal());
+try { LS.setItem(passCfgKey(), JSON.stringify(passCfg)); } catch (e) {}
+try { qsRender(); } catch (e) {}
+try { if ($('pass-panel').classList.contains('active')) passRender(); } catch (e) {}
+});
+}
 function passAutoSync() {
 if (!passAllowed() || !getCurrentUser().token) return;
 passLiveMig();
@@ -16763,7 +16776,7 @@ var c = passCfgLocal();
 if (!c) return;
 var days = passSyncDays(c), old = null;
 try { old = JSON.parse(LS.getItem('passSync_' + getCurrentUser().employeeId) || 'null'); } catch (e) {}
-if (!passDirty() && old && JSON.stringify(old.days) === JSON.stringify(days) && Date.now() - old.at < 6 * 3600000) return;
+if (!passDirty() && old && JSON.stringify(old.days) === JSON.stringify(days) && Date.now() - old.at < 6 * 3600000) { passPull(); return; }
 if (passDirty()) { passCfg = c; passSaveNow(false); return; }
 /* PASS-KEEP-001: 자동 확인은 열차 목록만 새로 올림. 켬 · 끔은 서버(마지막으로 직접 바꾼 값)를 먼저 받아 그대로 둠 */
 if (passSyncing) return; passSyncing = true; setTimeout(function () { passSyncing = false; }, 30000);
@@ -16778,8 +16791,10 @@ passSaveNow(false);
 });
 }
 document.addEventListener('visibilitychange', function () {
-if (document.visibilityState === 'visible') setTimeout(function () { try { passAutoSync(); } catch (e) {} }, 3000);
+if (document.visibilityState === 'visible') { try { passPull(); } catch (e) {} setTimeout(function () { try { passAutoSync(); } catch (e) {} }, 3000); }
 });
+setTimeout(function () { try { passPull(); } catch (e) {} }, 1500);
+document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.bn-btn[data-sec="settings-section"]')) { try { passPull(); } catch (_) {} } }, true);
 setTimeout(function () { try { passAutoSync(); } catch (e) {} }, 8000);
 /* 앱이 열려 있을 때 지정역 접근/통과를 자동 감시한다.
 백그라운드/앱 종료 상태의 푸시는 별도 push-alarm 서버 함수가 담당해야 한다. */
