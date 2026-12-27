@@ -40251,6 +40251,14 @@ return r;
 #ml-panel .ml-c .t{display:block;margin-top:3px;text-align:center;font-size:12px;font-weight:700;color:#1f4f9f}
 #ml-panel .ml-c .w{display:block;margin-top:9px;padding-top:8px;border-top:1px solid #e6ebf3;font-size:15px;font-weight:900}
 #ml-panel .ml-c .w small{display:block;font-size:12px;font-weight:600;opacity:.8;margin-top:1px}
+#ml-panel.fd{z-index:100001}#ml-panel.fd .ml-warn{display:none}   /* TQ-METRO-001: 전동 사업소 열차번호로 위치 찾기 (열차운행정보 위에 뜸) */
+#ml-panel .ml-find{flex:none;display:flex;gap:8px;padding:0 14px 10px;margin:0}#ml-panel .ml-find[hidden]{display:none}
+#ml-panel .ml-find input{flex:1;min-width:0;height:44px;box-sizing:border-box;margin:0;padding:0 14px;border:1.5px solid #c3cfe0;border-radius:12px;background:#fff;color:#1b2b45;font:inherit;font-size:16px;font-weight:800}
+#ml-panel .ml-find button{flex:none;width:68px;height:44px;border:0;border-radius:12px;background:#2f6fd6;color:#fff;font:inherit;font-size:15px;font-weight:900;cursor:pointer}
+#ml-panel .ml-c.f{cursor:default}#ml-panel .ml-c.f .pl{display:block;margin:8px 0 0;font-size:20px;font-weight:900;word-break:keep-all}
+#ml-panel .ml-c.f .nx{display:block;margin-top:9px;padding-top:8px;border-top:1px solid #e6ebf3;font-size:13.5px;font-weight:700;line-height:1.6;word-break:keep-all}#ml-panel .ml-c.f .nx small{display:block;font-size:12px;font-weight:700;opacity:.75}
+#ml-panel .ml-alt{display:block;width:100%;min-height:46px;margin:14px 0 0;border:1.5px solid #2f6fd6;border-radius:12px;background:transparent;color:#2f6fd6;font:inherit;font-size:14.5px;font-weight:900;cursor:pointer}
+html.ui-dark #ml-panel .ml-find input,html.wbg-on.wbg-night #ml-panel .ml-find input{background:#1e2940;border-color:#4a5a7c;color:#eef3ff}html.ui-dark #ml-panel .ml-alt,html.wbg-on.wbg-night #ml-panel .ml-alt{color:#8db8ff;border-color:#8db8ff}html.ui-dark #ml-panel .ml-c.f .nx,html.wbg-on.wbg-night #ml-panel .ml-c.f .nx{border-top-color:#33425f}
 #ml-panel .ml-n{font-size:12px;line-height:1.6;opacity:.75;word-break:keep-all;margin-top:8px}
 #ml-panel .ml-e{padding:26px 10px;text-align:center;font-size:15px;font-weight:800;line-height:1.6;word-break:keep-all}
 html.ui-dark #ml-panel,html.wbg-on.wbg-night #ml-panel{background:#131b2c;color:#eef3ff}
@@ -40436,6 +40444,73 @@ else Object.keys(d.positions).forEach(function (l) { if ((d.positions[l] || []).
 draw();
 });
 }
+/* ---------- TQ-METRO-001 (사용자 요청 2026-12-27): 전동차 사업소는 열차번호를 치면 그 전동열차의 실시간 위치 ----------
+   기관차 · 고속 사업소의 열차조회(물류정보 · NXLogis)와 달리 서울시 실시간 열차 위치에서 찾음. 번호 앞자리로 짐작한 노선부터, 없으면 나머지 노선 */
+var F = null, LN = { 1001: '1호선', 1003: '3호선', 1004: '4호선', 1063: '경의중앙선', 1067: '경춘선', 1075: '수인분당선', 1081: '경강선', 1093: '서해선' };
+var M_ORG = ['CRE', 'ILS', 'SBK', 'BDG', 'BGJ', 'GRO', 'GIC', 'ASN', 'ACJ', 'BJM'];
+function mOrg() { try { var o = rsOrgState(); return !!(o && M_ORG.indexOf(o.org) >= 0); } catch (e) { return false; } }
+window.mlMetroNo = function (v) { v = String(v || '').replace(/\s/g, '').toUpperCase(); return /^[KS]\d{2,5}$/.test(v) || (mOrg() && /^\d{2,5}$/.test(v)); };   /* K번호는 어느 사업소든, 숫자만이면 전동차 사업소만 */
+window.mlMetroOrg = mOrg;
+function hint(d) { return d.length === 4 && d[0] !== '0' ? ({ 2: [1067], 3: [1003], 4: [1004, 1075], 5: [1063], 6: [1075], 7: [1081, 1093], 8: [1067] }[d[0]] || [1001]) : [1001]; }
+function fMatch() {
+var o = [], n = Date.now(), d = F.d.replace(/^0+/, '');
+Object.keys(LN).forEach(function (l) { var b = MT.rows[l]; if (!b || n - b.at > 150000) return; b.r.forEach(function (r) {
+if (String(r.no).replace(/^0+/, '') !== d) return; var t = Date.parse(String(r.at || '').replace(' ', 'T') + '+09:00'); if (t && n - t > 15 * 60000) return;
+if (!o.some(function (x) { return x.l === l; })) o.push({ l: l, r: r });
+}); });
+return o;
+}
+function fPull() {
+if (!F || !open() || document.hidden || F.busy || F.done) return; var n = Date.now(); if (F.at && n - F.at < 30000) return;
+var me = F, q = F.m.length ? [F.m.map(function (x) { return +x.l; })] : [hint(F.d)], rest = Object.keys(LN).map(Number).filter(function (l) { return q[0].indexOf(l) < 0; });
+if (!F.m.length) while (rest.length) q.push(rest.splice(0, 6));
+F.busy = true; F.at = n;
+(function go() {
+var ids = q.shift();
+dstRequest({ positions: ids }, function (d) {
+if (F !== me) return; var t = Date.now(), ok = d && d.success && d.positions;
+if (ok) ids.forEach(function (l) { var r = d.positions[l] || []; if (r.length) { MT.rows[l] = { at: t, r: r }; me.any = true; } }); else me.err = (d && d.message) || '연결하지 못했어요.';
+var m = fMatch(); if (!m.length && q.length) { draw(); return go(); }
+me.busy = false; if (m.length) me.err = ''; else me.done = true; me.m = m; draw();
+});
+})();
+}
+function fBuild() {   /* 지도에 찍을 자리와 다음 역 */
+var own = []; try { build(); own = S.list.filter(function (o) { return /^[A-Z]|^2/.test(o.no) && dig(o.no).replace(/^0+/, '') === F.d.replace(/^0+/, ''); }); } catch (e) {}
+F.crew = own.length ? own[0].crew : []; S.cancel = [];
+S.list = F.m.map(function (x) {
+var l = 'm' + x.l, N = net(l), st = sn(x.r.st), tm = sn(x.r.tm || ''), p = N.G[st] && N.G[tm] && st !== tm ? path(st, tm, l) : null, nx = p ? p.n[1] : '', nb = Object.keys(N.G[st] || {}).filter(function (z) { return z !== nx; }), pv = (p || st === tm) && nb.length === 1 ? nb[0] : '';
+var A = N.L[st] || ll(st), mid = function (a, b, f) { return a && b ? [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f] : (a || b); }, s = x.r.s, o = { no: F.no, me: false, real: true, crew: [], g: { f: st, to: tm || st }, l: x.l, r: x.r, st: st, tm: tm, nx: p ? p.n.slice(1) : [] };
+o.pos = s === 2 && nx ? mid(A, N.L[nx], .4) : s === 3 && pv ? mid(N.L[pv], A, .4) : s === 0 && pv ? mid(N.L[pv], A, .85) : A;
+o.txt = s === 0 ? st + '역 들어오는 중' : s === 2 ? (nx ? st + ' → ' + nx + ' 사이' : st + '역 출발') : s === 3 ? (pv ? pv + ' → ' + st + ' 사이' : st + '역으로 가는 중') : st + '역 도착';
+return o;
+});
+}
+function fHtml() {
+var L = S.list, h = '';
+if (!L.length) {
+if (F.busy || !F.done) return '<div class="ml-e">' + esc(F.no) + '열차를 찾는 중…</div>';
+h = '<div class="ml-e">' + (F.any ? '지금 운행 중인 전동열차 중에<br>' + esc(F.no) + '열차가 없어요' : '전철 실시간 자료를 받지 못했어요') + '<div class="ml-n">' + (F.any ? '아직 출발 전이거나 운행이 끝났을 수 있어요. 번호도 한 번 더 확인해 주세요.' : esc(F.err || '잠시 뒤 새로고침을 눌러 주세요.')) + '</div></div>';
+if (F.src === 'tq' && /^\d+$/.test(F.raw)) h += '<button type="button" class="ml-alt" data-alt="1">기관차 · 화물열차에서 찾기</button>';
+return h;
+}
+h = L.map(function (o) {
+var r = o.r, dl = r.dl == null ? '' : +r.dl > 0 ? ' · ' + (+r.dl) + '분 지연' : ' · 정시', hm0 = /(\d{2}:\d{2}):\d{2}$/.exec(String(r.at || ''));
+return '<div class="ml-c f"><span class="h"><b>' + esc(o.no) + '</b><i>' + esc(LN[o.l] + (r.ex ? ' 급행' : '')) + '</i><em>' + esc(o.tm ? o.tm + '행' : '') + (r.lt ? ' · 막차' : '') + '</em></span><span class="pl">' + esc(o.txt) + '</span><span class="t" style="text-align:left">실제 위치' + esc(dl) + (hm0 ? ' · ' + hm0[1] + ' 기준' : '') + '</span>'
++ (o.nx.length ? '<span class="nx"><small>다음 역 · ' + esc(o.tm) + '까지 ' + o.nx.length + '개 역</small>' + esc(o.nx.slice(0, 5).join(' → ') + (o.nx.length > 5 ? ' …' : '')) + '</span>' : '')
++ F.crew.map(function (c) { return '<span class="w">' + esc(c.nm.join(' · ') || '이름 없음') + (c.ride ? ' (편승)' : '') + '<small>다이아 ' + esc(c.dia) + ' · ' + esc(c.seg) + '</small></span>'; }).join('') + '</div>';
+}).join('');
+return h + '<div class="ml-n">서울시 실시간 열차 위치예요. 30초마다 다시 확인해요.' + (F.crew.length ? '' : ' 승무원은 우리 사업소 열차이고 근무표를 받아 둔 경우에만 보여요.') + '</div>';
+}
+function fGo(v, src) {
+v = String(v || '').replace(/\s/g, '').toUpperCase(); var d = dig(v); if (!/^\d{2,5}$/.test(d)) { showToast('열차번호를 숫자로 넣어 주세요. (예: K5012)'); return; }
+F = { raw: v, d: d, no: (/^2\d{3}$/.test(d) ? '' : 'K') + (d.replace(/^0+/, '') || d), src: src, m: [], crew: [], at: 0 }; S.sel = ''; box._user = false; P().querySelector('.ml-find input').value = v; draw(); fPull(); draw();
+}
+window.openMetroFind = function (v) { openMateLoc(v); };
+window.mlBack = function () {
+if (!F) return closeMateLoc(); var src = F.src; F = null;
+if (src === 'tq') { closeMateLoc(); try { openTrainQuery(); } catch (e) {} } else { box._user = false; P().querySelector('.ml-find input').value = ''; draw(); tick(); }
+};
 function zn(x) { return passStNm(String(x || '').replace(/^\d+(?=[가-힣])/, '')); }   /* 물류정보의 '1양정' → 양정 */
 function isF(no) { return /^[3567]\d{3}$/.test(no); }   /* 서버가 물류정보에서 찾는 번호 */
 function trainDay(q, g) { return g.a >= 1440 ? snapShiftKey(q.D, 1) : q.D; }
@@ -40459,6 +40534,8 @@ else if (z0 && !/종료/.test(z0)) { var h = z0.split(/[^가-힣0-9]+/).map(zn).
 /* ---------- 그리기 ---------- */
 function draw() {
 if (!open()) return;
+P().classList.toggle('fd', !!F); P().querySelector('.ml-top b').textContent = F ? '전동열차 위치' : '실시간 동료위치'; P().querySelector('.ml-find').hidden = !(F || mOrg());
+if (F) { try { fBuild(); } catch (e) { console.warn('[ml]', e); S.list = []; } var fe = P().querySelector('.ml-bot'), fh = fHtml(); if (fe.__h !== fh) { fe.innerHTML = fh; fe.__h = fh; } render(); return; }
 try { build(); } catch (e) { console.warn('[ml]', e); }
 var L = S.list, el = P().querySelector('.ml-bot'), h, on = L.filter(function (o) { return o.no === S.sel; })[0]; if (!on) S.sel = '';
 var link = typeof crewLinked === 'function' && crewLinked();
@@ -40530,7 +40607,7 @@ function blocked() { var m = xrGet('meta', {}); return m.fail && m.pwSig === xrS
 function xrWait() { return xrBusy || cbBusy || (typeof cbLoginBusy !== 'undefined' && cbLoginBusy) || cbfBusy || matesXrBusy || (typeof xsWeekBusy !== 'undefined' && xsWeekBusy) || (typeof xsPrevBusy !== 'undefined' && xsPrevBusy) || (typeof xrDiaQueueBusy !== 'undefined' && xrDiaQueueBusy); }
 function fail(err) { errAt = Date.now(); if (err && err.code === 'LOGIN_FAILED') { var mm = xrGet('meta', {}); mm.fail = true; mm.pwSig = xrSig(getCrewPw()); xrPut('meta', mm); } S.note = (err && err.message) || 'XROIS에서 가져오지 못했어요.'; }
 function pull() {
-if (!open() || document.hidden || fetching || typeof crewLinked !== 'function' || !crewLinked()) return;
+if (F || !open() || document.hidden || fetching || typeof crewLinked !== 'function' || !crewLinked()) return;
 if (blocked()) { S.note = 'XROIS 로그인 실패 상태예요. 마이페이지 › CREW 연동에서 비밀번호를 다시 저장해 주세요.'; S.busy = ''; return; }
 if (Date.now() - errAt < 5 * 60000) { S.busy = ''; return; }
 var td = today(), n = Date.now(), need = [snapShiftKey(td, -1), td].filter(function (D) { var r = boardRows(D); return !(r && (D < td || n - r.at < XR_EVERY)) && !(asked[D] && n - asked[D] < XR_EVERY); });
@@ -40569,29 +40646,33 @@ fetch(SUPABASE_URL + '/functions/v1/' + PASS_FN, { method: 'POST', headers: h, c
 l.forEach(function (k) { var x = ((j && j.results) || []).filter(function (z) { return String(z.train) === q[k] && String(z.date) === k.split('|')[0].replace(/-/g, ''); })[0]; if (x && x.source === 'logis') { x.at = Date.now(); S.fr[k] = x; } else if (S.fr[k] && Date.now() - S.fr[k].at > 600000) delete S.fr[k]; });
 }).catch(function () { l.forEach(function (k) { S.frT[k] = Date.now() - 150000; }); }).then(function () { if (t) clearTimeout(t); frBusy = false; draw(); });   /* 연결이 안 되면 30초 뒤 다시 */
 }
-function tick() { if (!open()) { clearInterval(tm); tm = 0; return; } if (document.hidden) return; draw(); freight(); metro(); if (!fetching) pull(); }
+function tick() { if (!open()) { clearInterval(tm); tm = 0; return; } if (document.hidden) return; if (F) { draw(); fPull(); return; } draw(); freight(); metro(); if (!fetching) pull(); }
 window.__mlNet = function () { graph(); return { net: net, LINES: LINES, KTX: KTX, METRO: METRO, path: path, kindOf: kindOf }; };   /* 점검용 */
-window.openMateLoc = function () {
+window.openMateLoc = function (fv) {   /* fv: 열차번호로 찾기(열차운행정보에서) */
 if (!getCurrentUser() || !(getCurrentUser() || {}).token) { alert('로그인 후 이용할 수 있습니다.'); return; }
 var p = P();
 if (!p) {
 p = document.createElement('div'); p.id = 'ml-panel';
-p.innerHTML = '<div class="ml-top"><button type="button" class="ml-back" aria-label="뒤로" onclick="closeMateLoc()">‹</button><b>실시간 동료위치</b><button type="button" class="ml-re">새로고침</button></div><div class="ml-map pp-map"></div><div class="ml-warn" role="status" hidden><span></span><button type="button" onclick="closeMateLoc();openCrewSetting()">다시 연동</button></div><div class="ml-bot"></div>';
+p.innerHTML = '<div class="ml-top"><button type="button" class="ml-back" aria-label="뒤로" onclick="mlBack()">‹</button><b>실시간 동료위치</b><button type="button" class="ml-re">새로고침</button></div><form class="ml-find" hidden><input type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="8" aria-label="전동열차 번호" placeholder="열차번호로 위치 찾기 (예: K5012)"><button type="submit">찾기</button></form><div class="ml-map pp-map"></div><div class="ml-warn" role="status" hidden><span></span><button type="button" onclick="closeMateLoc();openCrewSetting()">다시 연동</button></div><div class="ml-bot"></div>';
 document.body.appendChild(p); box = p.querySelector('.ml-map'); box._ml = 1; passMapBind(box);
 box.querySelector('.pm-home').textContent = '전체 보기'; box.querySelector('.pm-home').setAttribute('aria-label', '열차 전체 보기');
 var mk = document.createElement('div'); mk.className = 'ml-mk'; box.appendChild(mk);
 var dn = null; box.addEventListener('pointerdown', function (e) { dn = e.target.closest('button') ? null : [e.clientX, e.clientY]; });
 box.addEventListener('pointerup', function (e) { if (dn && S.sel && Math.abs(e.clientX - dn[0]) + Math.abs(e.clientY - dn[1]) < 8) pick(S.sel); dn = null; });
 p.addEventListener('click', function (e) { var b = e.target.closest('[data-n]'); if (b) pick(b.getAttribute('data-n')); });
-p.querySelector('.ml-re').onclick = function () { reqN = 0; S.off = {}; errAt = 0; if (Date.now() - S.frAt > 30000) { S.frAt = 0; S.frT = {}; } if (Date.now() - MT.at > 15000) { MT.at = 0; MT.off = 0; } tick(); showToast('다시 확인하고 있어요.'); };
+p.querySelector('.ml-find').onsubmit = function (e) { e.preventDefault(); var i = this.querySelector('input'); i.blur(); fGo(i.value, F ? F.src : 'list'); };
+p.querySelector('.ml-bot').addEventListener('click', function (e) { if (!e.target.closest('[data-alt]') || !F) return; var v = F.raw; F = null; closeMateLoc(); if (window.tqFindOld) window.tqFindOld(v); });
+p.querySelector('.ml-re').onclick = function () { if (F) { F.done = false; F.err = ''; if (Date.now() - F.at > 10000) F.at = 0; draw(); fPull(); showToast('다시 확인하고 있어요.'); return; } reqN = 0; S.off = {}; errAt = 0; if (Date.now() - S.frAt > 30000) { S.frAt = 0; S.frT = {}; } if (Date.now() - MT.at > 15000) { MT.at = 0; MT.off = 0; } tick(); showToast('다시 확인하고 있어요.'); };
 window.addEventListener('resize', function () { if (open()) render(); });
 }
-p.classList.add('active'); box._user = false; S.sel = ''; S.off = {}; S.note = ''; reqN = 0; RT = null;
+F = null; p.classList.add('active'); box._user = false; S.sel = ''; S.off = {}; S.note = ''; reqN = 0; RT = null;
+if (fv) { fGo(fv, 'tq'); if (!tm) tm = setInterval(tick, 10000); return; }
+p.querySelector('.ml-find input').value = '';
 draw(); pull(); draw(); freight(); metro(); if (!tm) tm = setInterval(tick, 10000);
 };
-window.closeMateLoc = function () { var p = P(); if (p) p.classList.remove('active'); clearInterval(tm); tm = 0; };
+window.closeMateLoc = function () { var p = P(); if (p) p.classList.remove('active'); F = null; clearInterval(tm); tm = 0; };
 document.addEventListener('visibilitychange', function () { if (!document.hidden && open()) tick(); });
-try { var oB = closeTopOverlayForBack; closeTopOverlayForBack = function () { if (oB.apply(this, arguments)) return true; if (open()) { if (S.sel) pick(S.sel); else closeMateLoc(); return true; } return false; }; } catch (e) {}
+try { var oB = closeTopOverlayForBack; closeTopOverlayForBack = function () { if (open() && F) { mlBack(); return true; } if (oB.apply(this, arguments)) return true; if (open()) { if (S.sel) pick(S.sel); else closeMateLoc(); return true; } return false; }; } catch (e) {}
 })();
 </script>
 <style id="tq-crew-css">/* TQ-CREW-001: 열차운행정보 › 승무원 줄 */
@@ -40766,6 +40847,17 @@ if (/^\d{4}-\d{2}-\d{2}$/.test(d) && /^(?=.*\d)[A-Z0-9-]{1,8}$/.test(n)) add(n);
 return oI.apply(this, arguments);
 };
 var oP = passDraw;
+/* TQ-METRO-001: 전동열차 번호는 서울시 실시간 위치로 (tqFindOld = 예전 조회) */
+var oM = trainQueryInput;
+window.tqFindOld = function (v) { $('tq-in').value = v; oM(); };
+trainQueryInput = function () {
+var n = String($('tq-in').value || '').replace(/\s/g, '').toUpperCase();
+if (!window.mlMetroNo || !window.mlMetroNo(n)) return oM.apply(this, arguments);
+if (String($('tq-day').value || '') !== trainQueryToday()) { $('tq-msg').textContent = '전동열차 위치는 오늘 운행 중인 열차만 볼 수 있어요. 날짜를 오늘로 바꿔 주세요.'; return; }
+$('tq-msg').textContent = ''; add(n); try { $('tq-in').blur(); } catch (e) {} openMetroFind(n);
+};
+var oE = openTrainQuery;
+openTrainQuery = function () { var v = oE.apply(this, arguments); try { $('tq-in').placeholder = window.mlMetroOrg && window.mlMetroOrg() ? '예: K5012' : '예: 3224'; } catch (e) {} return v; };
 passDraw = function () { var was = panel.classList.contains('ppf-empty'), v = oP.apply(this, arguments); if (was && !panel.classList.contains('ppf-empty')) try { tqDayRender(); } catch (e) {} return v; };
 })();
 </script>
