@@ -40479,7 +40479,8 @@ function pts() { return S.list.filter(function (o) { return o.pos; }); }
 function home() {
 var W = box.clientWidth || 360, H = box.clientHeight || 300, q = pts().map(function (o) { return o.pos; }); if (!q.length) q = [[37.55, 126.95], [37.1, 128.25]];
 var xs = q.map(function (a) { return pwx(a[1]); }), ys = q.map(function (a) { return pwy(a[0]); }), x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
-return { z: Math.max(6, Math.min(11, Math.log2(Math.min((W - 110) / Math.max(x1 - x0, 1e-6), (H - 110) / Math.max(y1 - y0, 1e-6))))), x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+var z = Math.max(6, Math.min(11, Math.log2(Math.min((W - 110) / Math.max(x1 - x0, 1e-6), Math.max(60, H - 150) / Math.max(y1 - y0, 1e-6)))));
+return { z: z, x: (x0 + x1) / 2, y: (y0 + y1) / 2 - 32 / Math.pow(2, z) };   /* 위쪽 버튼 밑에 번호표가 숨지 않게 조금 아래로 */
 }
 function render() {
 if (!box) return; if (!box._user || !box._v) box._v = home();
@@ -40491,8 +40492,8 @@ if (B.u) {
 var tz = Math.max(3, Math.min(B.max, Math.round(v.z + Math.log2(Math.min(2, window.devicePixelRatio || 1))))), k2 = Math.pow(2, v.z - tz), T = 256 * k2, n2 = Math.pow(2, tz), ox = W / 2 - v.x * sc, oy = H / 2 - v.y * sc;
 for (var tx = Math.floor(-ox / T); tx <= Math.floor((W - ox) / T); tx++) for (var ty = Math.floor(-oy / T); ty <= Math.floor((H - oy) / T); ty++) {
 if (ty < 0 || ty >= n2) continue; var k = tz + '/' + tx + '/' + ty, im = box._tiles[k];
-if (!im) { im = document.createElement('img'); im.alt = ''; im.draggable = false; im.onerror = function () { this.style.visibility = 'hidden'; }; im.src = B.u.replace('{z}', tz).replace('{y}', ty).replace('{x}', (tx % n2 + n2) % n2); box._tiles[k] = im; tl.appendChild(im); }
-im.style.cssText = 'left:' + (tx * T + ox).toFixed(1) + 'px;top:' + (ty * T + oy).toFixed(1) + 'px;width:' + (T + .6).toFixed(1) + 'px;height:' + (T + .6).toFixed(1) + 'px'; used[k] = 1;
+if (!im) { im = document.createElement('img'); im.alt = ''; im.draggable = false; im.onerror = function () { this._bad = 1; this.style.visibility = 'hidden'; }; im.src = B.u.replace('{z}', tz).replace('{y}', ty).replace('{x}', (tx % n2 + n2) % n2); box._tiles[k] = im; tl.appendChild(im); }
+im.style.cssText = 'left:' + (tx * T + ox).toFixed(1) + 'px;top:' + (ty * T + oy).toFixed(1) + 'px;width:' + (T + .6).toFixed(1) + 'px;height:' + (T + .6).toFixed(1) + 'px' + (im._bad ? ';visibility:hidden' : ''); used[k] = 1;   /* 못 받은 지도 조각은 다시 그려도 숨김 */
 }
 }
 for (var u in box._tiles) if (!used[u]) { box._tiles[u].remove(); delete box._tiles[u]; }
