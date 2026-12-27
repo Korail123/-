@@ -16568,6 +16568,12 @@ trackTargetOffset: preview.targetOffset
 var PASS_DEFAULT_TRAINS = ['3224', '3226', '1208'];
 var passCfg = null, passSaveTimer = null;
 function passCfgKey() { return 'passCfg_' + (getCurrentUser().employeeId || ''); }
+/* PASS-KEEP-001 (신고 2026-12-27 "알림이 저절로 꺼짐"): 이 기기에서 직접 바꾼 것만 서버에 올리고, 그 밖에는 서버 설정을 따름.
+passDirty = 바꿨지만 아직 저장이 안 끝남 · passEditSeq = 답을 기다리는 사이 바꿨는지 확인 */
+var passEditSeq = 0, passSyncing = false;
+function passDirtyKey() { return 'passDirty_' + (getCurrentUser().employeeId || ''); }
+function passDirty() { try { return LS.getItem(passDirtyKey()) === '1'; } catch (e) { return false; } }
+function passFromSrv(sv, lc) { lc = lc || {}; return { trains: Array.isArray(sv.trains) ? sv.trains : (lc.trains || []), stations: sv.stations || [], lead: 0, soon: sv.soon !== false, pass: sv.pass !== false, off: Array.isArray(sv.off) ? sv.off : passOffList(lc), liveOn: sv.liveOn != null ? !!sv.liveOn : passLiveOn(lc) }; }
 function passCfgLocal() { try { return JSON.parse(LS.getItem(passCfgKey()) || 'null'); } catch (e) { return null; } }
 function passCfgDefault() { return { trains: [], stations: [], lead: 0, soon: false, pass: false, off: [], liveOn: true }; }   /* PASS-LIVE-DEF-001 (사용자 요청 2026-12-23): 처음 쓰는 사람은 실시간 위치 켬 · 진입 중 · 통과 끔 */
 function passOffList(c) { return c && Array.isArray(c.off) ? c.off : []; }
@@ -16613,10 +16619,11 @@ if (!$('pass-card') || !passAllowed()) return;
 passCfg = passCfgLocal() || passCfgDefault();
 passCfg.lead = 0;
 passRender();
-var u = getCurrentUser();
+if (passDirty()) return;   /* 방금 바꾼 것이 아직 저장 전이면 서버의 옛 값으로 덮지 않음 */
+var u = getCurrentUser(), sq = passEditSeq;
 api({ action: 'passcfg_get', employeeId: u.employeeId, token: u.token }, function (r) {
-if (r && r.success && r.cfg) { var lc = passCfgLocal() || {}; passCfg = { trains: Array.isArray(r.cfg.trains) ? r.cfg.trains : (passCfg.trains || []), stations: r.cfg.stations || [], lead: 0, soon: r.cfg.soon !== false, pass: r.cfg.pass !== false,
-off: Array.isArray(r.cfg.off) ? r.cfg.off : passOffList(lc), liveOn: r.cfg.liveOn != null ? !!r.cfg.liveOn : passLiveOn(lc) }; }
+if (sq !== passEditSeq || passDirty()) return;
+if (r && r.success && r.cfg) passCfg = passFromSrv(r.cfg, passCfgLocal());
 else if (r && r.success && !r.cfg && !passCfgLocal()) { passCfg = passCfgDefault(); passSaveSoon(); }
 try { LS.setItem(passCfgKey(), JSON.stringify(passCfg)); } catch (e) {}
 passRender();
@@ -16717,6 +16724,7 @@ if (!passCfg.soon && !passCfg.pass && !passCfg.liveOn) showToast('진입 중 · 
 passRender(); passSaveSoon();
 }
 function passSaveSoon() {
+passEditSeq++; try { LS.setItem(passDirtyKey(), '1'); if (passCfg) LS.setItem(passCfgKey(), JSON.stringify(passCfg)); } catch (e) {}
 if (passSaveTimer) clearTimeout(passSaveTimer);
 if ($('pass-saved')) $('pass-saved').textContent = '저장 중...';
 passSaveTimer = setTimeout(function () { passSaveNow(true); }, 700);
@@ -16725,11 +16733,11 @@ function passSaveNow(fromUi) {
 var c = passCfg || passCfgLocal();
 var u = getCurrentUser();
 if (!c || !u.token) return;
-var days = passSyncDays(c);
+var days = passSyncDays(c), sq = passEditSeq;
 api({ action: 'passcfg_save', employeeId: u.employeeId, token: u.token, trains: c.trains, stations: c.stations,
 lead: c.lead, soon: c.soon, pass: c.pass, off: passOffList(c), liveOn: passLiveOn(c), days: days }, function (r) {
 if (r && r.success) {
-try { LS.setItem(passCfgKey(), JSON.stringify(c)); LS.setItem('passSync_' + u.employeeId, JSON.stringify({ at: Date.now(), days: days })); } catch (e) {}
+try { if (sq === passEditSeq) { LS.setItem(passCfgKey(), JSON.stringify(c)); LS.removeItem('passDirty_' + u.employeeId); } LS.setItem('passSync_' + u.employeeId, JSON.stringify({ at: Date.now(), days: days })); } catch (e) {}
 if ($('pass-saved')) $('pass-saved').textContent = '저장됨';
 try { rsBgSync(); } catch (e) {}
 if (fromUi) {
@@ -16752,9 +16760,19 @@ var c = passCfgLocal();
 if (!c) return;
 var days = passSyncDays(c), old = null;
 try { old = JSON.parse(LS.getItem('passSync_' + getCurrentUser().employeeId) || 'null'); } catch (e) {}
-if (old && JSON.stringify(old.days) === JSON.stringify(days) && Date.now() - old.at < 6 * 3600000) return;
-passCfg = c;
+if (!passDirty() && old && JSON.stringify(old.days) === JSON.stringify(days) && Date.now() - old.at < 6 * 3600000) return;
+if (passDirty()) { passCfg = c; passSaveNow(false); return; }
+/* PASS-KEEP-001: 자동 확인은 열차 목록만 새로 올림. 켬 · 끔은 서버(마지막으로 직접 바꾼 값)를 먼저 받아 그대로 둠 */
+if (passSyncing) return; passSyncing = true; setTimeout(function () { passSyncing = false; }, 30000);
+var u = getCurrentUser(), sq = passEditSeq;
+api({ action: 'passcfg_get', employeeId: u.employeeId, token: u.token }, function (r) {
+passSyncing = false;
+if (!r || !r.success || sq !== passEditSeq || passDirty() || String((getCurrentUser() || {}).employeeId) !== String(u.employeeId)) return;
+passCfg = r.cfg ? passFromSrv(r.cfg, passCfgLocal()) : (passCfgLocal() || c);
+try { LS.setItem(passCfgKey(), JSON.stringify(passCfg)); } catch (e) {}
+try { qsRender(); } catch (e) {}
 passSaveNow(false);
+});
 }
 document.addEventListener('visibilitychange', function () {
 if (document.visibilityState === 'visible') setTimeout(function () { try { passAutoSync(); } catch (e) {} }, 3000);
@@ -36193,6 +36211,7 @@ if (typeof v !== 'string' && !known) return;   /* 보낸 기기가 모르는 키
 var b0 = base ? (base[hk] || '') : null, localChanged = b0 !== null && curH[hk] !== b0, srvChanged = b0 === null || srvH[hk] !== b0;
 if (!srvChanged || localChanged) return;   /* 이 기기에서 바꾼 건 이 기기 것이 최신 */
 if (DATA_PF.test(hk)) return;   /* 근무 · XROIS 자료는 자동으로 바꾸지 않음 (설정만 계정 것을 따라감 · 자료는 기존 백업/불러오기 그대로) */
+if (hk === 'u:passCfg_' && typeof v === 'string') { try { var pl = JSON.parse(LS.getItem(key) || 'null'), pr = JSON.parse(v); if (pl && pr) { pl.off = Array.isArray(pr.off) ? pr.off : (pl.off || []); v = JSON.stringify(pl); } } catch (e) {} }   /* PASS-KEEP-001: 통과알림의 켬 · 끔은 pass_cfg가 기준 → 여기서는 열차별 끔만 따라감 */
 var qz = /^g:rs_quiz_/.test(hk);   /* RAIL-QUIZ-004: 퀴즈 기록은 조용히 (앱 다시 열기 · 알림 없음) */
 try { var c = LS.getItem(key); if (typeof v === 'string') { if (c !== v) { LS.setItem(key, v); if (qz) qzN++; else n++; } } else if (c != null) { LS.removeItem(key); if (qz) qzN++; else n++; } } catch (e) {}
 }
