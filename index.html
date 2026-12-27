@@ -40290,7 +40290,8 @@ function open() { var p = P(); return !!p && p.classList.contains('active'); }
 function dig(t) { return String(t || '').toUpperCase().replace(/^[A-Z]+/, ''); }
 /* 전동열차는 화물(3 · 5 · 6 · 7천번대)과 번호가 겹쳐서 K를 떼지 않음. 전동 행로 안의 회송(F) 등도 그대로 */
 function noOf(t, mt) { t = String(t || '').toUpperCase().replace(/\s+/g, ''); return /^[KS]\d/.test(t) || (mt && /^[A-Z]+\d/.test(t)) ? t : dig(t); }
-function kindOf(no) { return /^[A-Z]/.test(no) || /^2\d{3}$/.test(no) ? 'm' : /^\d{2,3}$/.test(no) ? 'k' : 'g'; }
+/* 2천번대는 경춘선 안을 다닐 때만 ITX-청춘. 2600번대 교외선(의정부—대곡)은 일반열차 길로 */
+function kindOf(no, g) { return /^[A-Z]/.test(no) || (/^2\d{3}$/.test(no) && (!g || lineIds(g.f, g.to).indexOf(1067) >= 0)) ? 'm' : /^\d{2,3}$/.test(no) ? 'k' : 'g'; }
 function today() { var t = todayKST(); return getDateKey(t.y, t.m, t.d); }
 function nowM() { var d = new Date(Date.now() + 9 * 3600000); return d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60; }
 function hm(v) { var m = /^(\d{1,2}):(\d{2})/.exec(String(v || '')); return m ? +m[1] * 60 + +m[2] : null; }
@@ -40389,7 +40390,7 @@ var mt = rows.some(function (w) { return /운전/.test(w[0]) && /^[KS]\d/.test(w
 legs(q, rows).forEach(function (g) {
 var no = noOf(g.t, mt); if (!/^\d{2,5}$/.test(dig(no))) return;
 var lv = q.x >= g.a - 5 && q.x <= g.b + 90 ? live(no, g) : null, f = S.fr[trainDay(q, g) + '|' + no], late = lv ? Math.min(lv.dl || 0, 90) : f && f.state === 'ok' && +f.delay > 0 ? Math.min(+f.delay, 180) : 0, fr = isF(no);
-if (kindOf(no) === 'm' && /운전/.test(g.k) && q.x >= g.a - 5 && q.x <= g.b + 30) want(no, g);
+if (kindOf(no, g) === 'm' && /운전/.test(g.k) && q.x >= g.a - 5 && q.x <= g.b + 30) want(no, g);
 if (q.x >= g.a - 3 && q.x <= g.b + 90 && /운전/.test(g.k) && fr) { ask[trainDay(q, g) + '|' + no] = String(g.t).toUpperCase(); }
 if (q.x < g.a || (q.x > g.b + late && !(lv && q.x <= g.b + 30 && !lv.end))) return;
 var c = { nm: names(q), dia: String(q.r.dia), seg: g.f + ' ' + g.dep + ' → ' + g.to + ' ' + g.arr, me: cbMyDia(q.D) === xrNorm(q.r.dia) };
@@ -40408,7 +40409,7 @@ var ask = {};
 var WANT = {}, MT = { at: 0, busy: false, off: 0, rows: {} };
 function want(no, g) { (/^2/.test(no) ? [1067] : lineIds(g.f, g.to)).forEach(function (l) { WANT[l] = (WANT[l] || 0) + 1; }); }
 function live(no, g) {
-if (kindOf(no) !== 'm') return null; var d = dig(no).replace(/^0+/, ''), hit = null, now = Date.now();
+if (kindOf(no, g) !== 'm') return null; var d = dig(no).replace(/^0+/, ''), hit = null, now = Date.now();
 Object.keys(MT.rows).forEach(function (l) {
 var b = MT.rows[l]; if (hit || now - b.at > 150000) return;
 b.r.forEach(function (r) {
@@ -40435,7 +40436,7 @@ function zn(x) { return passStNm(String(x || '').replace(/^\d+(?=[가-힣])/, ''
 function isF(no) { return /^[3567]\d{3}$/.test(no); }   /* 서버가 물류정보에서 찾는 번호 */
 function trainDay(q, g) { return g.a >= 1440 ? snapShiftKey(q.D, 1) : q.D; }
 function place(o) {
-var g = o.g, p = path(g.f, g.to, o.lv ? 'm' + o.lv.l : kindOf(o.no)), f = (o.x - o.late - g.a) / Math.max(1, g.b - g.a); o.real = false; o.pos = null; o.f1 = Math.max(0, Math.min(1, f));
+var g = o.g, p = path(g.f, g.to, o.lv ? 'm' + o.lv.l : kindOf(o.no, g)), f = (o.x - o.late - g.a) / Math.max(1, g.b - g.a); o.real = false; o.pos = null; o.f1 = Math.max(0, Math.min(1, f));
 if (p) { var z = at(p, f); o.pos = z.ll; o.txt = z.a === z.b ? z.a + '역' : z.a + ' → ' + z.b + ' 사이'; }
 var z0 = o.f && o.f.state === 'ok' ? String(o.f.zone || '') : '', m = /^(.+?)-(.+?) 간 운행중/.exec(z0);
 o.wait = isF(o.no) && !o.f;
@@ -40501,7 +40502,7 @@ box.querySelector('.pm-bg').setAttribute('width', W); box.querySelector('.pm-bg'
 box.querySelector('.pm-bg').innerHTML = '<rect width="' + W + '" height="' + H + '" fill="' + B.c[1] + '"/><polygon points="' + pl(PASS_KR) + '" fill="#eef0f3"/>';
 graph();
 var g = LINES.map(function (l) { return '<polyline points="' + pl(l.split(' ').filter(function (n) { return LL[n]; }).map(function (n) { return LL[n]; })) + '" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.5" stroke-linejoin="round"/>'; }).join('');
-[['m', METRO.map(function (x) { return x[1]; })], ['k', KTX]].forEach(function (z) { if (!S.list.some(function (o) { return kindOf(o.no) === z[0]; })) return; var N = net(z[0]); g += z[1].map(function (l) { return '<polyline points="' + pl(l.split(' ').filter(function (n) { return N.L[n]; }).map(function (n) { return N.L[n]; })) + '" fill="none" stroke="#9fd0ff" stroke-opacity=".6" stroke-width="2" stroke-linejoin="round"/>'; }).join(''); });   /* 전철 · KTX 노선은 그런 열차가 있을 때만 */
+[['m', METRO.map(function (x) { return x[1]; })], ['k', KTX]].forEach(function (z) { if (!S.list.some(function (o) { return kindOf(o.no, o.g) === z[0]; })) return; var N = net(z[0]); g += z[1].map(function (l) { return '<polyline points="' + pl(l.split(' ').filter(function (n) { return N.L[n]; }).map(function (n) { return N.L[n]; })) + '" fill="none" stroke="#9fd0ff" stroke-opacity=".6" stroke-width="2" stroke-linejoin="round"/>'; }).join(''); });   /* 전철 · KTX 노선은 그런 열차가 있을 때만 */
 var busy = [], html = [];
 pts().forEach(function (o) {
 var p = Q(o.pos); if (p[0] < -40 || p[0] > W + 40 || p[1] < -40 || p[1] > H + 40) return;
@@ -40565,7 +40566,7 @@ l.forEach(function (k) { var x = ((j && j.results) || []).filter(function (z) { 
 }).catch(function () { l.forEach(function (k) { S.frT[k] = Date.now() - 150000; }); }).then(function () { if (t) clearTimeout(t); frBusy = false; draw(); });   /* 연결이 안 되면 30초 뒤 다시 */
 }
 function tick() { if (!open()) { clearInterval(tm); tm = 0; return; } if (document.hidden) return; draw(); freight(); metro(); if (!fetching) pull(); }
-window.__mlNet = function () { graph(); return { net: net, LINES: LINES, KTX: KTX, METRO: METRO, path: path }; };   /* 점검용 */
+window.__mlNet = function () { graph(); return { net: net, LINES: LINES, KTX: KTX, METRO: METRO, path: path, kindOf: kindOf }; };   /* 점검용 */
 window.openMateLoc = function () {
 if (!getCurrentUser() || !(getCurrentUser() || {}).token) { alert('로그인 후 이용할 수 있습니다.'); return; }
 var p = P();
