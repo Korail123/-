@@ -40221,12 +40221,12 @@ html.ui-dark #ml-panel .ml-top button,html.wbg-on.wbg-night #ml-panel .ml-top bu
    · 위치: 화물열차 = 물류정보(logis) 실제 구간(서버가 3분 동안 저장), 그 밖의 열차 = 행로표 시각으로 계산한 예상 위치
    · 행로표는 이 폰에 있는 것을 먼저 쓰고, 없는 것만 XROIS에서 한 번에 6개씩 받아 10일 보관 */
 (function () {
-var LINES = ['서울 용산 옥수 청량리 망우 구리 도농 덕소 팔당 운길산 양수 신원 국수 아신 양평 용문 지평 석불 매곡 양동 삼산 서원주 원주 봉양 제천조차장 제천 단양 풍기 영주 안동 의성 영천 경주',
+var LINES = ['문산 파주 금촌 금릉 운정 야당 탄현 일산 풍산 백마 곡산 대곡 능곡 행신 강매 화전 수색 디지털시티 가좌 신촌 서울 용산 이촌 서빙고 한남 옥수 응봉 왕십리 청량리 회기 중랑 상봉 망우 양원 구리 도농 양정 덕소 도심 팔당 운길산 양수 신원 국수 아신 오빈 양평 원덕 용문 지평 석불 일신 매곡 양동 삼산 서원주 원주 운학 봉양 제천조차장 제천 고명 삼곡 도담 단양 풍기 영주 안동 의성 영천 경주',   /* MATE-LOC-002: 물류정보가 쓰는 작은 역까지 */
 '서원주 만종 횡성 둔내 평창 진부 강릉', '망우 갈매 퇴계원 사릉 평내호평 마석 대성리 청평 가평 굴봉산 강촌 김유정 남춘천 춘천',
-'청량리 광운대 창동 도봉산 의정부 양주 덕정 지행 동두천중앙 동두천 소요산 전곡 연천', '망우 광운대', '의정부 송추 장흥 일영 원릉 대곡 능곡 행신 수색 신촌 서울',
-'용산 노량진 영등포 구로 안양 군포 의왕 수원 병점 오산 평택 성환 천안 전의 조치원 신탄진 대전조차장 대전', '제천 쌍룡 영월 예미 민둥산 사북 태백 동백산 도계 동해',
+'청량리 광운대 창동 도봉산 의정부 양주 덕정 지행 동두천중앙 동두천 소요산 전곡 연천', '망우 광운대', '의정부 송추 장흥 일영 원릉 대곡',
+'용산 노량진 영등포 구로 안양 군포 의왕 수원 병점 오산 평택 성환 천안 전의 조치원 신탄진 대전조차장 대전', '제천 입석리 쌍룡 연당 청령포 영월 탄부 연하 석항 예미 조동 자미원 민둥산 사북 고한 추전 태백 문곡 동백산 솔안 도계 고사리 하고사리 마차리 신기 상정 미로 도경리 동해',
 '영주 봉화 춘양 철암 동백산', '봉양 충주 음성 증평 청주 오송 조치원', '의왕 오봉'];
-var G = null, LL = {}, KEY = 'rs_ml_rt', RT = null, box, S = { list: [], sel: '', fr: {}, frAt: 0, note: '', busy: '', off: {} }, asked = {}, tm = 0, fetching = false, frBusy = false, errAt = 0, reqN = 0;
+var G = null, LL = {}, KEY = 'rs_ml_rt', RT = null, box, S = { list: [], sel: '', fr: {}, frT: {}, frAt: 0, note: '', busy: '', off: {} }, asked = {}, tm = 0, fetching = false, frBusy = false, errAt = 0, reqN = 0;
 function P() { return document.getElementById('ml-panel'); }
 function open() { var p = P(); return !!p && p.classList.contains('active'); }
 function dig(t) { return String(t || '').toUpperCase().replace(/^[A-Z]+/, ''); }
@@ -40237,7 +40237,12 @@ function graph() {
 if (G) return; G = {};
 LINES.forEach(function (l) {
 var n = l.split(' '), r = passResolveLL(n.map(function (x) { return { name: x }; })), prev = -1;
-n.forEach(function (x, i) { if (!LL[x] && r[i]) LL[x] = r[i]; if (!LL[x]) return; if (prev >= 0) { var a = n[prev], d = passKm(LL[a], LL[x]); (G[a] = G[a] || {})[x] = d; (G[x] = G[x] || {})[a] = d; } prev = i; });
+n.forEach(function (x, i) { if (!LL[x] && r[i]) LL[x] = r[i]; });
+n.forEach(function (x, i) {   /* 좌표를 모르는 작은 역: 앞뒤 역 사이에 고르게 */
+if (LL[x]) return; var a = i - 1, b = i + 1; while (a >= 0 && !LL[n[a]]) a--; while (b < n.length && !LL[n[b]]) b++; if (a < 0 || b >= n.length) return;
+var A = LL[n[a]], B = LL[n[b]], q = (i - a) / (b - a); LL[x] = [A[0] + (B[0] - A[0]) * q, A[1] + (B[1] - A[1]) * q];
+});
+n.forEach(function (x, i) { if (!LL[x]) return; if (prev >= 0) { var a = n[prev], d = passKm(LL[a], LL[x]); (G[a] = G[a] || {})[x] = d; (G[x] = G[x] || {})[a] = d; } prev = i; });
 });
 }
 function ll(n) { return LL[n] || passStLL(n); }
@@ -40309,7 +40314,7 @@ var rows = rowsFor(q.r, q.D); if (!rows) { miss.push(q); return; }
 legs(q, rows).forEach(function (g) {
 var no = dig(g.t); if (!/^\d{2,5}$/.test(no)) return;
 var f = S.fr[trainDay(q, g) + '|' + no], late = f && f.state === 'ok' && +f.delay > 0 ? Math.min(+f.delay, 180) : 0, fr = isF(no);
-if (q.x >= g.a - 3 && q.x <= g.b + 90 && /운전/.test(g.k) && fr) { ask[trainDay(q, g) + '|' + no] = 1; }
+if (q.x >= g.a - 3 && q.x <= g.b + 90 && /운전/.test(g.k) && fr) { ask[trainDay(q, g) + '|' + no] = String(g.t).toUpperCase(); }
 if (q.x < g.a || q.x > g.b + late) return;
 var c = { nm: names(q), dia: String(q.r.dia), seg: g.f + ' ' + g.dep + ' → ' + g.to + ' ' + g.arr, me: cbMyDia(q.D) === xrNorm(q.r.dia) };
 if (!/운전/.test(g.k)) { ride.push({ no: no, c: c }); return; }
@@ -40323,19 +40328,21 @@ L.forEach(place); S.cancel = off; S.miss = miss; S.duty = ds.length;
 S.list = L.sort(function (a, b) { return (b.me - a.me) || (+a.no - +b.no); });
 }
 var ask = {};
+function zn(x) { return passStNm(String(x || '').replace(/^\d+(?=[가-힣])/, '')); }   /* 물류정보의 '1양정' → 양정 */
 function isF(no) { return /^[3567]\d{3}$/.test(no); }   /* 서버가 물류정보에서 찾는 번호 */
 function trainDay(q, g) { return g.a >= 1440 ? snapShiftKey(q.D, 1) : q.D; }
 function place(o) {
 var g = o.g, p = path(g.f, g.to), f = (o.x - o.late - g.a) / Math.max(1, g.b - g.a); o.real = false; o.pos = null;
 if (p) { var z = at(p, f); o.pos = z.ll; o.txt = z.a === z.b ? z.a + '역' : z.a + ' → ' + z.b + ' 사이'; }
-var m = o.f && o.f.state === 'ok' && /^(.+?)-(.+?) 간 운행중/.exec(o.f.zone || '');
+var z0 = o.f && o.f.state === 'ok' ? String(o.f.zone || '') : '', m = /^(.+?)-(.+?) 간 운행중/.exec(z0);
+o.wait = isF(o.no) && !o.f;
 if (m) {
-var A = passStNm(m[1]), B = passStNm(m[2]), s = path(A, B); o.real = true; o.txt = m[1] + ' → ' + m[2] + ' 사이';
+var A = zn(m[1]), B = zn(m[2]), s = path(A, B); o.real = true; o.txt = A + ' → ' + B + ' 사이';
 var i = p ? p.n.indexOf(A) : -1, j = p ? p.n.indexOf(B) : -1;
 if (i >= 0 && j > i) { var T = p.cum[p.cum.length - 1] || 1; o.pos = at(p, Math.max(p.cum[i] / T, Math.min(p.cum[j] / T, f))).ll; }   /* 실제 구간 안에서만 시각으로 맞춤 */
-else if (s) o.pos = at(s, .5).ll; else if (ll(A) || ll(B)) o.pos = ll(A) || ll(B); else o.real = false;
-if (!o.real) o.txt += ' (지도는 예상)';
-} else if (o.f && /대기/.test(o.f.zone || '')) { var a0 = ll(passStNm(g.f)); if (a0) o.pos = a0; o.txt = g.f + '에서 출발 기다리는 중'; o.real = true; }
+else if (s) o.pos = at(s, .5).ll; else if (ll(A) || ll(B)) o.pos = ll(A) || ll(B); else o.txt += ' (지도 위치는 대략)';
+} else if (/대기/.test(z0)) { var a0 = ll(passStNm(g.f)); if (a0) o.pos = a0; o.txt = g.f + '에서 출발 기다리는 중'; o.real = true; }
+else if (z0 && !/종료/.test(z0)) { var h = z0.split(/[^가-힣0-9]+/).map(zn).filter(function (x) { return x && ll(x); })[0]; o.real = true; o.txt = z0; if (h) o.pos = ll(h); }
 }
 /* ---------- 그리기 ---------- */
 function draw() {
@@ -40348,7 +40355,7 @@ else {
 var rl = L.filter(function (o) { return o.real; }).length;
 h = '<div class="ml-sum">' + (L.length ? '지금 운행 ' + L.length + '대 · 실제 위치 ' + rl + ' · 예상 ' + (L.length - rl) : (S.busy ? '' : '지금 우리 사업소가 운전하는 열차가 없어요')) + (S.busy ? (L.length ? '<br>' : '') + esc(S.busy) : '') + (S.note ? '<br>' + esc(S.note) : '') + '</div>';
 h += (on ? [on] : L).map(function (o) {
-return '<button type="button" class="ml-c' + (o.no === S.sel ? ' on' : '') + '" data-n="' + esc(o.no) + '"><div class="h">' + esc(o.no) + '열차' + (o.me ? ' · 내 열차' : '') + '<em class="' + (o.real ? '' : 'est') + '">' + (o.real ? '실제 위치' : '예상 위치') + '</em></div><div class="p">' + esc(o.txt || '위치를 알 수 없어요') + (o.f && o.f.state === 'ok' && o.f.delay !== null && o.f.delay !== undefined ? ' · ' + (+o.f.delay > 0 ? esc(o.f.delay) + '분 지연' : '정시') : '') + '</div>'
+return '<button type="button" class="ml-c' + (o.no === S.sel ? ' on' : '') + '" data-n="' + esc(o.no) + '"><div class="h">' + esc(o.no) + '열차' + (o.me ? ' · 내 열차' : '') + '<em class="' + (o.real ? '' : 'est') + '">' + (o.real ? '실제 위치' : o.wait ? (frBusy ? '실제 위치 확인 중' : '예상 · 물류정보 없음') : '예상 위치') + '</em></div><div class="p">' + esc(o.txt || '위치를 알 수 없어요') + (o.f && o.f.state === 'ok' && o.f.delay !== null && o.f.delay !== undefined ? ' · ' + (+o.f.delay > 0 ? esc(o.f.delay) + '분 지연' : '정시') : '') + '</div>'
 + o.crew.map(function (c) { return '<div class="w">' + esc(c.nm.join(' · ') || '이름 없음') + (c.ride ? ' (편승)' : '') + '<small>다이아 ' + esc(c.dia) + ' · ' + esc(c.seg) + '</small></div>'; }).join('') + '</button>';
 }).join('');
 if (on) h += '<div class="ml-n">지도 빈 곳이나 이 칸을 누르면 전체 목록으로 돌아가요.</div>';
@@ -40434,16 +40441,16 @@ end();
 });
 }
 function freight() {   /* 물류정보: 지금 운전 중인 화물열차만 최대 10대, 3분에 한 번 */
-if (!open() || document.hidden || frBusy || Date.now() - S.frAt < 180000) return;
-var l = Object.keys(ask).slice(0, 10); ask = {}; if (!l.length) return;
+if (!open() || document.hidden || frBusy || Date.now() - S.frAt < 15000) return;
+var n0 = Date.now(), q = ask, l = Object.keys(q).filter(function (k) { return n0 - (S.frT[k] || 0) >= 180000; }).sort(function (a, b) { return (S.frT[a] || 0) - (S.frT[b] || 0); }).slice(0, 10); ask = {}; if (!l.length) return;   /* 열차마다 3분에 한 번 · 새로 나타난 열차는 바로 */
 var u = getCurrentUser() || {}; if (!u.employeeId || !u.token) return;
-frBusy = true; S.frAt = Date.now();
+frBusy = true; S.frAt = n0; l.forEach(function (k) { S.frT[k] = n0; });
 var h = { 'Content-Type': 'application/json', apikey: SUPABASE_KEY }; if (/^eyJ/.test(SUPABASE_KEY)) h.Authorization = 'Bearer ' + SUPABASE_KEY;
 var c = null, t = null; try { c = new AbortController(); t = setTimeout(function () { c.abort(); }, 25000); } catch (e) {}
-fetch(SUPABASE_URL + '/functions/v1/' + PASS_FN, { method: 'POST', headers: h, cache: 'no-store', signal: c ? c.signal : undefined, body: JSON.stringify({ employeeId: u.employeeId, token: u.token, items: l.map(function (k) { var p = k.split('|'); return { train: p[1], date: p[0].replace(/-/g, '') }; }) }) })
+fetch(SUPABASE_URL + '/functions/v1/' + PASS_FN, { method: 'POST', headers: h, cache: 'no-store', signal: c ? c.signal : undefined, body: JSON.stringify({ employeeId: u.employeeId, token: u.token, items: l.map(function (k) { return { train: q[k], date: k.split('|')[0].replace(/-/g, '') }; }) }) })
 .then(function (r) { return r.json(); }).then(function (j) {
-var o = {}; l.forEach(function (k) { var p = k.split('|'), x = ((j && j.results) || []).filter(function (z) { return String(z.train) === p[1] && String(z.date) === p[0].replace(/-/g, ''); })[0]; if (x && x.source === 'logis') o[k] = x; }); S.fr = o;
-}).catch(function () { S.fr = {}; }).then(function () { if (t) clearTimeout(t); frBusy = false; draw(); });
+l.forEach(function (k) { var x = ((j && j.results) || []).filter(function (z) { return String(z.train) === q[k] && String(z.date) === k.split('|')[0].replace(/-/g, ''); })[0]; if (x && x.source === 'logis') { x.at = Date.now(); S.fr[k] = x; } else if (S.fr[k] && Date.now() - S.fr[k].at > 600000) delete S.fr[k]; });
+}).catch(function () { l.forEach(function (k) { S.frT[k] = Date.now() - 150000; }); }).then(function () { if (t) clearTimeout(t); frBusy = false; draw(); });   /* 연결이 안 되면 30초 뒤 다시 */
 }
 function tick() { if (!open()) { clearInterval(tm); tm = 0; return; } if (document.hidden) return; draw(); freight(); if (!fetching) pull(); }
 window.openMateLoc = function () {
@@ -40458,7 +40465,7 @@ var mk = document.createElement('div'); mk.className = 'ml-mk'; box.appendChild(
 var dn = null; box.addEventListener('pointerdown', function (e) { dn = e.target.closest('button') ? null : [e.clientX, e.clientY]; });
 box.addEventListener('pointerup', function (e) { if (dn && S.sel && Math.abs(e.clientX - dn[0]) + Math.abs(e.clientY - dn[1]) < 8) pick(S.sel); dn = null; });
 p.addEventListener('click', function (e) { var b = e.target.closest('[data-n]'); if (b) pick(b.getAttribute('data-n')); });
-p.querySelector('.ml-re').onclick = function () { reqN = 0; S.off = {}; errAt = 0; if (Date.now() - S.frAt > 30000) S.frAt = 0; tick(); showToast('다시 확인하고 있어요.'); };
+p.querySelector('.ml-re').onclick = function () { reqN = 0; S.off = {}; errAt = 0; if (Date.now() - S.frAt > 30000) { S.frAt = 0; S.frT = {}; } tick(); showToast('다시 확인하고 있어요.'); };
 window.addEventListener('resize', function () { if (open()) render(); });
 }
 p.classList.add('active'); box._user = false; S.sel = ''; S.off = {}; S.note = ''; reqN = 0; RT = null;
