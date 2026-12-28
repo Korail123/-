@@ -10991,6 +10991,19 @@ if (!groupXi && groupPlan && groupPlan.xr) groupXi = groupPlan.xr;
 if (!groupXi && !infoFromNight && diaNo && !(gMe && String(mem.employeeId) === String(gMe.employeeId))) { try { var gRos = rsGroupRosterRow(key, diaNo, mem.name); if (gRos) groupXi = gRos; } catch (e) {} }
 /* GROUP-ROS-TRAIN-001: 동료가 올린 자료에 열차번호가 비어 있으면(올린 뒤 대기 다이아에 열차가 정해진 경우), 이 폰이 받아 둔 승무근무표의 같은 사람 줄에서 열차번호만 채움 */
 try { if (groupXi && diaNo && !(gMe && String(mem.employeeId) === String(gMe.employeeId)) && !groupXi.t1 && !groupXi.t2 && !(groupXi.trains || []).length) { var gRt = rsGroupRosterRow(gRouteKey, diaNo, mem.name); if (gRt && gRt.trains.length) groupXi = Object.assign({}, groupXi, { t1: gRt.t1 || gRt.t2, t2: gRt.t1 ? gRt.t2 : '', trains: gRt.trains }); } } catch (e) {}
+/* GROUP-MATE-COVER-001: 동료의 그 날 실제 열차(XROIS)가 다이아의 원래 열차와 다르면, 이 폰이 아는 그 열차 구간으로 행로표를 그림(XROIS에 새로 묻지 않음). 구간을 모르면 평소 행로표라고 적음 */
+var gMateTr = [];
+try {
+if (groupXi && diaNo && !infoFromNight && !(gMe && String(mem.employeeId) === String(gMe.employeeId)) && !(groupPlan && groupPlan.rows && groupPlan.rows.length && !groupPlan.viaViewer)) {
+var gMt = rsTrainsMerge([], (groupXi.trains && groupXi.trains.length) ? groupXi.trains : [groupXi.t1, groupXi.t2]).filter(function (t) { return /\d/.test(t) && t.toUpperCase() !== 'K'; }), gMo = rsDiaOwnTrains(diaNo, gRouteKey);
+if (gMt.length && gMo.length && !gMt.every(function (t) { return gMo.some(function (o) { return rsTrainSame(o, t); }); })) {
+gMateTr = gMt;
+var gMr = [], gMok = gMo.length <= 2 || !gMt.some(function (t) { return gMo.some(function (o) { return rsTrainSame(o, t); }); });   /* 승무근무표는 첫 · 끝 열차만 주므로, 3개짜리 행로가 일부만 바뀐 날은 그리지 않음 */
+gMt.forEach(function (t) { var r = rsTrainRows(t, gRouteKey); if (!r.length) gMok = false; gMr = gMr.concat(r); });
+if (gMok) groupPlan = Object.assign({ dia: xrNorm(diaNo), type: '', start: '', end: '', basis: '' }, groupPlan || {}, { rows: gMr, trains: gMt, xrUser: true, viaViewer: false, day: true, mateCover: true, xr: (groupPlan && groupPlan.xr) || ((groupXi.start || groupXi.end) ? { start: groupXi.start || '', end: groupXi.end || '', date: gRouteKey } : null) });
+}
+}
+} catch (e) {}
 if (groupXi && !groupXi.est) {
 if (groupXi.start) start = groupXi.start;
 if (groupXi.end) end = groupXi.end;
@@ -11061,7 +11074,7 @@ if (!gMemXr && gDraw && url && !gOfficial && typeof rdCancelFetch === 'function'
 if (gMemXr && url && typeof rdDelayFetch === 'function') (function (u0, dk, d, rr, tmx, me) { rdDelayFetch(dk, rr, function () { var u1 = rdLiveUrl(dk, d, rr, tmx, me); Array.prototype.forEach.call(document.querySelectorAll('.pi-route img'), function (im) { if (im.getAttribute('src') === u0) im.setAttribute('src', u1); }); }); })(url, gRouteKey, diaNo, groupPlan.rows, gTm, !!crewIsMe);
 if (url) {
 html += '<div class="pi-route">' +
-'<div class="pi-route-cap">' + (gOfficial ? '행로표' : '예상 행로표') + '</div>' +
+'<div class="pi-route-cap">' + (gMateTr.length ? (groupPlan && groupPlan.mateCover ? '행로표 (그날 열차 ' + esc(gMateTr.join(' · ')) + ')' : '평소 행로표 (그날 열차는 ' + esc(gMateTr.join(' · ')) + ')') : gOfficial ? '행로표' : '예상 행로표') + '</div>' +
 '<img src="' + url + '"' + routeArAttr(url, diaNo) + ' alt="DIA ' + esc(diaNo) + ' 행로표" data-dia="' + esc(String(diaNo).toUpperCase()) + '" data-try="0" loading="eager" decoding="async" fetchpriority="high" ' +
 'onerror="diaImgFallback(this)">' +
 '<div class="pi-none" style="display:none">행로표 이미지가 없습니다.</div></div>';
