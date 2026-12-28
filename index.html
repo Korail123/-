@@ -25005,7 +25005,7 @@ return out;
 }
 /* ROUTE-UNCLASH-001: 그린 뒤 글씨 · 배지 · 도장 상자가 겹치면, 두 글씨 사이 높이에 빈 줄을 끼워 아래쪽을 모두 내림(그림이 세로로 길어짐). 겹침이 없으면 그대로.
    글씨 · 작은 상자 · 동그라미는 통째로 옮기고(상자 안 글씨는 상자와 한 묶음), 선은 늘림 */
-function rdUnclash(o) {
+function rdUnclash(o, only) {   /* only: true = 글씨 · 상자 자리만 돌려줌 · { y, d } = 그 높이 아래를 d만큼 내림 (NOW-POS-001) */
   var added = 0, tries = 0;
   var num = function (t, k) { var m = t.match(new RegExp('\\s' + k + '="(-?[\\d.]+)"')); return m ? +m[1] : null; };
   var tw = function (txt, fs) { var w = 0; for (var i = 0; i < txt.length; i++) { var c = txt.charCodeAt(i); w += (c >= 0x1100) ? fs * 1.0 : (txt[i] === ' ' ? fs * .3 : fs * .6); } return w; };
@@ -25067,6 +25067,8 @@ function rdUnclash(o) {
       o[i] = t;
     }
   };
+  if (only === true) return boxes();
+  if (only) { var bo = boxes(), ko = {}; bo.forEach(function (b) { if (ko[b.i] == null || b.k !== 't') ko[b.i] = b.key; }); bo.forEach(function (b) { if (b.lead != null) ko[b.i] = ko[b.lead]; }); shift(only.y, only.d, ko); return only.d; }
   while (tries++ < 12) {
     var bx = boxes(), keyOf = {}, hit = null;
     bx.forEach(function (b) { if (keyOf[b.i] == null || b.k !== 't') keyOf[b.i] = b.key; });
@@ -25112,7 +25114,27 @@ var rdLn = function (a, b, yy, dbl, c) { var f = function (q) { return '<line x1
 var rdStamp = function (x, yy, k, tm, sdS) { var c = '#f76707', ct = '#f76707';   /* MID-COLOR-001: 출무 = 주황 */ o.push('<rect x="' + (x - 8.6).toFixed(1) + '" y="' + (yy - 4.8).toFixed(1) + '" width="17.2" height="9.6" rx="4.8" fill="' + c + '" stroke="' + c + '" stroke-width="1"/>'); T(x, yy + 2.2, '출무', 'middle', ' font-size="6.2" fill="#fff" font-weight="900"'); T(x + sdS * 11.6, yy + 2.3, tm, sdS > 0 ? '' : 'end', ' font-size="7" fill="' + ct + '" font-weight="900"'); };   /* MID-UNIFY-001: 출 · 出 구분을 하기 전에는 알 수 없어 '출무' 하나로 통일 (검정 알약 모양) */   /* ROUTE-MIDTIME-001: 진한 빨강 */   /* ROUTE-DETAIL-002 ③: 출 = 동그라미, 出 = 네모 (검정) */
 var rdAllS = [];
 var rdMids = (opt.mids || []).map(function (q) { return { t: q.t, k: q.k === '出' ? '出' : '출', foot: !!q.foot, next: !!q.next, done: false }; });
-var rdDotN = 0, rdDot = function (x, yy, below, txt) { rdDotN = 1; o.push('<circle cx="' + x.toFixed(1) + '" cy="' + yy.toFixed(1) + '" r="6" fill="none" stroke="#e11d48" stroke-width="1" opacity=".45"/><circle cx="' + x.toFixed(1) + '" cy="' + yy.toFixed(1) + '" r="3.3" fill="#e11d48" stroke="#fff" stroke-width=".8"/>'); var rdNL = ' font-size="6.6" fill="#e11d48" font-weight="700" stroke="#fff" stroke-width="2" paint-order="stroke"'; if (below === 1) T(x, yy + 12, txt || ('지금 ' + opt.now), 'middle', rdNL); else T(x + (below > 0 ? 8 : -8), yy + 2.3, txt || ('지금 ' + opt.now), below > 0 ? '' : 'end', rdNL); };   /* ROUTE-DETAIL-002: 글자는 점 밑(대기 끝 가까이면 시각과 안 겹치게 옆으로) */
+/* NOW-POS-001: '지금' 점은 자리만 표시해 두고(보이지 않는 선), 겹침 풀기(rdUnclash)가 끝난 뒤에 찍음 — 옆 시각과 겹치면 점까지 함께 맨 아래로 밀리던 것.
+   up · dn = 점이 위아래로 비켜도 되는 거리(기다리는 중일 때만), 글씨는 below 자리부터 보고 겹치지 않는 쪽에 */
+var rdPt = null, rdDotN = 0, rdDot = function (x, yy, below, up, dn) { rdDotN = 1; rdPt = { x: x, below: below, up: up || 0, dn: dn || 0 }; o.push('<line data-now="1" x1="' + x.toFixed(1) + '" y1="' + yy.toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + yy.toFixed(1) + '" stroke="none"/>'); };
+var rdDotDraw = function () {
+if (!rdPt) return;
+var at = -1; o.forEach(function (t, i) { if (t.indexOf('<line data-now') === 0) at = i; }); if (at < 0) return;
+var y0 = +o[at].match(/ y1="(-?[\d.]+)"/)[1], x = rdPt.x; o[at] = '';
+var bx = [], opened = 0;
+var hit = function (a, b, c, d) { var n = 0; bx.forEach(function (q) { var ix = Math.min(c, q.x1) - Math.max(a, q.x0), iy = Math.min(d, q.y1) - Math.max(b, q.y0); if (ix > 0 && iy > 0) n += ix * iy; }); return n; };
+var tx = '지금 ' + opt.now, w = 13.2 + 2 + String(opt.now).length * 3.96, b = rdPt.below, best = null;
+var spot = { 1: [x, 12, 'middle', x - w / 2], 2: [x + 8, 2.3, '', x + 8], '-2': [x - 8, 2.3, 'end', x - 8 - w], 0: [x, -8.5, 'middle', x - w / 2] };
+var look = function () { best = null; try { bx = rdUnclash(o, true); } catch (e) { bx = []; }
+[0, -3, 3, -6, 6, -9, 9, -12, 12].forEach(function (dy) {
+if (-dy > rdPt.up || dy > rdPt.dn) return; var yy = y0 + dy, dc = hit(x - 4, yy - 4, x + 4, yy + 4) * 2;
+[b, b === 1 ? 2 : -b, b === 1 ? -2 : 1, 0].forEach(function (k, n) { var q = spot[k], ty = yy + q[1], ov = dc + hit(q[3], ty - 6.2, q[3] + w, ty + 1.9) + (q[3] < 1 || q[3] + w > W - 1 ? 200 : 0), c = ov + Math.abs(dy) * .4 + n * .6; if (!best || c < best.c) best = { c: c, ov: ov, y: yy, q: q, ty: ty }; });
+}); };
+look();
+if (best.ov > .5) { try { opened = rdUnclash(o, { y: y0 + 4, d: 13 }); } catch (e) {} if (opened) { y += opened; if (rdPt.dn) rdPt.dn += opened; look(); } }   /* 빈자리가 없으면 점 아래로 한 줄 벌림 */
+o.push('<circle cx="' + x.toFixed(1) + '" cy="' + best.y.toFixed(1) + '" r="6" fill="none" stroke="#e11d48" stroke-width="1" opacity=".45"/><circle cx="' + x.toFixed(1) + '" cy="' + best.y.toFixed(1) + '" r="3.3" fill="#e11d48" stroke="#fff" stroke-width=".8"/>');
+T(best.q[0], best.ty, tx, best.q[2], ' font-size="6.6" fill="#e11d48" font-weight="700" stroke="#fff" stroke-width="2" paint-order="stroke"');
+};
 var W = 330, X0 = 62, X1 = 262, ex = rpEsc;
 var moves = rows.filter(rpIsMove);
 var st = [];
@@ -25248,6 +25270,7 @@ var stops = between.filter(function (q) { return ['준비', '정리', '편승준
 between.forEach(function (q) { if (stops.indexOf(q) < 0) foot.push(q.kind + ' ' + q.dep + '~' + q.arr); });
 var rdI1 = o.length; var gapM = rdSpan(r.arr, rows[next].dep);   /* (계산 먼저: 글자가 들어갈 자리만큼 세로를 늘림) */
 var need = Math.max(28, 12 + stops.length * 18);   /* ROUTE-DETAIL-002: 대기 글자 자리 빼기 */
+if (rdNow != null) { var nA = rdRel(rdArr), nB = rdRel(rows[next].dep); if (nA != null && nB != null) { if (nB < nA && nA - nB >= 180) nB += 1440; if (rdNow >= nA && rdNow < nB) need += 16; } }   /* NOW-POS-001: 여기서 기다리는 중이면 '지금' 글씨 들어갈 만큼 세로를 늘림 */
 var y2 = y + need;
 /* gapM 위 */   /* ROUTE-DETAIL-001 ①: 도착 → 다음 출발 사이 시간 */
 if (gapM != null && gapM > 0 && gapM < 720) { rdWait += gapM; }   /* ROUTE-DETAIL-002: 휴게 · 대기 글자는 그리지 않음(사용자 요청) */
@@ -25262,7 +25285,7 @@ var rdS = (function (g) { var out = [], mA = g.a, mB = g.b; if (mA == null || mB
  rdMids.forEach(function (md) { if (md.done) return; var mT = rdMin(md.t); if (mT == null || rdBase == null) return; if (md.next) mT += 1440; else if (mT < rdBase - 180) return; if (mT < mA || mT > mB) return; md.done = true; var fr = (mT - mA) / Math.max(1, mB - mA), sx = (g.xn === g.x || fr <= .5) ? g.x : g.xn; out.push({ md: md, sx: sx, sy: Math.max(g.y + 7, Math.min(g.y2 - 7, g.y + g.need * fr)), sd: side(sx) }); });
  return out; })({ a: rdRel(r.arr), b: rdRel(rows[next].dep), y: y, y2: y2, need: need, x: xs[stn], xn: xn });
 if (rdNow != null) { var gA = rdRel(rdArr), gB = rdRel(rows[next].dep); if (gA != null && gB != null && gB < gA && gA - gB < 180) gB = gA; if (gA != null && gB != null && gB < gA) gB += 1440;   /* ROUTE-LIVEPOS-001: 늦게 도착해 다음 출발 시각을 넘기면 대기 구간 없음 */ if (gB != null && rdNow >= gB) rdFade(rdI1); else if (gA != null && gB != null && rdNow >= gA && rdNow < gB) { var rdGy = y + need * (rdNow - gA) / Math.max(1, gB - gA); rpGrayVertical(xs[stn], y, (xn === xs[stn] ? rdGy : Math.min(rdGy, y + need / 2)), stops, y + 4);   /* ZIG-FIX-001: 지나온 회색 선이 입환 꺾은선을 덮어 삐뚤어 보이던 것 — 꺾인 자리는 건너뛰고 꺾은선도 회색으로 */ var rdNear = rdS.filter(function (q) { return q.sx === xs[stn] && Math.abs(q.sy - rdGy) < 12; }); rdNear.forEach(function (q) { q.sx += q.sd * 12; });   /* FB2-05: 도장은 바깥쪽으로 */
-rdDot(xs[stn], rdGy, (rdGy - y < 10) ? (xa < xb ? -2 : 2) : rdNear.length ? -2 * side(xs[stn]) : (y2 - rdGy < 16) ? (xs[rows[next].to] > xs[rows[next].from] ? 2 : -2) : 1); } }   /* ROUTE-DETAIL-001 ⑦ 대기 중 + 002 ② */
+rdDot(xs[stn], rdGy, (rdGy - y < 10) ? (xa < xb ? -2 : 2) : rdNear.length ? -2 * side(xs[stn]) : (y2 - rdGy < 16) ? (xs[rows[next].to] > xs[rows[next].from] ? 2 : -2) : 1, rdGy - y, y2 - rdGy); } }   /* ROUTE-DETAIL-001 ⑦ 대기 중 + 002 ② */
 rdAllS = rdAllS.concat(rdS);   /* ROUTE-DETAIL-002 ③: 도장은 맨 끝에 그림 (FB2-05 · FB3-05) */
 y = y2;
 } else {
@@ -25304,6 +25327,7 @@ if (moves.length) {   /* ROUTE-DETAIL-001 ③ 하루 합계 */
  T(10, y + 10.6, '하루 통계', '', ' font-size="6.8" font-weight="700" fill="#1b2a44"'); T(48, y + 10.6, sum, '', ' font-size="6.6" fill="#1b2a44"'); y += 20;
 }
 try { y += rdUnclash(o); } catch (e) {}   /* ROUTE-UNCLASH-001 */
+rdDotDraw();
 var head = st.map(function (s) { return '<text x="' + xs[s].toFixed(1) + '" y="30" font-size="9" font-weight="700" text-anchor="middle">' + ex(s) + '</text>'; }).join('');
 var fl = [], cur = '', wOf = function (t) { var w = 0; for (var i = 0; i < t.length; i++) w += /[가-힣]/.test(t[i]) ? 6.4 : 3.7; return w; };
 foot.forEach(function (f) { var nx = cur ? cur + ' · ' + f : f; if (wOf(nx) > 318 && cur) { fl.push(cur); cur = f; } else cur = nx; });
