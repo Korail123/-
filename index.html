@@ -26952,7 +26952,7 @@ function xrApplyDiaRes(dk, dia, r, quiet, opts) {
 dia = xrNorm(dia); r = r || {}; xsRowsSkipped = false;
 var wk = r.work || null, wkOk = !!(wk && wk.match);
 var crAll = Array.isArray(r.crew) ? r.crew.filter(function (x) { return xrNorm(x.dia) === dia; }) : [], crMk = (typeof crewMask === 'function') ? crewMask((getCurrentUser() || {}).name || '') : '';
-var cr = crAll.filter(function (x) { return crMk && (x.crew || []).indexOf(crMk) >= 0; })[0] || crAll[0] || null;   /* XR-NAME-001: 같은 다이아 줄이 여럿이면 내 이름(가린 이름)이 있는 줄 */
+var cr = (typeof xsMineOf === 'function') ? xsMineOf(r.crew, dia) : (crAll.filter(function (x) { return crMk && (x.crew || []).indexOf(crMk) >= 0; })[0] || crAll[0] || null);   /* XR-NAME-001/002: 같은 다이아 줄이 여럿이면 내 이름(가린 이름)이 있는 줄 · 내 이름이 없으면 안 씀 */
 var crOk = !!(cr && (cr.start || cr.end || cr.t1 || cr.t2));
 var rows = (r.rows || []).map(function (x) {
 return { kind: String(x.kind || '').replace(/\s+/g, ''), train: String(x.train || '').toUpperCase(), from: x.from || '', to: x.to || '', dep: rpTime(x.dep), arr: rpTime(x.arr) };
@@ -39135,9 +39135,17 @@ try { if (typeof autoTxApply === 'function') autoTxApply(); } catch (e) {}
 </script>
 <script id="xrsync001-js">/* XROIS-SYNC-001: 변경 전 / 변경 후 비교 + 상세 비교 + 동의한 날만 반영 */
 function xsRangeEnd() { var t = todayKST(), e = new Date(t.y, t.m + 2, 0); return getDateKey(e.getFullYear(), e.getMonth(), e.getDate()); }
+/* XR-NAME-002: 같은 다이아 줄이 여럿(예: 대기 다이아 12551에 두 사람)이면 내 이름(가린 이름)이 있는 줄만 · 승무원 명단이 있는데 내 이름이 없으면 내 줄 아님 */
+function xsMineOf(list, dia) {
+var a = (list || []).filter(function (x) { return x && (xrNorm(x.dia) === dia || rsDiaSame(xrNorm(x.dia), dia)); }); if (!a.length) return null;
+var mk = ''; try { mk = crewMask((getCurrentUser() || {}).name || ''); } catch (e) {}
+if (mk) { var h = a.filter(function (x) { return (x.crew || []).some(function (c) { return crewNorm(c) === crewNorm(mk); }); }); if (h.length) return h[0]; }
+if (a.length === 1 && !(a[0].crew || []).length) return a[0];   /* 명단이 없는 자료(예전 형식)만 그 줄 사용 */
+return null;
+}
 function xsStatusRow(crewMap, dk, dia) {
 var a = (crewMap && crewMap[dk]) || null; if (!Array.isArray(a)) return null;
-var r = a.filter(function (x) { return xrNorm(x && x.dia) === dia; })[0];
+var r = xsMineOf(a, dia);
 if (!r || !(r.t1 || r.t2 || (r.trains || []).length)) return null;
 return { t1: String(r.t1 || '').toUpperCase(), t2: String(r.t2 || '').toUpperCase(), start: xsHm(r.start || ''), end: xsHm(r.end || '') };
 }
@@ -39238,7 +39246,7 @@ return my === xrNorm(dia) || rsDiaSame(my, dia);
 }
 /* 승무다이아 결과 하나에서 화면용 값만 (승무근무현황 열차번호1·2 포함) */
 function xsSlim(r, dia) {
-var cr = Array.isArray(r.crew) ? (r.crew.filter(function (x) { return xrNorm(x.dia) === dia; })[0] || null) : null;
+var cr = Array.isArray(r.crew) ? xsMineOf(r.crew, dia) : null;   /* XR-NAME-002 */
 return { ok: !!r.ok, rows: xsRows(r), work: r.work || null, crew: cr ? [cr] : (Array.isArray(r.crew) ? [] : undefined), dia: dia, date: r.date };
 }
 /* 승무다이아(3순위)를 반영한 뒤 우선순위 되살리기: 다이아 · 출근 · 퇴근 = 당월승무근무표, 열차1·2 = 승무근무현황(받았을 때) */
@@ -47309,7 +47317,22 @@ var r = put0.apply(this, arguments);
 if ((nm === 'info' || nm === 'roster') && !busy) { clearTimeout(timer); timer = setTimeout(function () { if (xrHsFix()) { try { renderDayDetail(); } catch (e) {} } }, 60); }
 return r;
 };
-setTimeout(function () { try { if (xrHsFix()) renderDayDetail(); } catch (e) {} }, 1500);
+/* XR-NAME-002: 이미 떠 있는 'XROIS 근무가 바뀌었어요' 항목 중 남의 줄(같은 다이아 다른 사람) 열차로 만든 것은 지움 */
+window.xrPendingFix = function () {
+try {
+var pd = xrGet('pending', []); if (!Array.isArray(pd) || !pd.length) return 0;
+var keep = pd.filter(function (c) {
+if (!c || !c.date || c.kind === 'off' || !c.to) return true;
+var rr = null; try { rr = rsMyHsRow(c.date, c.to); } catch (e) {}
+if (!rr || !(xrNorm(rr.dia) === xrNorm(c.to) || rsDiaSame(rr.dia, c.to))) return true;
+var ct = trs([c.t1, c.t2]), rt = trs(rr.trains); if (!ct.length || !rt.length) return true;
+return ct.some(function (t) { return rt.some(function (r) { return same(r, t); }); });
+});
+if (keep.length !== pd.length) { xrPut('pending', keep); return pd.length - keep.length; }
+} catch (e) {}
+return 0;
+};
+setTimeout(function () { try { var a = xrHsFix(), b = xrPendingFix(); if (a) renderDayDetail(); if (b) { try { if ($('xr-change') && $('xr-change').classList.contains('active')) { if (xrGet('pending', []).length) xrShowChanges(); else $('xr-change').classList.remove('active'); } } catch (e) {} } } catch (e) {} }, 1500);
 })();
 </script>
 </body>
