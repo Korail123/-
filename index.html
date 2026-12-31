@@ -47251,5 +47251,47 @@ html:not(#sd1):not(#sd2):not(#sd3):not(#sd4):not(#sd5):not(#sd6):not(#sd7):not(#
 html:not(#sd1):not(#sd2):not(#sd3):not(#sd4):not(#sd5):not(#sd6):not(#sd7):not(#sd8):not(#sd9):not(#sd10):not(#sd11):not(#sd12):not(#sd13):not(#sd14):not(#sd15):not(#sd16):not(#sd17):not(#sd18):not(#sd19):not(#sd20):not(#sd21):not(#sd22).wbg-on:not(.theme-day) body .swap-cal-grid .swap-day:not(.range-edge) .sd-duty.duty-night,html:not(#sd1):not(#sd2):not(#sd3):not(#sd4):not(#sd5):not(#sd6):not(#sd7):not(#sd8):not(#sd9):not(#sd10):not(#sd11):not(#sd12):not(#sd13):not(#sd14):not(#sd15):not(#sd16):not(#sd17):not(#sd18):not(#sd19):not(#sd20):not(#sd21):not(#sd22).ui-dark body .swap-cal-grid .swap-day:not(.range-edge) .sd-duty.duty-night,html:not(#sd1):not(#sd2):not(#sd3):not(#sd4):not(#sd5):not(#sd6):not(#sd7):not(#sd8):not(#sd9):not(#sd10):not(#sd11):not(#sd12):not(#sd13):not(#sd14):not(#sd15):not(#sd16):not(#sd17):not(#sd18):not(#sd19):not(#sd20):not(#sd21):not(#sd22).tx-on-dark body .swap-cal-grid .swap-day:not(.range-edge) .sd-duty.duty-night,html:not(#sd1):not(#sd2):not(#sd3):not(#sd4):not(#sd5):not(#sd6):not(#sd7):not(#sd8):not(#sd9):not(#sd10):not(#sd11):not(#sd12):not(#sd13):not(#sd14):not(#sd15):not(#sd16):not(#sd17):not(#sd18):not(#sd19):not(#sd20):not(#sd21):not(#sd22).wbg-on:not(.theme-day) body .swap-cal-grid .swap-day:not(.range-edge) .sd-duty.duty-bi,html:not(#sd1):not(#sd2):not(#sd3):not(#sd4):not(#sd5):not(#sd6):not(#sd7):not(#sd8):not(#sd9):not(#sd10):not(#sd11):not(#sd12):not(#sd13):not(#sd14):not(#sd15):not(#sd16):not(#sd17):not(#sd18):not(#sd19):not(#sd20):not(#sd21):not(#sd22).ui-dark body .swap-cal-grid .swap-day:not(.range-edge) .sd-duty.duty-bi,html:not(#sd1):not(#sd2):not(#sd3):not(#sd4):not(#sd5):not(#sd6):not(#sd7):not(#sd8):not(#sd9):not(#sd10):not(#sd11):not(#sd12):not(#sd13):not(#sd14):not(#sd15):not(#sd16):not(#sd17):not(#sd18):not(#sd19):not(#sd20):not(#sd21):not(#sd22).tx-on-dark body .swap-cal-grid .swap-day:not(.range-edge) .sd-duty.duty-bi{color:#7fb6ff!important;-webkit-text-fill-color:#7fb6ff!important}
 html:not(#sd1):not(#sd2):not(#sd3):not(#sd4):not(#sd5):not(#sd6):not(#sd7):not(#sd8):not(#sd9):not(#sd10):not(#sd11):not(#sd12):not(#sd13):not(#sd14):not(#sd15):not(#sd16):not(#sd17):not(#sd18):not(#sd19):not(#sd20):not(#sd21):not(#sd22).wbg-on:not(.theme-day) body .swap-cal-grid .swap-day:not(.range-edge) .sd-duty.duty-off,html:not(#sd1):not(#sd2):not(#sd3):not(#sd4):not(#sd5):not(#sd6):not(#sd7):not(#sd8):not(#sd9):not(#sd10):not(#sd11):not(#sd12):not(#sd13):not(#sd14):not(#sd15):not(#sd16):not(#sd17):not(#sd18):not(#sd19):not(#sd20):not(#sd21):not(#sd22).ui-dark body .swap-cal-grid .swap-day:not(.range-edge) .sd-duty.duty-off,html:not(#sd1):not(#sd2):not(#sd3):not(#sd4):not(#sd5):not(#sd6):not(#sd7):not(#sd8):not(#sd9):not(#sd10):not(#sd11):not(#sd12):not(#sd13):not(#sd14):not(#sd15):not(#sd16):not(#sd17):not(#sd18):not(#sd19):not(#sd20):not(#sd21):not(#sd22).tx-on-dark body .swap-cal-grid .swap-day:not(.range-edge) .sd-duty.duty-off{color:#ff8a8a!important;-webkit-text-fill-color:#ff8a8a!important}
 </style>
+<script id="xr-hs-fix-js">/* XR-HS-FIX-001: 내 다이아 정보(xr info)의 열차 · 출퇴근이 그 날 XROIS 승무근무표 현황(내 줄)과 어긋나면 현황 기준으로 바로잡음
+사례(사용자 제보 2026-12-31): 1/2 현황은 12551 · K, M6129인데 폰에는 12551에 12101 값(1279 · 1208 · 08:32~19:06)이 섞여 저장 → 12101 열차를 XROIS에서 다시 찾으려 함
+규칙(XR-HS-001 사용자 결정): 승무근무표 현황이 최우선 · 현황 줄의 열차와 하나도 겹치지 않으면 그 열차 · 시각은 다른 다이아 것이므로 버림 (시각은 비워서 행로표 기준으로) */
+(function () {
+if (typeof xrPut !== 'function' || typeof xrGet !== 'function' || typeof rsGroupRosterRow !== 'function') return;
+var put0 = xrPut, busy = false, timer = null;
+function trs(a) { return (a || []).map(function (t) { return String(t || '').trim().toUpperCase(); }).filter(function (t) { return /\d/.test(t) && t !== 'K'; }); }
+function same(a, b) { try { return rsTrainSame(a, b); } catch (e) { return a === b; } }
+window.xrHsFix = function () {
+if (busy) return 0; busy = true;
+var n = 0;
+try {
+var u = getCurrentUser() || {}; if (!u.employeeId || !u.name) return 0;
+var info = xrGet('info', {}), ch = false;
+Object.keys(info).forEach(function (dk) {
+var i = info[dk]; if (!i || !i.dia) return;
+var rr = null; try { rr = rsGroupRosterRow(dk, xrNorm(i.dia), u.name); } catch (e) {}
+var rt = trs(rr && rr.trains); if (!rt.length) return;
+var rep = trs([i.t1, i.t2]), all = trs([i.t1, i.t2].concat(i.trains || [])), own = [];
+try { own = trs(rsDiaOwnTrains(xrNorm(i.dia), dk)); } catch (e) {}
+var inR = function (t) { return rt.some(function (r) { return same(r, t); }); }, inO = function (t) { return own.some(function (o) { return same(o, t); }); };
+var foreign = all.filter(function (t) { return !inR(t) && !inO(t); });   /* 현황에도 없고 이 다이아 행로에도 없는 열차 = 다른 다이아 것 */
+var repBad = rep.length && !rep.some(inR);
+if (!foreign.length && !repBad) return;
+var m = {}; Object.keys(i).forEach(function (k) { m[k] = i[k]; });
+m.t1 = rt[0] || ''; m.t2 = rt[1] || ''; m.hs = 1;
+m.trains = rt.concat(all.filter(function (t) { return !inR(t) && inO(t); }));
+m.start = ''; m.end = ''; m.est = false; m.hsFix = 1;   /* 다른 다이아의 출퇴근 시각일 수 있어 비움 (다음 XROIS 확인 · 행로표 기준으로) */
+info[dk] = m; ch = true; n++;
+});
+if (ch) put0('info', info);
+} catch (e) {} finally { busy = false; }
+return n;
+};
+window.xrPut = xrPut = function (nm, v) {
+var r = put0.apply(this, arguments);
+if ((nm === 'info' || nm === 'roster') && !busy) { clearTimeout(timer); timer = setTimeout(function () { if (xrHsFix()) { try { renderDayDetail(); } catch (e) {} } }, 60); }
+return r;
+};
+setTimeout(function () { try { if (xrHsFix()) renderDayDetail(); } catch (e) {} }, 1500);
+})();
+</script>
 </body>
 </html>
