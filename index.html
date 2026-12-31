@@ -3527,7 +3527,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
       <li><b>교환</b>을 누르면 그 기간 근무가 서로 바뀌고 <b>*</b> 표시가 붙어요.</li></ol></details>
     <details class="guide-sec" data-g="group"><summary>근무그룹 · 각 조 확인</summary><div class="gd-stage" data-g="group"></div><ol>
       <li>하단 <b>근무그룹</b>에서 같은 그룹 사람들의 근무와 열차번호를 날짜별로 봐요.</li>
-      <li><b>그룹탭</b>에서 <b>+ 새 폴더</b>로 나만의 그룹을 만들고, <b>동료 넣기</b>에서 이름을 찾아 넣어요. 검색은 <b>초성</b>(예: ㅎㄱㄷ)도 돼요.</li>
+      <li><b>그룹탭</b>에서 <b>+ 새 폴더</b>로 그룹을 만들고, <b>동료 넣기</b>에서 이름을 찾아 넣어요. 검색은 <b>초성</b>(예: ㅎㄱㄷ)도 돼요. 넣은 동료도 로그인하면 근무그룹에 같은 탭이 보여요.</li>
       <li>폴더 아래 <b>근무그룹에서 보기</b>를 누르면 그 사람들만 모아 봐요. 이름 바꾸기 · 폴더 삭제도 여기서 해요.</li>
       <li>근무그룹 위 <b>각 조 확인</b>을 누르면 전체 화면으로 열려요. 위쪽 조 이름(1종조 · 부기관사조 등)을 누르면 그 조의 근무가 이름 · 날짜별로 칸에 맞춰 나와요.</li>
       <li>각 조 확인에서 화면을 <b>좌우로 밀면</b> 지난주 · 다음 주로 넘어가요. 닫을 때는 왼쪽 위 <b>‹ 뒤로</b>.</li></ol></details>
@@ -42743,6 +42743,185 @@ var on = t.querySelector('button.on'); if (on && cur) try { t.scrollLeft = Math.
 window.gfTabAdd = function () { openGroupFolders(); gfNewOpen = true; gfRenderList(); setTimeout(function () { var i = document.getElementById('gf-new-name'); if (i) i.focus(); }, 30); };
 })();
 </script>
+<script id="gf-share-js">/* GF-SHARE-001: 그룹 탭 공유 — A가 만든 그룹 탭에 넣은 같은 사업소 동료(B·C·D)도 로그인하면 근무그룹에 같은 탭이 보임
+서버: app_gflist · app_gfsave · app_gfdelete (만든 사람만 고치기 · 들어간 사람은 보기 + 나가기) / 이 폰 저장(rs_gfolders_)은 화면용 사본 */
+(function () {
+if (typeof gfAll !== 'function') return;
+var syncing = false, lastSync = 0, waiters = [];
+function me() { return getCurrentUser() || {}; }
+function seenKey() { return 'rs_gf_seen_' + (me().employeeId || ''); }
+function seenGet() { try { var s = JSON.parse(localStorage.getItem(seenKey()) || 'null'); return s && typeof s === 'object' ? s : null; } catch (e) { return null; } }
+function seenPut(s) { try { localStorage.setItem(seenKey(), JSON.stringify(s)); } catch (e) {} }
+function grpOpen() { var s = document.getElementById('group-section'); return !!(s && s.classList.contains('active')); }
+function panelOpen() { var p = document.getElementById('gf-panel'); return !!(p && p.classList.contains('active')); }
+function redraw() {
+if (grpOpen()) try { renderGroupTable(); } catch (e) {}
+if (panelOpen()) try { if (gfOpenId && gfGet(gfOpenId)) gfOpen(gfOpenId); else gfRenderList(); } catch (e) {}
+}
+function fromServer(x) {
+var my = String(me().employeeId || '');
+return { id: 's' + x.id, sid: String(x.id), name: x.name, owner: String(x.owner), ownerName: x.ownerName || '', mine: !!x.mine,
+members: (x.members || []).filter(function (m) { return String(m.employeeId) !== my; }).map(function (m) { return { employeeId: String(m.employeeId), name: m.name, team: m.team }; }) };
+}
+window.gfSync = function (cb, force) {
+var u = me(); if (!u.employeeId || !u.token) { if (cb) cb(false); return; }
+if (cb) waiters.push(cb);
+if (syncing) return;
+if (!force && Date.now() - lastSync < 20000) { var w0 = waiters; waiters = []; w0.forEach(function (f) { try { f(true); } catch (e) {} }); return; }
+syncing = true;
+api({ action: 'gfList', employeeId: u.employeeId, token: u.token }, function (r) {
+syncing = false;
+var ok = !!(r && r.success && Array.isArray(r.folders));
+if (ok) {
+lastSync = Date.now();
+var shared = r.folders.map(fromServer), local = gfAll().filter(function (f) { return !f.sid; });
+var before = JSON.stringify(gfAll());
+gfSave(shared.concat(local));
+if (gfActive && !gfGet(gfActive)) gfActive = null;
+if (gfOpenId && !gfGet(gfOpenId)) gfOpenId = null;
+var seen = seenGet() || {}, nw = [];
+shared.forEach(function (f) { if (!f.mine && !seen[f.sid]) nw.push(f); seen[f.sid] = 1; });
+seenPut(seen);
+if (nw.length) try { showToast(nw.length === 1 ? (nw[0].ownerName || '동료') + '님이 "' + nw[0].name + '" 그룹 탭에 넣어 줬어요. 근무그룹에서 볼 수 있어요.' : '새 그룹 탭 ' + nw.length + '개가 생겼어요. 근무그룹에서 볼 수 있어요.'); } catch (e) {}
+if (JSON.stringify(gfAll()) !== before) redraw();
+}
+var w = waiters; waiters = []; w.forEach(function (f) { try { f(ok, r); } catch (e) {} });
+});
+};
+function push(f, done) {
+var u = me();
+api({ action: 'gfSave', employeeId: u.employeeId, token: u.token, id: f.sid || '', name: f.name, members: (f.members || []).map(function (m) { return String(m.employeeId); }) }, function (r) {
+if (!(r && r.success)) { try { showToast((r && r.message) || '서버에 저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); } catch (e) {} gfSync(null, true); }
+if (done) done(r);
+});
+}
+function readOnly(f) { return !!(f && f.sid && !f.mine); }
+function blocked() { try { showToast('만든 사람만 명단을 바꿀 수 있어요.'); } catch (e) {} }
+
+/* 새 그룹 탭 = 서버에 먼저 만들고(같이 보기) 바로 [동료 넣기] */
+window.gfCreate = gfCreate = function () {
+var el = $('gf-new-name'), name = (el && el.value || '').trim().slice(0, 20);
+if (!name) { showToast('그룹 이름을 적어 주세요.'); if (el) el.focus(); return; }
+if (gfAll().filter(function (f) { return !f.sid || f.mine; }).length >= 20) { showToast('그룹 탭은 20개까지 만들 수 있어요.'); return; }
+var u = me();
+api({ action: 'gfSave', employeeId: u.employeeId, token: u.token, name: name, members: [] }, function (r) {
+if (!(r && r.success && r.id)) { showToast((r && r.message) || '서버에 만들지 못했어요. 인터넷 연결을 확인해 주세요.'); return; }
+var f = { id: 's' + r.id, sid: String(r.id), name: name, owner: String(u.employeeId), ownerName: u.name || '', mine: true, members: [] };
+var a = gfAll(); a.push(f); gfSave(a);
+var s = seenGet() || {}; s[f.sid] = 1; seenPut(s);
+gfTab = 'add'; gfNewOpen = false; gfOpen(f.id);
+try { renderGroupTable(); } catch (e) {}
+});
+};
+['gfAdd', 'gfRemove', 'gfRename'].forEach(function (nm) {
+var orig = window[nm]; if (typeof orig !== 'function') return;
+var fn = function () {
+var f0 = gfGet(gfOpenId); if (readOnly(f0)) { blocked(); return; }
+var before = f0 ? JSON.stringify([f0.name, f0.members]) : '';
+var res = orig.apply(this, arguments);
+var f1 = gfGet(gfOpenId);
+if (f1 && f1.sid && JSON.stringify([f1.name, f1.members]) !== before) push(f1);
+return res;
+};
+window[nm] = fn;
+if (nm === 'gfAdd') gfAdd = fn; else if (nm === 'gfRemove') gfRemove = fn; else gfRename = fn;
+});
+var del0 = window.gfDelete;
+window.gfDelete = gfDelete = function () {
+var f = gfGet(gfOpenId); if (!f) return;
+if (!f.sid) return del0.apply(this, arguments);
+var q = f.mine ? '"' + f.name + '" 그룹 탭을 지울까요?\n넣은 동료들 화면에서도 함께 사라져요.' : '"' + f.name + '" 그룹에서 나갈까요?\n내 근무그룹에서 이 탭이 사라져요. (다른 사람은 그대로 봐요)';
+if (!confirm(q)) return;
+var u = me();
+api({ action: 'gfDelete', employeeId: u.employeeId, token: u.token, id: f.sid }, function (r) {
+if (!(r && r.success)) { showToast((r && r.message) || '서버에 반영하지 못했어요. 인터넷 연결을 확인해 주세요.'); return; }
+gfSave(gfAll().filter(function (x) { return x.id !== f.id; }));
+if (gfActive === f.id) gfShow(null);
+gfOpenId = null; gfRenderList(); $('gf-panel').classList.add('active');
+showToast(f.mine ? '그룹 탭을 지웠어요.' : '그룹에서 나왔어요.');
+try { renderGroupTable(); } catch (e) {}
+});
+};
+/* 예전에 이 폰에만 만든 폴더 → 버튼을 눌러야 같이 보기로 바뀜 (넣어 둔 사람에게 보여도 되는지 본인이 정하도록) */
+window.gfShareLocal = function (id) {
+var f = gfGet(id); if (!f || f.sid) return;
+if (!confirm('"' + f.name + '" 폴더를 같이 보는 그룹 탭으로 바꿀까요?\n넣어 둔 동료 ' + (f.members || []).length + '명의 근무그룹에도 이 탭이 보여요.')) return;
+var u = me();
+push(f, function (r) {
+if (!(r && r.success && r.id)) return;
+var nf = { id: 's' + r.id, sid: String(r.id), name: f.name, owner: String(u.employeeId), ownerName: u.name || '', mine: true, members: f.members || [] };
+gfSave(gfAll().map(function (x) { return x.id === id ? nf : x; }));
+var s = seenGet() || {}; s[nf.sid] = 1; seenPut(s);
+if (gfActive === id) gfActive = nf.id;
+if (gfPick === id) gfPick = nf.id;
+if (gfOpenId === id) gfOpen(nf.id); else gfRenderList();
+showToast('같이 보는 그룹 탭으로 바꿨어요.');
+try { renderGroupTable(); } catch (e) {}
+});
+};
+function noteFor(f) {
+if (!f) return '';
+if (!f.sid) return '이 폰에만 저장된 폴더예요 <button type="button" class="gf-btn ghost gfs-share" onclick="gfShareLocal(\'' + f.id + '\')">동료들과 같이 보기</button>';
+if (f.mine) return '함께 보는 그룹 · 넣은 동료들 근무그룹에도 이 탭이 보여요';
+return esc(f.ownerName || '동료') + '님이 만든 그룹 · 명단은 만든 사람만 바꿀 수 있어요';
+}
+function markOwner(rows, f) {   /* 명단에서 만든 사람 표시 */
+if (!f || !f.sid) return;
+var ms = f.members || [];
+rows.forEach(function (row, i) { var m = ms[i]; if (!m || String(m.employeeId) !== String(f.owner)) return; var s = row.querySelector('small'); if (s && !/만든 사람/.test(s.textContent)) s.textContent = (s.textContent ? s.textContent + ' · ' : '') + '만든 사람'; });
+}
+var open0 = window.gfOpen;
+window.gfOpen = gfOpen = function (id) {
+var f = gfGet(id);
+if (readOnly(f) && gfTab === 'add') gfTab = 'people';
+var res = open0.apply(this, arguments);
+f = gfGet(id); if (!f || gfOpenId !== id) return res;
+var body = document.getElementById('gf-body'); if (!body) return res;
+if (readOnly(f)) {
+var seg = body.querySelectorAll('.gf3-seg button'); if (seg[1]) seg[1].remove(); var sg = body.querySelector('.gf3-seg'); if (sg) { sg.style.setProperty('grid-template-columns', '1fr', 'important'); sg.style.setProperty('display', 'grid', 'important'); }
+Array.prototype.forEach.call(body.querySelectorAll('.gf-row button'), function (b) { b.remove(); });
+var rn = body.querySelector('.gf3-bot button[onclick^="gfRename"]'); if (rn) rn.remove();
+var bot = body.querySelector('.gf3-bot'); if (bot) bot.style.setProperty('grid-template-columns', '1fr', 'important');
+var del = body.querySelector('.gf3-del'); if (del) del.textContent = '이 그룹에서 나가기';
+} else if (f.sid) { var d2 = body.querySelector('.gf3-del'); if (d2) d2.textContent = '그룹 탭 삭제'; }
+if (gfTab !== 'add') markOwner(Array.prototype.slice.call(body.querySelectorAll('.gf-row:not(.gf3-me)')), f);
+var n = document.createElement('div'); n.className = 'gf4-note gfs-note'; n.innerHTML = noteFor(f);
+var seg0 = body.querySelector('.gf3-seg'); if (seg0) seg0.parentNode.insertBefore(n, seg0.nextSibling); else body.insertBefore(n, body.firstChild);
+return res;
+};
+var list0 = window.gfRenderList;
+window.gfRenderList = gfRenderList = function () {
+var res = list0.apply(this, arguments);
+var body = document.getElementById('gf-body'), f = gfPick ? gfGet(gfPick) : null; if (!body) return res;
+var note = body.querySelector('.gf4-note');
+if (note) note.innerHTML = f ? noteFor(f) : '같이 보는 그룹 탭은 넣은 동료들 근무그룹에도 보여요';
+if (f) {
+markOwner(Array.prototype.slice.call(body.querySelectorAll('.gf4-row')).slice(1), f);
+if (readOnly(f)) { var ed = body.querySelector('.gf4-bot button[onclick^="gfOpen"]'); if (ed) ed.textContent = '명단 보기'; }
+}
+var chips = body.querySelectorAll('.gf4-chip:not(.add)');
+gfAll().forEach(function (x, i) { if (x.sid && chips[i] && !chips[i].querySelector('.gfs-ic')) { var s = document.createElement('span'); s.className = 'gfs-ic'; s.setAttribute('aria-label', '같이 보는 그룹'); s.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c2.4.1 4 1.7 4.5 4.3"/></svg>'; chips[i].insertBefore(s, chips[i].firstChild); } });
+return res;
+};
+var og0 = window.openGroupFolders;
+window.openGroupFolders = openGroupFolders = function () { var r = og0.apply(this, arguments); gfSync(null, true); return r; };
+if (typeof window.openGroupSection === 'function') {
+var os0 = window.openGroupSection;
+window.openGroupSection = openGroupSection = function () { var r = os0.apply(this, arguments); gfSync(null, true); return r; };
+}
+if (typeof window.teamAfterLogin === 'function') {
+var ta0 = window.teamAfterLogin;
+window.teamAfterLogin = teamAfterLogin = function () { var r = ta0.apply(this, arguments); lastSync = 0; setTimeout(function () { gfSync(null, true); }, 1500); return r; };
+}
+setTimeout(function () { if (me().token) gfSync(null, true); }, 2500);   /* 자동 로그인으로 앱을 켰을 때 */
+document.addEventListener('visibilitychange', function () { if (!document.hidden && me().token) gfSync(); });   /* 앱으로 돌아올 때 (20초에 한 번까지) */
+})();
+</script>
+<style id="gf-share-css">/* GF-SHARE-001 */
+#gf-panel .gfs-note{margin:0 2px 10px!important;line-height:1.5}
+#gf-panel .gf4-note .gfs-share{display:block;margin:8px auto 0;height:36px;padding:0 14px;width:auto!important;min-width:150px}
+#gf-panel .gfs-ic{display:inline-flex;align-items:center;margin-right:1px}#gf-panel .gfs-ic svg{display:block}
+</style>
 <style id="cmp-view-css">/* CMP-VIEW-001: 근무표 비교 = 표 / 달력 두 가지 + ◀ ▶ 넘기기 + 스와이프 */
 #group-compare-panel .cmp-head{gap:6px!important}
 #group-compare-panel .cmp-nav{flex:none;width:38px;height:38px;border-radius:12px;border:1px solid rgba(127,140,160,.35);background:rgba(127,140,160,.14);color:inherit;font:inherit;font-size:16px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center}
