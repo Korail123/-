@@ -93,7 +93,7 @@ function refreshShellRun() {
 
 self.addEventListener('message', function (e) {
   var d = e.data || {};
-  if (d.type === 'rs-check') e.waitUntil(refreshShell(!!d.force));
+  if (d.type === 'rs-check') e.waitUntil(Promise.all([refreshShell(!!d.force), ackFlush()]));   /* ACK-RETRY-001: 앱을 열거나 돌아올 때 못 보낸 확인도 다시 보냄 */
 });
 
 self.addEventListener('fetch', function (e) {
@@ -227,15 +227,53 @@ self.addEventListener('push', function (e) {
     return writePushDiag('displayed', d).then(function () {
       /* ACK는 showNotification 성공 뒤에만 보낸다. HTTP 200이어도 success:false면 실패로 기록한다. */
       return pushAck(d.ack).then(function (ack) {
-        return writePushDiag(ack && ack.ok ? 'acked' : 'ack_failed', d, ack || {});
+        var q = (ack && !ack.ok && d.ack && ACK_ID_RE.test(String(d.ack.id || '')) && !/기록 대상 없음/.test(String(ack.error || ''))) ? ackQueueAdd(d.ack.id) : null;   /* ACK-RETRY-001 */
+        return Promise.resolve(q).then(function () { return writePushDiag(ack && ack.ok ? 'acked' : 'ack_failed', d, ack || {}); });
       });
     });
   }).catch(function (err) {
     return writePushDiag('display_failed', d, { error: err && err.message || err || '알림 표시 실패' });
   });
 
-  e.waitUntil(Promise.all([toApp, mark, show]));
+  e.waitUntil(Promise.all([toApp, mark, show, ackFlush()]));   /* ACK-RETRY-001: 새 푸시가 와서 깨어난 김에 예전 확인도 */
 });
+
+/* ACK-RETRY-001 (2027-01-01): 알림은 떴는데 서버 확인(ACK)만 못 보낸 경우(폰 절전 · 인터넷 끊김) 기억했다가 다시 보냄
+   - 다시 보낼 때: 앱을 열거나 돌아올 때(rs-check) · 다음 푸시가 올 때
+   - 서버가 늦게라도 확인을 받으면 오류 기록이 '일시적 끊김 — 같은 알림이 늦게 확인됨'으로 바뀜 (errlog_scan PUSH-RECOVER-001)
+   - 알림 id만 저장(내용 없음) · 최대 20개 · 3일 지나면 버림 · 서버에 기록이 없다고 하면 버림 */
+var ACKQ_KEY = 'pushackq.json';
+function ackQueueRead() {
+  return caches.open('rs-prefs').then(function (c) { return c.match(scopeUrl(ACKQ_KEY)); })
+    .then(function (r) { return r ? r.json() : []; })
+    .then(function (a) { var lim = Date.now() - 3 * 86400000; return (Array.isArray(a) ? a : []).filter(function (x) { return x && ACK_ID_RE.test(String(x.id || '')) && +x.at > lim; }); })
+    .catch(function () { return []; });
+}
+function ackQueueWrite(a) {
+  return caches.open('rs-prefs').then(function (c) { return c.put(scopeUrl(ACKQ_KEY), new Response(JSON.stringify(a.slice(-20)), { headers: { 'Content-Type': 'application/json' } })); }).catch(function () {});
+}
+var ackQ = Promise.resolve();   /* 읽고 쓰는 일을 한 줄로 세워 서로 덮어쓰지 않게 */
+function ackQueueAdd(id) {
+  return (ackQ = ackQ.then(function () {
+    return ackQueueRead().then(function (a) { if (!a.some(function (x) { return x.id === id; })) a.push({ id: String(id), at: Date.now() }); return ackQueueWrite(a); });
+  }).catch(function () {}));
+}
+function ackFlush() {
+  return (ackQ = ackQ.then(function () {
+    return ackQueueRead().then(function (a) {
+      if (!a.length) return;
+      return Promise.all(a.map(function (x) {
+        return pushAck({ id: x.id }).then(function (r) { return (r && r.ok) || /기록 대상 없음/.test(String((r && r.error) || '')) ? null : x; });
+      })).then(function (left) {
+        left = left.filter(Boolean);
+        return ackQueueRead().then(function (now) {   /* 보내는 사이 새로 쌓인 것은 남김 */
+          var sent = a.filter(function (x) { return left.indexOf(x) < 0; }).map(function (x) { return x.id; });
+          return ackQueueWrite(now.filter(function (x) { return sent.indexOf(x.id) < 0; }));
+        });
+      });
+    });
+  }).catch(function () {}));
+}
 
 /* SEC-P2-PUSH-001 (2026-12-10): 푸시 내용의 주소(a.u) · 키(a.k)는 쓰지 않는다. id만 받는다. */
 var ACK_HOST = 'qurksmjiifepecapyfky.supabase.co';                                  /* GPT 3차: 정확한 프로젝트 호스트 */

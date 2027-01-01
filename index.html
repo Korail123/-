@@ -4262,6 +4262,10 @@ finish({ success: false, message: '서버 응답 시간이 초과되었습니다
 }, timeoutMs);
 var headers = { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY };
 if (/^eyJ/.test(SUPABASE_KEY)) headers['Authorization'] = 'Bearer ' + SUPABASE_KEY;
+/* NET-RETRY-001 (2027-01-01): 요청이 서버에 닿기 전에 끊긴 경우(아이폰 'Load failed' · 터널 · 와이파이↔LTE 전환) 1.2초 뒤 한 번 더.
+   두 번 가도 결과가 같은 요청만(조회 · 설정/데이터 백업 덮어쓰기). 저장 · 교환 같은 다른 쓰기는 그대로 한 번만 */
+var t0 = Date.now(), retryOk = /^(get|list|load|xr(Dia|Roster|Board|BoardRange|Spec|Mid)$|orgs$|getteams$|foodList$|widgetInfo$|backup(Settings|Data)$|restoreCheck$|trainState$|hof$|quiztop$)/i.test(action) || (action === 'schedule' && p.op === 'list');
+function go(n) {
 try {
 fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, {
 method: 'POST',
@@ -4276,12 +4280,16 @@ function () { return { ok: false, j: null }; }
 }).then(function (x) {
 if (x.ok && x.j) finish(x.j);
 else finish({ success: false, message: '서버 오류가 발생했습니다.' + (x.j && x.j.message ? ' (' + x.j.message + ')' : '') });
-}).catch(function () {
+}, function () {
+if (done) return;
+if (n === 0 && retryOk && navigator.onLine !== false && Date.now() - t0 < timeoutMs - 4000) { setTimeout(function () { if (!done) go(1); }, 1200); return; }
 finish({ success: false, message: '서버에 연결하지 못했습니다.' });
 });
 } catch (e) {
 finish({ success: false, message: '서버에 연결하지 못했습니다.' });
 }
+}
+go(0);
 }
 /* CROWN-001: 서버가 조 명단과 함께 주는 관리자 사번(admins)을 조별로 기억 → 근무그룹 이름에 왕관 (권한 판단에는 안 씀, 표시만) */
 var RS_ADMINS = Object.create(null);
@@ -42617,6 +42625,7 @@ try { var ob = closeTopOverlayForBack; closeTopOverlayForBack = function () { va
 (function () {
 function scrub(t) { return String(t || '').replace(/eyJ[\w-]+\.[\w-]+\.[\w-]*/g, '#').replace(/\b\d{7,8}\b/g, '#').slice(0, 300); }
 function scr() { try { return (typeof currentPageSection === 'function' && currentPageSection()) || ''; } catch (e) { return ''; } }
+try { document.addEventListener('visibilitychange', function () { if (document.hidden) window.rsHiddenAt = Date.now(); }); window.addEventListener('pagehide', function () { window.rsHiddenAt = Date.now(); }); } catch (e) {}   /* NET-RETRY-001: 요청 도중 잠깐이라도 앱을 벗어났으면 그 실패는 폰이 끊은 것 → 기록 안 함 */
 window.rsFnDiag = function (src, msg, info, needNet) {
 try {
 if (needNet && navigator.onLine === false) return;   /* 폰 인터넷이 꺼진 때는 철도비서 오류가 아님 */
@@ -42634,7 +42643,7 @@ return oRaw(params, timeoutMs, function (r) {
 try {
 if (!/^err(log|list)$/i.test(act) && (!r || (!r.success && r.errorCode !== 'AUTH'))) {
 var m = String((r && r.message) || '');
-var el = Date.now() - t0, slept = window.rsBgMode || document.hidden || (/응답 시간이 초과/.test(m) && el > (+timeoutMs || 0) + 10000);   /* ERRLOG-BG-001: 화면이 꺼져 폰이 앱을 잠재운 동안(백그라운드 감시 화면 · 숨은 화면 · 정해진 시간보다 훨씬 늦게 깨어남)은 서버 잘못이 아니라 기록 안 함 */
+var el = Date.now() - t0, slept = window.rsBgMode || document.hidden || (window.rsHiddenAt || 0) > t0 || (/응답 시간이 초과/.test(m) && el > (+timeoutMs || 0) + 10000);   /* ERRLOG-BG-001: 화면이 꺼져 폰이 앱을 잠재운 동안(백그라운드 감시 화면 · 숨은 화면 · 정해진 시간보다 훨씬 늦게 깨어남)은 서버 잘못이 아니라 기록 안 함 */
 if (!slept && (!r || /응답 시간이 초과|서버 오류가 발생|서버에 연결하지 못/.test(m)) && !/PGRST202|Could not find the function/i.test(m)) rsFnDiag('api:' + act, m || '응답 없음', { ms: el }, true);
 }
 } catch (e) {}
