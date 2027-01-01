@@ -2561,7 +2561,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
       </label>
     </div>
     <button type="submit" class="btn" id="login-btn">로그인</button>
-    <div id="login-new" style="margin-top:12px;text-align:center;font-size:13px;line-height:1.6;word-break:keep-all"><b>처음이신가요?</b> 회원가입 없이 사원번호와 XROIS 비밀번호로 로그인하세요.<br>예전에 가입한 분은 <b>숫자 4자리 비밀번호</b>를 넣어 주세요.</div>   <!-- XR-SIGN-001 -->
+    <div id="login-new" style="margin-top:12px;text-align:center;font-size:13px;line-height:1.6;word-break:keep-all">사원번호와 <b>XROIS 비밀번호</b>로 로그인하세요.<br>처음이신 분도 회원가입 없이 바로 시작돼요. (예전 숫자 4자리 비밀번호는 이제 쓰지 않아요)</div>   <!-- XR-SIGN-001 · XR-ONLY-001 -->
     <div id="login-loading" class="loading">로그인 확인 중...</div>
     <div id="login-message" class="status-message"></div>
     <div id="login-keep" hidden></div>
@@ -3608,7 +3608,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
       <li>알림이 몇 초 뒤 사라지지 않게 하려면 아이폰 <b>설정 › 알림 › 철도비서 › 배너 스타일</b>을 <b>지속적</b>으로 바꿔 주세요. (아이폰은 앱이 대신 바꿀 수 없어요)</li>
       <li>※ 아이폰은 사파리와 홈 화면 앱의 저장 공간이 따로라서, 아이콘으로 처음 열면 <b>로그인과 CREW 연동 비밀번호를 한 번 더</b> 넣어야 해요.</li></ol></details>
     <details class="guide-sec" data-g="start"><summary>처음 시작하기</summary><div class="gd-stage" data-g="start"></div><ol>
-      <li>사번과 <b>XROIS 비밀번호</b>로 로그인해요. 처음이면 개인정보 동의와 이름만 확인하면 바로 시작돼요. (예전에 가입한 분은 지금처럼 숫자 4자리 비밀번호)</li>
+      <li>사번과 <b>XROIS 비밀번호</b>로 로그인해요. 처음이면 개인정보 동의와 이름만 확인하면 바로 시작돼요. (예전 숫자 4자리 비밀번호는 이제 쓰지 않아요)</li>
       <li>환경설정 › <b>근무설정</b>에서 근무 순서와 기준일을 정하고 저장해요.</li>
       <li>메인화면 › <b>근무표</b>에서 이번 달 근무를 확인해요.</li>
       <li>메뉴는 <b>근무</b>(근무표 · 근무그룹 · 열차조회 · 철도 퀴즈 · 승무근무표 현황 등), <b>편의</b>(휴가관리 · 노선도 · 종합 알림센터 · 명예의 전당 등), <b>MY</b>(내 정보 · CREW 연동 등)로 나뉘어 있어요.</li>
@@ -13782,7 +13782,7 @@ loading.style.display = 'block';
 api({ action: 'login', employeeId: id, name: name, ver: snapVersionFor(id) }, function (r) {
 btn.disabled = false;
 loading.style.display = 'none';
-if (r && r.errorCode === 'PIN_REQUIRED') { authgMarkPin(id); authgSetLoginMode(true); msg.textContent = '개인 비밀번호(숫자 4자리)로 로그인해주세요.'; try { $('login-pin').focus(); } catch (e) {} return; }   /* 001-D */
+if (r && r.errorCode === 'PIN_REQUIRED') { authgMarkPin(id); authgSetLoginMode(true); msg.textContent = 'XROIS 비밀번호로 로그인해주세요.'; try { $('login-pin').focus(); } catch (e) {} return; }   /* 001-D */
 if (r && r.success && r.pinSetupRequired) { pinSetupOpen(r.employeeId, r.name, r.token, true); return; }   /* 001-D: 등록 전용 토큰 — 근무표 진입 전 PIN 설정 */
 if (r && r.errorCode === 'ENROLL_VERIFY') { msg.textContent = r.message || ''; pinCodeOpen(id); return; }   /* Fable G-02: 필수화 뒤 새 폰 미등록자 → 관리자 인증코드 화면 */
 if (!r || !r.success) {
@@ -13840,11 +13840,11 @@ authgCheckLegacy(r.employeeId, r.name, r.token);   /* 001-D: 개인 비밀번호
 function handleLogin(e) {
 e.preventDefault();
 var empno = $('login-empno').value.trim();
-if (authgLoginMode) {   /* 001-D: 사번 + 개인 비밀번호 */
+if (authgLoginMode) {   /* XR-ONLY-001 (2027-01-01): 기존 · 신규 회원 모두 사번 + XROIS 비밀번호 */
 var pin = ($('login-pin').value || '').trim();
-if (!empno || !pin) { $('login-message').textContent = '사원번호와 비밀번호를 입력해주세요.'; return false; }
-if (/^[0-9]{4}$/.test(pin)) authgLogin(empno, pin);   /* 기존 회원: 4자리 그대로 */
-else xrJoinStart(empno, $('login-pin').value);   /* XR-SIGN-001: 신규 회원 = 사번 + XROIS 비밀번호 */
+if (!empno || !pin) { $('login-message').textContent = '사원번호와 XROIS 비밀번호를 입력해주세요.'; return false; }
+if (/^[0-9]{4}$/.test(pin)) { $('login-pin').value = ''; $('login-message').textContent = '예전 숫자 4자리 비밀번호는 이제 쓰지 않아요. XROIS 비밀번호로 로그인해 주세요.'; return false; }
+xrJoinStart(empno, $('login-pin').value);
 return false;
 }
 var nm = $('login-id').value.trim();
@@ -14988,17 +14988,17 @@ if ($('login-empno')) $('login-empno').value = emp; if ($('login-message')) $('l
 function authgResume() {
 authgRefresh(function (ok) {
 if (ok === true) { var u = getCurrentUser(); lcSetName(u.name || ''); refreshSnapshot(true, null); syncPending(); runLoginPopups(); setTimeout(adminCodeInit, 1500); }
-else if (ok === false) { var id = getCurrentUser().employeeId; authEndSession('expired'); authgSetLoginMode(true); $('login-empno').value = id; $('login-message').textContent = '자동 로그인이 끝났습니다(30일 미사용 · 로그아웃 · 기기 해제 등). 개인 비밀번호로 다시 로그인해주세요.'; }
+else if (ok === false) { var id = getCurrentUser().employeeId; authEndSession('expired'); authgSetLoginMode(true); $('login-empno').value = id; $('login-message').textContent = '자동 로그인이 끝났습니다(30일 미사용 · 로그아웃 · 기기 해제 등). XROIS 비밀번호로 다시 로그인해주세요.'; }
 });
 }
 function authgOnAuthError() {
 var u = getCurrentUser();
 if (u.mode === 'pin') {
-if (Date.now() - authgLastOk < 60000) { if (++authgLoop >= 2) { authgLoop = 0; authExpiredShown = false; authgToPinLogin(u.employeeId, '로그인이 끝났습니다(기기 해제 · 만료 등). 개인 비밀번호로 다시 로그인해주세요.'); return; } } else authgLoop = 0;   /* Fable F-09: 갱신 직후 또 AUTH 가 두 번 나면 반복하지 않음 */
+if (Date.now() - authgLastOk < 60000) { if (++authgLoop >= 2) { authgLoop = 0; authExpiredShown = false; authgToPinLogin(u.employeeId, '로그인이 끝났습니다(기기 해제 · 만료 등). XROIS 비밀번호로 다시 로그인해주세요.'); return; } } else authgLoop = 0;   /* Fable F-09: 갱신 직후 또 AUTH 가 두 번 나면 반복하지 않음 */
 authgRefresh(function (ok) {
 authExpiredShown = false;
 if (ok === true) { try { refreshSnapshot(true, null); } catch (e) {} return; }
-if (ok === false) { var id = u.employeeId; authEndSession('expired'); authgSetLoginMode(true); $('login-empno').value = id; $('login-message').textContent = '로그인이 만료되었습니다. 개인 비밀번호로 다시 로그인해주세요.'; }
+if (ok === false) { var id = u.employeeId; authEndSession('expired'); authgSetLoginMode(true); $('login-empno').value = id; $('login-message').textContent = '로그인이 만료되었습니다. XROIS 비밀번호로 다시 로그인해주세요.'; }
 });
 return;
 }
@@ -15351,7 +15351,7 @@ if (u.mode === 'pin') { authgResume(); return; }   /* 001-D: 사번 + 이름을 
    (사번+이름 재로그인은 새 토큰을 만들어 '설치 전부터 로그인돼 있던 기기' 표시를 잃게 함) auth-gate 가 없으면(404) 예전 그대로 */
 authgPost({ op: 'legacy_status', employeeId: u.employeeId, token: u.token }, function (st) {
 if (st && st.success && st.pinSetupRequired) { pinSetupOpen(u.employeeId, u.name, u.token, false, st.eligible); return; }
-if (st && st.success && st.registered) { authgToPinLogin(u.employeeId, '개인 비밀번호가 등록된 계정입니다. 개인 비밀번호로 로그인해주세요.'); return; }
+if (st && st.success && st.registered) { authgToPinLogin(u.employeeId, 'XROIS 비밀번호로 로그인해주세요.'); return; }
 if (st && st.success) { refreshSnapshot(true, null); syncPending(); runLoginPopups(); return; }   /* 등록 불필요(이미 처리됨) → 지금 토큰 유지 */
 if (!st || (st.errorCode !== 'NO_GATE' && st.errorCode !== 'AUTH')) {   /* Fable F-01: 응답 실패 · 한도 · 서버 오류 → 새 토큰을 만들지 않음(설치 전 토큰 자격 보존) */
 lcSetName(u.name || ''); refreshSnapshot(true, null); syncPending(); runLoginPopups(); return;
@@ -15371,7 +15371,7 @@ syncPending();
 runLoginPopups();
 authgCheckLegacy(r.employeeId, r.name, r.token);   /* 001-D */
 } else if (r && r.errorCode === 'PIN_REQUIRED') {   /* 001-D: 다른 기기에서 PIN 을 등록함 → 데이터 보존, PIN 로그인으로 */
-authgToPinLogin(u.employeeId, '개인 비밀번호가 등록된 계정입니다. 개인 비밀번호로 로그인해주세요.');
+authgToPinLogin(u.employeeId, 'XROIS 비밀번호로 로그인해주세요.');
 } else if (r && r.errorCode === 'LOGIN_FAILED') {
 if (saved) writeSavedLogin(saved.id, saved.name, false);
 authEndSession('login_failed');   /* 001-D: 데이터 보존 */
