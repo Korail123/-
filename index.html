@@ -2715,7 +2715,7 @@ JavaScript가 꺼져 있어 동작하지 않습니다. 브라우저/WebView의 J
   </div>
   <div class="cb-find">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-    <input id="cb-find-in" type="search" maxlength="6" placeholder="동료 이름 (예: 홍길동)" autocomplete="off" enterkeyhint="search" onkeydown="if(event.key==='Enter')cbFind()">
+    <input id="cb-find-in" type="search" maxlength="6" placeholder="동료 이름 1글자부터 (예: 길동 · 동)" autocomplete="off" enterkeyhint="search" onkeydown="if(event.key==='Enter')cbFind()">
     <button type="button" onclick="cbFind()">동료찾기</button>
   </div>
   <div id="cb-status" class="cb-status"></div>
@@ -27429,6 +27429,8 @@ if (dia && !/^data:/.test(src)) { var c = routeArGetCache(); c[dia] = [w, h]; tr
 #crewboard-section .cb-status button:disabled{opacity:.55}
 #crewboard-section .cb-find{display:flex;align-items:center;gap:8px;margin:2px 0 10px;padding:6px 6px 6px 12px;border:1px solid #dfe3ea;border-radius:14px;background:#fff}
 #crewboard-section .cb-find svg{flex:none;width:18px;height:18px;fill:none;stroke:#8b95a1;stroke-width:2.2;stroke-linecap:round}
+/* CB-FIND-1CH-001: 다크모드 돋보기가 어두운 회색(#333)으로 묻히던 것 → 밝게 (낮 테마 배경은 그대로) */
+html.ui-dark:not(.theme-day):not(#cbx1):not(#cbx2):not(#cbx3):not(#cbx4):not(#cbx5):not(#cbx6):not(#cbx7):not(#cbx8):not(#cbx9):not(#cbx10):not(#cbx11):not(#cbx12):not(#cbx13):not(#cbx14):not(#cbx15):not(#cbx16):not(#cbx17):not(#cbx18):not(#cbx19):not(#cbx20) body #crewboard-section .cb-find svg,html.ui-dark:not(.theme-day):not(#cbx1):not(#cbx2):not(#cbx3):not(#cbx4):not(#cbx5):not(#cbx6):not(#cbx7):not(#cbx8):not(#cbx9):not(#cbx10):not(#cbx11):not(#cbx12):not(#cbx13):not(#cbx14):not(#cbx15):not(#cbx16):not(#cbx17):not(#cbx18):not(#cbx19):not(#cbx20) body #mates-section .cb-find svg{stroke:#c9d1dc!important}
 #crewboard-section .cb-find input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:15px;padding:6px 0;color:#191f28}
 #crewboard-section .cb-find button{flex:none;border:0;border-radius:10px;background:#3182f6;color:#fff;font-weight:800;font-size:14px;padding:9px 14px;cursor:pointer}
 #cb-find-panel .cbf-dialog{max-height:86vh;display:flex;flex-direction:column}
@@ -27711,12 +27713,13 @@ n = String(n || '').trim(); q = String(q || '').replace(/\s+/g, '');
 if (!n || !q) return false;
 if (n === q || crewIsMe(n, q)) return true;
 var tail = n.replace(/^[*＊]+/, '');               /* "*길동" → "길동" */
+if (q.length === 1) return tail.indexOf(q) >= 0;   /* CB-FIND-1CH-001: 1글자는 보이는 이름 어디든 ("*주영" ← '주' · '영') */
 return q.length < n.length && tail.length >= q.length && tail.slice(-q.length) === q;   /* "길동"만 넣어도 */
 }
 function cbFindClose() { $('cb-find-panel').classList.remove('active'); }
 function cbFind(force) {
 var q = String($('cb-find-in').value || '').replace(/\s+/g, '');
-if (!/^[가-힣]{2,5}$/.test(q)) { showToast('동료 이름을 한글 2~5자로 넣어주세요.'); return; }
+if (!/^[가-힣]{1,5}$/.test(q)) { showToast('동료 이름을 한글 1~5자로 넣어주세요.'); return; }   /* CB-FIND-1CH-001: 1글자도 검색 (이름 어디에 있든) */
 if (typeof crewLinked === 'function' && !crewLinked()) { showToast('XROIS(CREW) 연동을 하면 동료를 찾을 수 있어요.'); return; }
 try { $('cb-find-in').blur(); } catch (e) {}
 $('cb-find-panel').classList.add('active');
