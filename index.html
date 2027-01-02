@@ -8404,6 +8404,10 @@ showToast('메모를 삭제했어요.');
 function renderDayDetail() {
 var detail = $('day-detail');
 if (!detail) return;
+if (document.readyState === 'loading') {   /* DD-READY-001 (2027-01-02): 앱 파일을 다 읽기 전에 서버 응답이 먼저 오면 뒤쪽 함수(행로표)가 아직 없음 → 다 읽은 뒤 한 번 그림 */
+if (!window.__ddWait) { window.__ddWait = 1; document.addEventListener('DOMContentLoaded', function () { window.__ddWait = 0; try { window.renderDayDetail(); } catch (e) { setTimeout(function () { throw e; }, 0); } }); }
+return;
+}
 if (!selDate) {
 detail.innerHTML = '<div class="dd-empty">날짜를 선택하면 근무 정보가 표시됩니다.</div>';
 return;
@@ -42449,9 +42453,10 @@ var ds = {}, mx = 1; (r.days || []).forEach(function (x) { ds[x.day] = x; if (x.
 var b = ''; for (var i = 13; i >= 0; i--) { var k = shift(day, -i), x = ds[k], n = x ? x.n : 0; b += '<button type="button" class="' + (k === day ? 'on' : '') + '" style="height:' + Math.max(4, Math.round(n / mx * 100)) + '%" onclick="accessLogGo(\'' + k + '\')" title="' + k + ' · ' + n + '명" aria-label="' + k.slice(5) + ' ' + n + '명"></button>'; }
 $a('al-bars').innerHTML = b;
 $a('al-list').innerHTML = rows.length ? '<table class="al-tb"><thead><tr><th>이름</th><th>처음</th><th>마지막</th><th>횟수</th></tr></thead><tbody>' + rows.map(function (x) {   /* AL-UI-003: 후보 3번 — 요약 3칸 + 표 */
-var nm = nameOf(x.emp), id = String(x.emp || '');
-var meta = [x.device, x.mode, x.browser].filter(Boolean).join(' · ');
-return '<tr><td><b>' + E(nm || '회원 정보 없음(탈퇴·삭제)') + '</b><small>' + E(id) + (meta ? ' · ' + E(meta) : '') + '</small></td><td class="f">' + hm(x.first) + '</td><td class="l">' + hm(x.last) + '</td><td class="c">' + (+x.cnt || 1) + '</td></tr>';
+var nm = x.name || nameOf(x.emp), id = String(x.emp || '');   /* ACCESS-LOG-003: 이름 · 사업소는 서버가 함께 줌 (다른 사업소 회원도) */
+var og = x.org ? (typeof rsOrgShort === 'function' ? rsOrgShort(x.org) : x.org) : '';
+var meta = [og, x.device, x.mode, x.browser].filter(Boolean).join(' · ');
+return '<tr><td><b>' + E(nm || (r.names ? '탈퇴한 회원' : '이름 확인 안 됨')) + '</b><small>' + E(id) + (meta ? ' · ' + E(meta) : '') + '</small></td><td class="f">' + hm(x.first) + '</td><td class="l">' + hm(x.last) + '</td><td class="c">' + (+x.cnt || 1) + '</td></tr>';
 }).join('') + '</tbody></table>' : '<div class="al-msg">이날은 접속 기록이 없어요.</div>';
 });
 }
@@ -44526,7 +44531,7 @@ html:not(#a1):not(#a2):not(#a3):not(#a4):not(#a5):not(#a6):not(#a7):not(#a8) bod
 #al-pop .al-tb td{padding:8px 6px;border-top:1px solid #eef0f3;font-variant-numeric:tabular-nums;vertical-align:middle}
 #al-pop .al-tb tbody tr:nth-child(even){background:rgba(47,111,214,.035)}
 #al-pop .al-tb td b{display:block;font-size:14.5px;font-weight:800}
-#al-pop .al-tb td small{display:block;font-size:11px;color:#98a2b3;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+#al-pop .al-tb td small{display:block;font-size:11px;color:#98a2b3;margin-top:2px;line-height:1.4;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
 #al-pop .al-tb td.f{color:#667085;font-weight:700}
 #al-pop .al-tb td.l,#al-pop .al-tb td.c{font-weight:800}
 #al-pop .al-list{display:block!important}
