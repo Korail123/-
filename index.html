@@ -4926,7 +4926,7 @@ d.updatedAt = ov.updatedAt || '';
 } else if (ov.type === 'auto-status') {
 d = snapEmptyDay();
 d.type = ov.status || '비';
-d.manual = true;   /* 야간 뒤 자동 비번도 * 표시 */
+d.manual = String(ov.dutyStatus || '') !== 'XR:off';   /* 야간 뒤 자동 비번도 * 표시 (XROIS 휴무로 채운 날은 바꾼 근무가 아니라 * 없음) */
 d.overrideType = '';
 d.status = ov.status || '비';
 d.auto = true;
@@ -5121,6 +5121,9 @@ return c;
 }
 function snapAutoValid(ov, dateKey, mb, dia, ovMap) {
 if (!ov || ov.type !== 'auto-status') return true;
+if (String(ov.dutyStatus || '') === 'XR:off') {   /* XR-EMPTY-OFF-002: XROIS 휴무 · 비번으로 채운 빈 날 — 순서표가 비어 있을 때만 보임 (본인 근무표 · 근무그룹 같게). 순서번호가 생기면 순서표가 우선 */
+try { var bX = snapBaseDay(dateKey, mb.seq, mb.anchor, dia, mb.name); return !(bX && (bX.type || bX.dia)); } catch (e) { return true; }
+}
 var st = String(ov.status || '비').trim(), nt = function (t) { t = String(t || '').trim().replace(/^\*/, ''); return ({ '주간': '주', '야간': '야', '비번': '비', '휴무': '휴' })[t] || t; };
 try {
 if (st === '휴') return nt(snapBaseDay(dateKey, mb.seq, mb.anchor, dia, mb.name).type) === '비';
@@ -26706,7 +26709,7 @@ var myWork = /^[0-9A-Z]{3,8}$/.test(myDO) && /[0-9]/.test(myDO) && !/~/.test(myD
 var ovO = xrMyOverride(emp, k), toO = xlO === '휴' ? '휴무' : '비번', kdO = xrGet('keptDiff', {});
 if (myWork && ovO && !/^auto/.test(String(ovO[1] || ''))) { kdO[k] = { to: toO, from: myDO, kind: 'kept' }; xrPut('keptDiff', kdO); }   /* 직접 바꾼 날은 덮지 않고 경고만 */
 else if (myWork && !xsRefused(k, nI, [])) changes.push({ date: k, kind: 'off', from: myO.dia || myLO, fromPartner: '', fromCredit: '', manual: false, uncertain: !!x.uncertain, to: toO, toLab: xlO, xrDia: dia, start: '', end: '', trains: [], sig: 'off|' + dia, newInfo: nI, fromStart: myO.start || '', fromEnd: myO.end || '', fromTrains: [] });
-else if (!myWork && !myDO && !myLO && !ovO && !x.uncertain && !x.maskOnly && !rsLeaderXrOnly()) { try { snapUpsertOverride(emp, k, 'auto-status', '', xlO); xrEmptyFill++; } catch (eF) {} }   /* XR-EMPTY-OFF-001 (2027-01-02): 순서번호가 없어 비어 있는 날(-)은 XROIS 휴무 · 비번으로 채움 — 바꾸는 값이 없으니 묻지 않음. 순서표가 있는 날 · 직접 바꾼 날 · 본인 줄이 불확실한 날은 그대로 */
+else if (!myWork && !myDO && !myLO && !ovO && !x.uncertain && !x.maskOnly && !rsLeaderXrOnly()) { try { snapUpsertOverride(emp, k, 'auto-status', '', xlO, '', '', 'XR:off'); xrEmptyFill++; } catch (eF) {} }   /* XR-EMPTY-OFF-001 (2027-01-02): 순서번호가 없어 비어 있는 날(-)은 XROIS 휴무 · 비번으로 채움 — 바꾸는 값이 없으니 묻지 않음. 순서표가 있는 날 · 직접 바꾼 날 · 본인 줄이 불확실한 날은 그대로 */
 else if (!myWork && kdO[k] && kdO[k].kind === 'kept' && /^(휴무|비번)$/.test(kdO[k].to)) { delete kdO[k]; xrPut('keptDiff', kdO); }
 }
 } catch (eO) {}
