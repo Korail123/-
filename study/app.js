@@ -5,8 +5,9 @@ try { var u = PW && PW.getCurrentUser && PW.getCurrentUser(); if (u && u.employe
 var KEY = 'rs_study_' + emp, app = document.getElementById('app');
 try { if (PW ? PW.document.documentElement.classList.contains('ui-dark') : matchMedia('(prefers-color-scheme:dark)').matches) document.documentElement.classList.add('dark'); } catch (e) {}
 var still = false; try { still = matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) {}
-var P = { v: 1, pace: 30, done: {}, wrong: [], at: null };
-function load() { try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.v) { P = s; P.done = P.done || {}; P.wrong = Array.isArray(P.wrong) ? P.wrong : []; } } catch (e) {} }
+/* RAIL-STUDY-005: 시범 운영이라 진도를 한 번 초기화 (v2). 예전 기록(v1)은 읽지 않고, 새로 공부할 때 v2로 덮어씀. 여기서 미리 저장하지 않아야 다른 기기의 새 기록을 지우지 않음 */
+var P = { v: 2, pace: 30, done: {}, wrong: [], at: null };
+function load() { try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.v >= 2) { P = s; P.done = P.done || {}; P.wrong = Array.isArray(P.wrong) ? P.wrong : []; } } catch (e) {} }
 function save(sync) { P.t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} if (sync) try { if (PW && PW.bkSetSync) PW.setTimeout(function () { PW.bkSetSync(false); }, 1200); } catch (e) {} }
 load();
 DAYS.forEach(function (d, i) { d.cards.forEach(function (c, k) { c.ex = EX[i][k]; c.why = WHY[i][k]; }); });
@@ -68,7 +69,7 @@ function showEx(i) { var c = nowCard(), cv = app.querySelector('canvas'); if (!c
 function pz(r) { return r ? '<svg viewBox="0 0 14 14"><path d="M2 1h3.6v12H2zM8.4 1H12v12H8.4z"/></svg>' : '<svg viewBox="0 0 14 14"><path d="M3 1l9 6-9 6z"/></svg>'; }
 function fold(k, t, b) { var on = !!P['f' + k]; return '<section class="fold"><button data-a="fold" data-k="' + k + '" aria-expanded="' + on + '">' + t + '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><div' + (on ? '' : ' hidden') + '>' + b + '</div></section>'; }
 function cardHTML(c) { var q = c[2].match(/[^.!?]+[.!?]+["”’)]*\s*/g) || [c[2]], rest = q.slice(2).join('').trim();
- return '<div id="stg">' + stage(c) + '</div><h2 class="term"><span>' + h(c[0]) + '</span><button class="ic pz" data-a="pause" aria-label="그림 멈추기 또는 다시 움직이기"><span>' + pz(!still) + '</span></button>' + (canSay ? '<button class="ic say" data-a="say" aria-label="설명 읽어 주기">' + I.say + '</button>' : '') + '</h2><p class="easy">' + h(q.slice(0, 2).join('').trim()) + '</p>' + fold('e', '쉬운 비유', (rest ? '<p>' + h(rest) + '</p>' : '') + '<p>' + h(c[3]) + '</p>') + fold('x', '시험 포인트 모아 보기', '<ul>' + c[4].map(function (s) { return '<li>' + h(s) + '</li>'; }).join('') + '</ul>') + '<p class="src">참고: 2027 ' + srcTxt(c[5]) + ' (옹심이 제작 요약정리)</p>'; }
+ return '<div id="stg">' + stage(c) + '</div><h2 class="term"><span>' + h(c[0]) + '</span><button class="ic pz" data-a="pause" aria-label="그림 멈추기 또는 다시 움직이기"><span>' + pz(!still) + '</span></button>' + (canSay ? '<button class="ic say" data-a="say" aria-label="설명 읽어 주기">' + I.say + '</button>' : '') + '</h2><p class="easy">' + h(q.slice(0, 2).join('').trim()) + '</p>' + fold('e', '쉬운 비유', (rest ? '<p>' + h(rest) + '</p>' : '') + '<p>' + h(c[3]) + '</p>') + fold('x', '시험 포인트 모아 보기', '<ul>' + c[4].map(function (s) { return '<li>' + h(s) + '</li>'; }).join('') + '</ul>') + '<p class="src">참고: 2027 ' + srcTxt(c[5]) + ' (옹심이 제작 요약정리) · 공식자료와 맞춰 보는 중이에요</p>'; }
 function startAnim(c) { if (!isX()) play(app.querySelector('canvas'), c.why[whi].split('|')[0]); else showEx(0); }
 var canSay = false; try { canSay = !!(window.speechSynthesis && window.SpeechSynthesisUtterance); } catch (e) {}
 function hush() { try { speechSynthesis.cancel(); } catch (e) {} }
@@ -127,7 +128,7 @@ function vQuizRun() {
  app.innerHTML = o;
 }
 function vSrc() {
- app.innerHTML = top('안내', 'close', 'exit', '닫기') + '<main class="main"><div class="box"><h3>공부 코스</h3><div class="seg" role="group" aria-label="공부 코스">' + [[15, '15일', '하루 2칸'], [30, '30일', '하루 1칸'], [60, '60일', '이틀 1칸']].map(function (q) { return '<button data-a="pace" data-v="' + q[0] + '" class="' + (P.pace === q[0] ? 'on' : '') + '" aria-pressed="' + (P.pace === q[0]) + '">' + q[1] + '<br>' + q[2] + '</button>'; }).join('') + '</div><p style="margin-top:10px">' + (nDone() < 30 ? '이대로 하면 약 ' + Math.ceil((30 - nDone()) * P.pace / 30) + '일 뒤에 끝나요.' : '30일을 모두 마쳤어요!') + '</p></div><div class="box"><h3>참고한 자료</h3><p><b>2027 철도시스템 일반 요약정리 (제1종 디젤, 장비)</b></p><p><b>2027 디젤차량 구조 및 기능 요약정리 (디젤)</b></p><p>제작: 옹심이 · NAVER 카페 ‘철도종사자 자격시험 준비’</p><p style="color:var(--sub)">학습 카드마다 아래쪽에 근거가 된 쪽수(PDF 기준)를 적어 두었어요.</p></div><div class="box"><h3>새로 만든 것</h3><p>설명, 비유, 움직이는 그림, 만화, 문제는 위 자료를 공부한 뒤 철도비서가 새로 만든 것이에요. 원문과 원래 그림은 싣지 않았어요.</p></div><div class="box"><h3>꼭 알아 두세요</h3><p>이해를 돕는 그림이라 크기와 모양은 실제와 달라요.</p><p>규정과 수치는 바뀔 수 있어요. 실제 시험과 업무에서는 최신 법령, 규정, 회사 자료를 먼저 확인하세요.</p></div></main>' + tabs();
+ app.innerHTML = top('안내', 'close', 'exit', '닫기') + '<main class="main"><div class="box"><h3>시범 운영 중이에요</h3><p>내용을 공식자료와 하나씩 맞춰 보고 있어요. ‘요약 강조’는 요약자료가 강조한 내용이라는 뜻이고, 실제 기출이라는 뜻이 아니에요.</p></div><div class="box"><h3>공부 코스</h3><div class="seg" role="group" aria-label="공부 코스">' + [[15, '15일', '하루 2칸'], [30, '30일', '하루 1칸'], [60, '60일', '이틀 1칸']].map(function (q) { return '<button data-a="pace" data-v="' + q[0] + '" class="' + (P.pace === q[0] ? 'on' : '') + '" aria-pressed="' + (P.pace === q[0]) + '">' + q[1] + '<br>' + q[2] + '</button>'; }).join('') + '</div><p style="margin-top:10px">' + (nDone() < 30 ? '이대로 하면 약 ' + Math.ceil((30 - nDone()) * P.pace / 30) + '일 뒤에 끝나요.' : '30일을 모두 마쳤어요!') + '</p></div><div class="box"><h3>참고한 자료</h3><p><b>2027 철도시스템 일반 요약정리 (제1종 디젤, 장비)</b></p><p><b>2027 디젤차량 구조 및 기능 요약정리 (디젤)</b></p><p>제작: 옹심이 · NAVER 카페 ‘철도종사자 자격시험 준비’</p><p style="color:var(--sub)">학습 카드마다 아래쪽에 근거가 된 쪽수(PDF 기준)를 적어 두었어요.</p></div><div class="box"><h3>새로 만든 것</h3><p>설명, 비유, 움직이는 그림, 만화, 문제는 위 자료를 공부한 뒤 철도비서가 새로 만든 것이에요. 원문과 원래 그림은 싣지 않았어요.</p></div><div class="box"><h3>꼭 알아 두세요</h3><p>이해를 돕는 그림이라 크기와 모양은 실제와 달라요.</p><p>규정과 수치는 바뀔 수 있어요. 실제 시험과 업무에서는 최신 법령, 규정, 회사 자료를 먼저 확인하세요.</p></div></main>' + tabs();
 }
 /* ── 조작 ── */
 function leave() { hush(); if (view === 'study') { remember(); save(true); view = 'map'; } else if (view === 'one') view = 'gloss'; else if (view === 'quiz') { save(true); view = 'wrong'; } render(); }
@@ -157,7 +158,7 @@ window.addEventListener('resize', function () { var c = app.querySelector('canva
 document.addEventListener('visibilitychange', function () { if (document.hidden) hush(); });
 /* 다른 기기의 진도가 내려오면: 마친 역은 합치고, 공부 중인 화면은 건드리지 않음 */
 window.addEventListener('storage', function (e) {
- if (e.key !== KEY || !e.newValue) return; try { var s = JSON.parse(e.newValue); if (!s || !s.v) return; var mine = P.done || {}, sd = s.done || {}, k; for (k in sd) if (!mine[k] || sd[k].ok > mine[k].ok) mine[k] = sd[k]; P.done = mine; P.wrong = (s.wrong || []).concat(P.wrong.filter(function (x) { return (s.wrong || []).indexOf(x) < 0; })); if (view === 'map' || view === 'wrong') { P.pace = s.pace || P.pace; P.at = s.at && !mine[s.at.d] ? s.at : P.at; sel = 0; render(); } } catch (x) {}
+ if (e.key !== KEY || !e.newValue) return; try { var s = JSON.parse(e.newValue); if (!s || !(s.v >= 2)) return; var mine = P.done || {}, sd = s.done || {}, k; for (k in sd) if (!mine[k] || sd[k].ok > mine[k].ok) mine[k] = sd[k]; P.done = mine; P.wrong = (s.wrong || []).concat(P.wrong.filter(function (x) { return (s.wrong || []).indexOf(x) < 0; })); if (view === 'map' || view === 'wrong') { P.pace = s.pace || P.pace; P.at = s.at && !mine[s.at.d] ? s.at : P.at; sel = 0; render(); } } catch (x) {}
 });
 render();
 })();
