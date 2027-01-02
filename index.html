@@ -45049,7 +45049,7 @@ window.hofReplay = function () { try { window.scrollTo(0, 0); } catch (e) {} pla
 window.closeHallOfFame = function () { clearTimeout(timer); var st = document.getElementById('hof-stage'); if (st) st.innerHTML = ''; if (!onPage()) return; var prev = (typeof appSectionHistory !== 'undefined' && appSectionHistory.length) ? appSectionHistory.pop() : 'main-section'; if (prev === 'hof-section') prev = 'main-section'; suppressSectionHistory = true; try { switchSection(prev); } finally { suppressSectionHistory = false; } };
 })();
 </script>
-<div id="ant-pop" class="bee-pop" role="dialog" aria-modal="true" aria-labelledby="ant-pt" onclick="if(event.target===this)closeAnt()"><div class="bee-box"><div class="bee-hd"><div><b id="ant-pt">이달의 일개미</b><small id="ant-ps"></small></div><button type="button" onclick="closeAnt()" aria-label="닫기">✕</button></div><div id="ant-list"></div><p class="bee-ft">근무표의 출근부터 퇴근까지를 더한 시간이에요. 휴게시간도 들어 있어 내 근무통계와 다를 수 있어요.</p></div></div>
+<div id="ant-pop" class="bee-pop" role="dialog" aria-modal="true" aria-labelledby="ant-pt" onclick="if(event.target===this)closeAnt()"><div class="bee-box"><div class="bee-hd"><div><b id="ant-pt">이달의 일개미</b><small id="ant-ps"></small></div><button type="button" onclick="closeAnt()" aria-label="닫기">✕</button></div><div id="ant-list"></div><p class="bee-ft">출근부터 퇴근까지에서 행로표의 휴게시간을 뺀 시간이에요. 실제 근무와 조금 다를 수 있어요.</p></div></div>
 <div id="bee-pop" class="bee-pop" role="dialog" aria-modal="true" aria-labelledby="bee-pt" onclick="if(event.target===this)closeBee()"><div class="bee-box"><div class="bee-hd"><div><b id="bee-pt">이달의 꿀벌</b><small id="bee-ps"></small></div><button type="button" onclick="closeBee()" aria-label="닫기">✕</button></div><div id="bee-list"></div><p class="bee-ft">화물열차 운휴만 세요. 근무표로 계산해서 실제와 조금 다를 수 있어요.</p></div></div>
 <style id="bee-css">/* BEE-001: 메인 › 근무 › 이달의 꿀벌 (사용자 선택 4번 메인 카드 2026-12-26) */
 /* ANT-002: 배너 하나를 반으로 나눔 (왼쪽 꿀벌 · 오른쪽 일개미) */
@@ -45210,7 +45210,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 </script>
 <script id="ant-js">/* ANT-001: 이달의 일개미 — 내 조에서 이번 달(1일~오늘) 근무시간이 가장 긴 사람
    이 폰이 이미 받은 내 조 근무표로만 계산 (서버 호출 없음 · 새로 보내거나 저장하는 것 없음)
-   휴게시간은 사람마다 아는 정도가 달라 공평하지 않으므로 빼지 않고, 모두 출근~퇴근 시각으로 똑같이 셈 */
+   ANT-004 (사용자 요청 2027-01-02): 출근~퇴근에서 행로표의 '휴게' 구간을 뺌. 내 것도 동료 것도 같은 방식(그날 행로표 → 같은 다이아의 행로표). 행로표가 없는 근무는 못 빼고 며칠인지 표시 */
 (function () {
 var rows = [], own = '';
 function me() { return String((getCurrentUser() || {}).employeeId || ''); }
@@ -45218,6 +45218,25 @@ function today() { var t = todayKST(); return getDateKey(t.y, t.m, t.d); }
 function hm(n) { var m = n % 60; return Math.floor(n / 60) + '시간' + (m ? ' ' + m + '분' : ''); }
 function tab() { return typeof mmTab === 'function' ? mmTab() : 'work'; }
 function team() { var t = String((snapshot && snapshot.raw && snapshot.raw.team) || curTeam() || ''); return t === RS_TEAM_NONE && RS_TEAMS.indexOf(t) >= 0 ? '우리 사업소' : t; }
+var idx = {};   /* 다이아 → [{a, b, rest, c: 몇 명 것이 같은지}] */
+function restOf(rows) {   /* 빈틈 없이 적힌 행로표만 믿음 */
+if (!Array.isArray(rows) || !rows.length) return null;
+var sum = 0, rest = 0, a = parseHM(rows[0].dep), b = parseHM(rows[rows.length - 1].arr); if (isNaN(a) || isNaN(b)) return null;
+for (var i = 0; i < rows.length; i++) { var x = parseHM(rows[i].dep), y = parseHM(rows[i].arr); if (isNaN(x) || isNaN(y)) return null; var d = ((y - x) + 1440) % 1440; sum += d; if (/휴게/.test(String(rows[i].kind || ''))) rest += d; }
+return Math.abs(sum - ((b - a) + 1440) % 1440) <= 5 ? { a: a, b: b, rest: rest } : null;
+}
+function build() {
+idx = {}; var my = me(), all = [], c = rsSharedRouteCache || {};
+try { all.push(rpAll()); } catch (e) {}
+Object.keys(c).forEach(function (id) { if (id !== my && c[id] && c[id].routes) all.push(c[id].routes); });
+all.forEach(function (rt) { Object.keys(rt || {}).forEach(function (D) { if (D.charAt(0) === '@') return; var v = restOf((rt[D] || {}).rows); if (!v) return; var k = xrNorm(D), l = idx[k] || (idx[k] = []), o = l.filter(function (x) { return x.a === v.a && x.b === v.b && x.rest === v.rest; })[0]; if (o) o.c++; else { v.c = 1; l.push(v); } }); });
+Object.keys(idx).forEach(function (k) { idx[k].sort(function (x, y) { return y.c - x.c || x.rest - y.rest; }); });
+}
+function restFor(id, key, dia, a, b) {   /* 휴게 분 · 모르면 -1 */
+var D = xrNorm(dia), dy = (((((rsSharedRouteCache || {})[id] || {}).routes || {})['@days']) || {})[key], v = dy && xrNorm(dy.dia) === D ? restOf(dy.rows) : null;
+if (!v) { var l = idx[D] || []; v = l.filter(function (x) { return x.a === a && x.b === b; })[0] || l[0]; }
+return v ? v.rest : -1;
+}
 function duty(mb, key, my) {   /* 그날 근무 → {min, n: 야간} · 휴가/휴무/비번은 null */
 var id = String(mb.employeeId), d = null;
 try { d = (id === my && rsDayInfo(key)) || snapDayWithAuto(key, mb, snapshot.raw.dia || [], snapshot.ovMap); } catch (e) {}
@@ -45226,13 +45245,15 @@ var dia = String(d.dia || '').trim(), meta = dia ? diaByNumber(dia, key) : null,
 if (!a || !b) { var x = null; try { x = rsXrDutyTimes(id, key, dia); } catch (e) {} if (x) { a = x.start; b = x.end; } else { a = a || (meta && meta.start); b = b || (meta && meta.end); } }
 a = parseHM(String(a || '').slice(0, 5)); b = parseHM(String(b || '').slice(0, 5));
 var m = isNaN(a) || isNaN(b) ? 0 : b - a; if (m < 0 || (!m && a === b)) m += 1440;
-return { min: m, n: tp === '야' };
+var rs = m ? restFor(id, key, dia, a, b) : 0;
+return { min: rs > 0 && rs < m ? m - rs : m, n: tp === '야', nr: rs < 0 };
 }
 function calc() {
 if (!snapshotUsable()) return null;
+build();
 var td = today(), my = me(), r = rsMateMembers().map(function (mb) {
-var o = { id: String(mb.employeeId), name: String(mb.name || ''), min: 0, d: 0, n: 0, miss: 0 };
-for (var k = td.slice(0, 8) + '01'; k <= td; k = snapShiftKey(k, 1)) { var w = duty(mb, k, my); if (!w) continue; o.d++; if (w.n) o.n++; if (w.min) o.min += w.min; else o.miss++; }
+var o = { id: String(mb.employeeId), name: String(mb.name || ''), min: 0, d: 0, n: 0, miss: 0, nr: 0 };
+for (var k = td.slice(0, 8) + '01'; k <= td; k = snapShiftKey(k, 1)) { var w = duty(mb, k, my); if (!w) continue; o.d++; if (w.n) o.n++; if (w.min) o.min += w.min; else o.miss++; if (w.nr) o.nr++; }
 return o;
 });
 r.sort(function (a, b) { return b.min - a.min || a.name.localeCompare(b.name, 'ko'); });
@@ -45256,7 +45277,7 @@ if ($('ant-pop').classList.contains('active')) list();
 function list() {
 $('ant-ps').textContent = team() + ' · ' + (+today().slice(5, 7)) + '월 1일부터 오늘 근무까지';
 $('ant-list').innerHTML = rows.map(function (x) {
-var t = x.d ? '근무 ' + x.d + '일' + (x.n ? ' · 야간 ' + x.n + '일' : '') + (x.miss ? ' · 시각을 모르는 근무 ' + x.miss + '일' : '') : '';
+var t = x.d ? '근무 ' + x.d + '일' + (x.n ? ' · 야간 ' + x.n + '일' : '') + (x.miss ? ' · 시각을 모르는 근무 ' + x.miss + '일' : '') + (x.nr ? ' · 휴게 못 뺀 근무 ' + x.nr + '일' : '') : '';
 return '<div class="bee-r' + (x.min && x.rank === 1 ? ' top' : '') + (x.id === me() ? ' me' : '') + '"><i>' + (x.min ? x.rank + '위' : '-') + '</i><span>' + esc(x.name) + (t ? '<small>' + t + '</small>' : '') + '</span><b>' + (x.miss && !x.min ? '모름' : hm(x.min)) + '</b></div>';
 }).join('');
 }
