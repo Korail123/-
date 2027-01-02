@@ -21097,6 +21097,7 @@ var overlays = [
 ['perm-panel', closePermPanel],
 ['alarm-ring-panel', closeAlarmRing],
 ['schedule-edit-panel', closeScheduleEdit],
+['gf-ask', function () { gfAskClose(); }],
 ['bee-pop', function () { closeBee(); }],
 ['ant-pop', function () { closeAnt(); }],
 ['group-info-panel', closeGroupInfo],
@@ -42884,6 +42885,9 @@ var ok = !!(r && r.success && Array.isArray(r.folders));
 if (ok) {
 lastSync = Date.now();
 var shared = r.folders.map(fromServer), local = gfAll().filter(function (f) { return !f.sid; });
+/* GF-AUTO-001: 내가 만든 같이 보는 그룹과 이름 · 명단이 똑같은 '이 폰에만' 그룹은 하나로 합침 */
+var sig = function (f) { return String(f.name).trim() + '|' + (f.members || []).map(function (m) { return String(m.employeeId); }).sort().join(','); };
+local = local.filter(function (f) { var t = (f.members || []).length && shared.filter(function (x) { return x.mine && sig(x) === sig(f); })[0]; if (!t) return true; if (gfActive === f.id) gfActive = t.id; if (gfOpenId === f.id) gfOpenId = t.id; if (gfPick === f.id) gfPick = t.id; return false; });
 var before = JSON.stringify(gfAll());
 gfSave(shared.concat(local));
 if (gfActive && !gfGet(gfActive)) gfActive = null;
@@ -42968,6 +42972,32 @@ showToast('같이 보는 그룹 탭으로 바꿨어요.');
 try { renderGroupTable(); } catch (e) {}
 });
 };
+/* GF-AUTO-001 (사용자 요청 2027-01-02): 예전 방식으로 이 폰에만 있던 그룹을 한 번에 같이 보기로. '이 폰에만 저장'이라고 안내했던 것이라 만든 사람에게 한 번만 물어봄 */
+function askKey() { return 'rs_gf_ask_' + (me().employeeId || ''); }
+function askList() { return gfAll().filter(function (f) { return !f.sid && (f.members || []).length; }); }
+function askShow() {
+try { if (localStorage.getItem(askKey())) return; } catch (e) { return; }
+var l = askList(); if (!l.length || $('gf-ask').classList.contains('active') || !(grpOpen() || panelOpen())) return;
+$('gf-ask-l').innerHTML = l.map(function (f) { return '<div><b>' + esc(f.name) + '</b><span>' + f.members.map(function (m) { return esc(m.name); }).join(', ') + '</span></div>'; }).join('');
+$('gf-ask').classList.add('active'); try { window.rsPopupFront($('gf-ask')); } catch (e) {}
+try { var z = +getComputedStyle($('gf-panel')).zIndex || 0; if (z >= (+getComputedStyle($('gf-ask')).zIndex || 0)) $('gf-ask').style.setProperty('z-index', String(z + 5), 'important'); } catch (e) {}
+}
+window.gfAskClose = function () { $('gf-ask').classList.remove('active'); };   /* 바깥 · 뒤로가기: 다음에 다시 물어봄 */
+window.gfAskNo = function () { try { localStorage.setItem(askKey(), 'no'); } catch (e) {} gfAskClose(); showToast('지금처럼 이 폰에서만 보여요.'); };
+window.gfAskYes = function () {
+var l = askList(), u = me(), ok = 0, bad = 0, bt = $('gf-ask-y'); bt.disabled = true;
+(function next() {
+var f = l.shift();
+if (!f) { bt.disabled = false; gfAskClose(); if (!bad) try { localStorage.setItem(askKey(), 'yes'); } catch (e) {} showToast(bad ? '그룹 ' + bad + '개는 바꾸지 못했어요. 그룹 탭에서 다시 해 주세요.' : '이제 동료들과 같이 보여요.'); if (bad) try { localStorage.setItem(askKey(), 'part'); } catch (e) {} gfSync(null, true); redraw(); return; }
+api({ action: 'gfSave', employeeId: u.employeeId, token: u.token, id: '', name: f.name, members: f.members.map(function (m) { return String(m.employeeId); }) }, function (r) {
+if (String(me().employeeId) !== String(u.employeeId)) { bt.disabled = false; gfAskClose(); return; }
+if (!(r && r.success && r.id)) { bad++; return next(); }
+ok++; var nf = { id: 's' + r.id, sid: String(r.id), name: f.name, owner: String(u.employeeId), ownerName: u.name || '', mine: true, members: f.members };
+gfSave(gfAll().map(function (x) { return x.id === f.id ? nf : x; })); var s = seenGet() || {}; s[nf.sid] = 1; seenPut(s);
+if (gfActive === f.id) gfActive = nf.id; if (gfPick === f.id) gfPick = nf.id; if (gfOpenId === f.id) gfOpenId = nf.id; next();
+});
+})();
+};
 function noteFor(f) {
 if (!f) return '';
 if (!f.sid) return '이 폰에만 저장된 폴더예요 <button type="button" class="gf-btn ghost gfs-share" onclick="gfShareLocal(\'' + f.id + '\')">동료들과 같이 보기</button>';
@@ -43013,10 +43043,10 @@ gfAll().forEach(function (x, i) { if (x.sid && chips[i] && !chips[i].querySelect
 return res;
 };
 var og0 = window.openGroupFolders;
-window.openGroupFolders = openGroupFolders = function () { var r = og0.apply(this, arguments); gfSync(null, true); return r; };
+window.openGroupFolders = openGroupFolders = function () { var r = og0.apply(this, arguments); gfSync(function (ok) { if (ok) askShow(); }, true); return r; };
 if (typeof window.openGroupSection === 'function') {
 var os0 = window.openGroupSection;
-window.openGroupSection = openGroupSection = function () { var r = os0.apply(this, arguments); gfSync(null, true); return r; };
+window.openGroupSection = openGroupSection = function () { var r = os0.apply(this, arguments); gfSync(function (ok) { if (ok) askShow(); }, true); return r; };
 }
 if (typeof window.teamAfterLogin === 'function') {
 var ta0 = window.teamAfterLogin;
@@ -43073,6 +43103,12 @@ var o = window.openGroupFolders;
 window.openGroupFolders = openGroupFolders = function () { shut = false; gfTab = 'people'; return o.apply(this, arguments); };
 })();
 </script>
+<div id="gf-ask" class="gf-ask" role="dialog" aria-modal="true" aria-labelledby="gf-ask-t" onclick="if(event.target===this)gfAskClose()"><div><h3 id="gf-ask-t">동료들과 같이 볼까요?</h3><p>지금은 이 폰에서만 보이는 그룹이에요. 같이 보면 넣어 둔 동료의 근무그룹에도 그룹 이름과 명단이 보여요.</p><div id="gf-ask-l"></div><button type="button" id="gf-ask-y" onclick="gfAskYes()">같이 보기</button><button type="button" class="n" onclick="gfAskNo()">지금처럼 나만 보기</button></div></div>
+<style id="gf-ask-css">.gf-ask{display:none;position:fixed;inset:0;z-index:10060;align-items:center;justify-content:center;padding:20px;background:rgba(15,30,55,.5)}.gf-ask.active{display:flex}
+.gf-ask>div{box-sizing:border-box;width:100%;max-width:360px;max-height:calc(100vh - 40px);overflow-y:auto;padding:22px 20px 14px;border-radius:22px;background:#fdfefe;color:#14315c;word-break:keep-all}.gf-ask h3{margin:0 0 8px;font-size:20px;font-weight:900}.gf-ask p{margin:0 0 14px;font-size:15px;line-height:1.55;color:#40536e}
+#gf-ask-l>div{padding:11px 0;border-top:1px solid #dbe4ef}#gf-ask-l b{display:block;font-size:16px;font-weight:800}#gf-ask-l span{font-size:13.5px;line-height:1.5;color:#52647c}
+.gf-ask button{display:block;width:100%;min-height:50px;margin-top:10px;border:0;border-radius:14px;background:#2563c9;color:#fff;font:inherit;font-size:16px;font-weight:800;cursor:pointer}.gf-ask button.n,html.ui-dark #gf-ask button.n{background:transparent!important}.gf-ask button.n{margin-top:4px;background:transparent;color:#40536e;font-size:14.5px;font-weight:700}.gf-ask button:disabled{opacity:.6}
+html.ui-dark .gf-ask>div{background:#1c2637;color:#eaf0f8}html.ui-dark .gf-ask p,html.ui-dark #gf-ask-l span,html.ui-dark .gf-ask button.n{color:#bccadc}html.ui-dark #gf-ask-l>div{border-color:#34425a}</style>
 <style id="gf5-ui">/* GF-TAB-005: 펼침 목록 */
 html body #gf-panel:not(#gfy1):not(#gfy2):not(#gfy3):not(#gfy4):not(#gfy5):not(#gfy6):not(#gfy7):not(#gfy8):not(#gfy9):not(#gfy10):not(#gfy11):not(#gfy12):not(#gfy13):not(#gfy14):not(#gfy15):not(#gfy16) .gf-head{display:flex!important;align-items:center!important;gap:8px!important;margin-bottom:14px!important}html body #gf-panel:not(#gfy1):not(#gfy2):not(#gfy3):not(#gfy4):not(#gfy5):not(#gfy6):not(#gfy7):not(#gfy8):not(#gfy9):not(#gfy10):not(#gfy11):not(#gfy12):not(#gfy13):not(#gfy14):not(#gfy15):not(#gfy16) .gf-head>b{font-size:20px!important}
 html body #gf-panel:not(#gfy1):not(#gfy2):not(#gfy3):not(#gfy4):not(#gfy5):not(#gfy6):not(#gfy7):not(#gfy8):not(#gfy9):not(#gfy10):not(#gfy11):not(#gfy12):not(#gfy13):not(#gfy14):not(#gfy15):not(#gfy16) #g5-new{display:inline-flex!important;align-items:center;justify-content:center;gap:3px;height:38px!important;min-height:38px!important;width:auto!important;padding:0 14px!important;border:0!important;border-radius:999px!important;background:rgba(47,111,214,.13)!important;color:#1f5fc4!important;font:inherit;font-size:14px!important;font-weight:800!important;box-shadow:none!important;cursor:pointer;flex:none}
