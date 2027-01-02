@@ -5598,8 +5598,15 @@ try { var b = ov.querySelector('iframe').contentWindow.document.getElementById('
 closeLiarGame();
 }
 /* RAIL-STUDY-001: 철도면허 공부는 같은 출처의 study/ 폴더 페이지를 화면 전체로 띄운다. 공부 화면은 사번만 읽고(토큰은 쓰지 않음), 진도는 rs_study_사번에 저장한다. */
+/* RAIL-STUDY-006 (사용자 요청 2027-01-02): 관리자만 열고, 다른 회원에게는 '개발 중' 안내. 화면 안내일 뿐 권한 검사는 아님 */
+function rsStudyAdmin() {
+try { if (document.documentElement.classList.contains('rs-admin')) return true; } catch (e) {}
+try { return rsIsAdminId((getCurrentUser() || {}).employeeId); } catch (e) { return false; }
+}
+function studySoonClose() { var p = document.getElementById('study-soon'); if (p) p.classList.remove('active'); }
 function openRailStudy() {
 if (document.getElementById('study-ov')) return;
+if (!rsStudyAdmin()) { var sp = document.getElementById('study-soon'); sp.classList.add('active'); try { if (window.rsPopupFront) window.rsPopupFront(sp); } catch (e) {} return; }
 try { if (typeof bkSetPull === 'function') bkSetPull('study'); } catch (e) {}
 var ov = document.createElement('div'); ov.id = 'study-ov'; ov.className = 'active';
 ov.style.cssText = 'position:fixed;inset:0;z-index:9000;background:' + (document.documentElement.classList.contains('ui-dark') ? '#10171e' : '#f3f6f8');
@@ -21108,6 +21115,7 @@ var overlays = [
 ['dia-panel', closeDiaSelector],
 ['backup-panel', closeBackupPanel],
 ['study-ov', requestCloseRailStudy],   /* RAIL-STUDY-001 */
+['study-soon', function () { studySoonClose(); }],
 ['liar-ov', requestCloseLiarGame],   /* LIAR-GAME-001: 게임 위에 뜬 다른 창이 먼저 닫히도록 맨 끝 */
 ['rmb-ov', requestCloseRummikubGame]   /* RMB-CASINO-001 */
 ];
@@ -43146,6 +43154,7 @@ var o = window.openGroupFolders;
 window.openGroupFolders = openGroupFolders = function () { shut = false; gfTab = 'people'; return o.apply(this, arguments); };
 })();
 </script>
+<div id="study-soon" class="gf-ask" role="dialog" aria-modal="true" aria-labelledby="study-soon-t" onclick="if(event.target===this)studySoonClose()"><div><h3 id="study-soon-t">철도면허 공부는 개발 중이에요</h3><p>지금 내용을 다듬고 있어요. 준비가 끝나면 이 메뉴에서 바로 쓸 수 있어요.</p><button type="button" onclick="studySoonClose()">확인</button></div></div>
 <div id="gf-ask" class="gf-ask" role="dialog" aria-modal="true" aria-labelledby="gf-ask-t" onclick="if(event.target===this)gfAskClose()"><div><h3 id="gf-ask-t">동료들과 같이 볼까요?</h3><p>지금은 이 폰에서만 보이는 그룹이에요. 같이 보면 넣어 둔 동료의 근무그룹에도 그룹 이름과 명단이 보여요.</p><div id="gf-ask-l"></div><button type="button" id="gf-ask-y" onclick="gfAskYes()">같이 보기</button><button type="button" class="n" onclick="gfAskNo()">지금처럼 나만 보기</button></div></div>
 <style id="gf-ask-css">.gf-ask{display:none;position:fixed;inset:0;z-index:10060;align-items:center;justify-content:center;padding:20px;background:rgba(15,30,55,.5)}.gf-ask.active{display:flex}
 .gf-ask>div{box-sizing:border-box;width:100%;max-width:360px;max-height:calc(100vh - 40px);overflow-y:auto;padding:22px 20px 14px;border-radius:22px;background:#fdfefe;color:#14315c;word-break:keep-all}.gf-ask h3{margin:0 0 8px;font-size:20px;font-weight:900}.gf-ask p{margin:0 0 14px;font-size:15px;line-height:1.55;color:#40536e}
