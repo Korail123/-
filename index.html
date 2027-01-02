@@ -45088,6 +45088,8 @@ html.ui-dark .bee-box{background:#262015;color:#fff3d6}html.ui-dark .bee-hd smal
 (function () {
 var BEE_FROM = '2027-01-01';   /* BEE-004: 이 날부터 집계 시작 (사용자 요청 2026-12-26). 그 전에는 조회하지 않고 안내만 */
 var st = null, at = 0, busy = false, off = false, rows = [], own = '', failAt = 0, need = [], tmr = 0;
+var BEE_ORG = ['SEL', 'CRL'];   /* BEE-007: 서울기관차 · 청량리기관차만 (사용자 요청 2027-01-02). 다른 사업소는 배너를 숨기고 운휴 조회도 안 함 */
+function beeOrg() { var o = rsOrgState(); return !o || BEE_ORG.indexOf(o.org) >= 0; }
 function beeWait() { return today() < BEE_FROM; }
 function reset() { st = null; need = []; if (tmr) { clearTimeout(tmr); tmr = 0; } at = 0; rows = []; failAt = 0; var c = $('bee-card'); if (c) c.hidden = true; closeBee(); ['bee-t', 'bee-v', 'bee-s', 'bee-list', 'bee-ps'].forEach(function (i) { var e = $(i); if (e) e.textContent = ''; }); }
 function me() { return String((getCurrentUser() || {}).employeeId || ''); }
@@ -45185,6 +45187,7 @@ kick(122000 + Math.random() * 10000);
 function load(force) {
 var u = getCurrentUser() || {}; if (own !== me()) { reset(); own = me(); }   /* 사용자가 바뀌면 이전 조 내용을 지움 */
 if (off || busy || !u.token || u.employeeId === 'guest' || document.hidden || window.rsBgMode || !snapshotUsable()) return;
+if (!beeOrg()) { if (st || rows.length || !$('bee-card').hidden) reset(); return; }
 if (beeWait()) { draw(); return; }
 if (!force && Date.now() - at < 600000) { draw(); kick(1500); return; }
 if (!force && Date.now() - failAt < 300000) return;
