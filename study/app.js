@@ -140,7 +140,7 @@ window.addEventListener('resize', function () { var c = app.querySelector('canva
 document.addEventListener('visibilitychange', function () { if (document.hidden) hush(); });
 /* 다른 기기의 진도가 내려오면: 마친 역은 합치고, 공부 중인 화면은 건드리지 않음 */
 window.addEventListener('storage', function (e) {
- if (e.key !== KEY || !e.newValue) return; try { var s = JSON.parse(e.newValue); if (!s || !s.v) return; var mine = P.done || {}, sd = s.done || {}, k; for (k in sd) if (!mine[k] || sd[k].ok > mine[k].ok) mine[k] = sd[k]; P.done = mine; P.wrong = (s.wrong || []).concat(P.wrong.filter(function (x) { return (s.wrong || []).indexOf(x) < 0; })); if (view === 'map' || view === 'wrong') { P.pace = s.pace || P.pace; P.at = s.at && !mine[s.at.d] ? s.at : P.at; render(); } } catch (x) {}
+ if (e.key !== KEY || !e.newValue) return; try { var s = JSON.parse(e.newValue); if (!s || !s.v) return; var mine = P.done || {}, sd = s.done || {}, k; for (k in sd) if (!mine[k] || sd[k].ok > mine[k].ok) mine[k] = sd[k]; P.done = mine; P.wrong = (s.wrong || []).concat(P.wrong.filter(function (x) { return (s.wrong || []).indexOf(x) < 0; })); if (view === 'map' || view === 'wrong') { P.pace = s.pace || P.pace; P.at = s.at && !mine[s.at.d] ? s.at : P.at; sel = 0; render(); } } catch (x) {}
 });
 render();
 })();
