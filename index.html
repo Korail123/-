@@ -26621,6 +26621,7 @@ var xsEnd = xsRangeEnd(), xsDone = {};
 var lvReg = xrLeaveReg(emp), lvN = { add: 0, del: 0 };   /* XR-LEAVE-001 */
 var ownSw = [];   /* SWAP-XR-003: 내가 교환한 날 — 내 근무표 ↔ 내 XROIS */
 var xrRows = [];   /* XR-SYNC-001 */
+var xrEmptyFill = 0;   /* XR-EMPTY-OFF-001 */
 var lastV = xrGet('lastv', {}), xrChg = [];   /* XR-CHG-001 (사용자 요청 2026-12-15): XROIS에서 지난번과 달라진 날 → 알림 팝업 */
 keys.forEach(function (k) {
 var x = uniq[k], dia = xrNorm(x.dia);
@@ -26698,6 +26699,7 @@ var myWork = /^[0-9A-Z]{3,8}$/.test(myDO) && /[0-9]/.test(myDO) && !/~/.test(myD
 var ovO = xrMyOverride(emp, k), toO = xlO === '휴' ? '휴무' : '비번', kdO = xrGet('keptDiff', {});
 if (myWork && ovO && !/^auto/.test(String(ovO[1] || ''))) { kdO[k] = { to: toO, from: myDO, kind: 'kept' }; xrPut('keptDiff', kdO); }   /* 직접 바꾼 날은 덮지 않고 경고만 */
 else if (myWork && !xsRefused(k, nI, [])) changes.push({ date: k, kind: 'off', from: myO.dia || myLO, fromPartner: '', fromCredit: '', manual: false, uncertain: !!x.uncertain, to: toO, toLab: xlO, xrDia: dia, start: '', end: '', trains: [], sig: 'off|' + dia, newInfo: nI, fromStart: myO.start || '', fromEnd: myO.end || '', fromTrains: [] });
+else if (!myWork && !myDO && !myLO && !ovO && !x.uncertain && !x.maskOnly && !rsLeaderXrOnly()) { try { snapUpsertOverride(emp, k, 'auto-status', '', xlO); xrEmptyFill++; } catch (eF) {} }   /* XR-EMPTY-OFF-001 (2027-01-02): 순서번호가 없어 비어 있는 날(-)은 XROIS 휴무 · 비번으로 채움 — 바꾸는 값이 없으니 묻지 않음. 순서표가 있는 날 · 직접 바꾼 날 · 본인 줄이 불확실한 날은 그대로 */
 else if (!myWork && kdO[k] && kdO[k].kind === 'kept' && /^(휴무|비번)$/.test(kdO[k].to)) { delete kdO[k]; xrPut('keptDiff', kdO); }
 }
 } catch (eO) {}
@@ -26734,6 +26736,7 @@ try { xrSyncFlush(emp, xrRows); } catch (e) {}   /* XR-SYNC-001 */
 try { xrSwapNotify(emp, uniq, today); } catch (e) {}   /* SWAP-XR-001 (꺼짐) */
 try { xsOwnSwapShow(emp, ownSw); } catch (e) {}   /* SWAP-XR-003 */
 if (lvN.add || lvN.del) { xrLeaveReg(emp, lvReg); try { loadMyMonth(); } catch (e) {} showToast('XROIS 휴가를 근무표에 ' + (lvN.add ? lvN.add + '일 넣었' : '') + (lvN.add && lvN.del ? '고 ' : '') + (lvN.del ? lvN.del + '일 지웠' : '') + '어요.'); } else if (Object.keys(lvReg).length) xrLeaveReg(emp, lvReg);   /* XR-LEAVE-001 */
+if (xrEmptyFill) { try { myMonth = null; loadMyMonth(); renderCalendar(); renderDayDetail(); } catch (e) {} }   /* XR-EMPTY-OFF-001: 채운 휴무 · 비번을 바로 표시 */
 try { xrStampRouteTimes(); } catch (e) {}
 var m2 = xrGet('meta', {}); m2.rosterAt = stampNow(); xrPut('meta', m2);
 var okYm = window.xsMonthsOk || {}, pend = xrGet('pending', []).filter(function (p) { return p.date >= today && p.date <= xsEnd && !xsDone[p.date] && !okYm[p.date.slice(0, 7)]; });   /* 조회 성공한 달인데 응답에 없는 날도 정리 */
