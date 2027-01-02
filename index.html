@@ -26404,7 +26404,7 @@ else { mm.nextRetryCount = 0; if (xrNextMonthRetryTimer) clearTimeout(xrNextMont
 } catch (e) {}
 xrPut('meta', mm);
 try { midStore(d, 'xrRoster'); } catch (e) {}
-try { var sp = xrGet('spec', {}); Object.keys(d.spec || {}).forEach(function (k) { sp[k] = d.spec[k]; }); var od = new Date(t.y, t.m - 13, 1), ok = getDateKey(od.getFullYear(), od.getMonth(), 1); Object.keys(sp).forEach(function (k) { if (k < ok) delete sp[k]; }); xrPut('spec', sp); } catch (e) {}
+try { var sp = xrGet('spec', {}); Object.keys(d.spec || {}).forEach(function (k) { sp[k] = d.spec[k]; }); var od = new Date(t.y, t.m - 13, 1), ok = getDateKey(od.getFullYear(), od.getMonth(), 1); Object.keys(sp).forEach(function (k) { if (k < ok) delete sp[k]; }); xrPut('spec', sp); var sa = xrGet('specAt', {}); Object.keys(d.spec || {}).forEach(function (k) { sa[k.slice(0, 4) + k.slice(5, 7)] = Date.now(); }); xrPut('specAt', sa); if ($('stats-section').classList.contains('active')) st27Render(); } catch (e) {}
 try { window.xsMonthsOk = {}; (d.rosterMonths || []).forEach(function (x) { if (x && x.ok && x.count && /^\d{6}$/.test(String(x.ym))) window.xsMonthsOk[String(x.ym).slice(0, 4) + '-' + String(x.ym).slice(4)] = 1; }); } catch (e) {}
 window.__xrLastDays = d.days || [];   /* XR-FLOW-001: 현황(31일)이 도착하면 이 자료로 한 번 더 비교 */
 xrApply(d.days || [], manual, d.crew || {});
@@ -27087,16 +27087,16 @@ if (meta.fail && meta.pwSig === xrSig(getCrewPw())) return;
 if (!force && !past && have >= last - 1 && meta.at && Date.now() - meta.at < 3600000) return;  /* 이번 달은 방금 동기화했으면 */
 tries[ym] = Date.now(); xrPut('specTry', tries);
 var errs = xrGet('specErr', {}); errs[ym] = '가져오는 중…'; xrPut('specErr', errs);
-xrSpecBusy = true;
-if (force) { try { renderPayslip(true); } catch (e) {} }
+xrSpecBusy = true; try { specStatsDraw(); } catch (e) {}
+if (force) { try { if ($('payslip-section').classList.contains('active')) renderPayslip(true); } catch (e) {} }
 xrCall({ action: 'xrSpec', specYms: [ym] }, function (err, d) {
 xrSpecBusy = false;
 var er = xrGet('specErr', {});
 if (err) {
 if (err.code === 'LOGIN_FAILED') { var mm = xrGet('meta', {}); mm.fail = true; mm.pwSig = xrSig(getCrewPw()); xrPut('meta', mm); }
 er[ym] = (/BAD_REQUEST|HTTP400/.test(err.code) || /날짜를 선택|예전 버전/.test(err.message)) ? '서버 함수(clever-action)를 새 코드로 Deploy 해주세요.' : err.message;
-xrPut('specErr', er);
-try { renderPayslip(true); } catch (e) {}
+xrPut('specErr', er); try { specStatsDraw(); } catch (e) {}
+try { if ($('payslip-section').classList.contains('active')) renderPayslip(true); } catch (e) {}
 return;
 }
 var inYm = Object.keys(d.spec || {}).filter(function (k) { return k.replace(/-/g, '').slice(0, 6) === ym; }).length;
@@ -27107,8 +27107,9 @@ er[ym] = inYm ? '' : (why && why.got && why.got.length
 xrPut('specErr', er);
 var s2 = xrGet('spec', {}), n = 0;
 Object.keys(d.spec || {}).forEach(function (k) { s2[k] = d.spec[k]; n++; });
-xrPut('spec', s2);
-try { renderPayslip(true); } catch (e) {}
+xrPut('spec', s2); if (inYm) { var sa = xrGet('specAt', {}); sa[ym] = Date.now(); xrPut('specAt', sa); }
+try { if ($('stats-section').classList.contains('active')) st27Render(); } catch (e) {}   /* SPEC-STATS-001 */
+try { if ($('payslip-section').classList.contains('active')) renderPayslip(true); } catch (e) {}
 if (n) { try { renderDayDetail(); } catch (e) {} }
 });
 }
@@ -31871,14 +31872,66 @@ cg += '<div class="' + cls + '"><em>' + (cc.o && d2 === 1 ? (cc.m + 1) + '/' : '
 }
 /* STATS-52-001: 일~토 주 합계 칸은 없앰 */
 }
-html += '<div class="st27-card"><div class="st27-cw">' + ['일', '월', '화', '수', '목', '금', '토'].map(function (w, i) { return '<b class="' + (i === 0 ? 'su' : i === 6 ? 'sa' : '') + '">' + w + '</b>'; }).join('') + '</div><div class="st27-cg">' + cg + '</div></div>';
+html += '<div id="st27-spec">' + specStatsHtml(y, m) + '</div><div class="st27-card"><div class="st27-cw">' + ['일', '월', '화', '수', '목', '금', '토'].map(function (w, i) { return '<b class="' + (i === 0 ? 'su' : i === 6 ? 'sa' : '') + '">' + w + '</b>'; }).join('') + '</div><div class="st27-cg">' + cg + '</div></div>';
 box.innerHTML = html;
 }
 (function () {
 var o = window.statsRender;
-if (typeof o === 'function') window.statsRender = statsRender = function () { var r = o.apply(this, arguments); try { st27Render(); } catch (e) {} return r; };
+if (typeof o === 'function') window.statsRender = statsRender = function () { var r = o.apply(this, arguments); try { st27Render(); } catch (e) {} try { specStatsLoad(); } catch (e) {} return r; };
 })();
+/* SPEC-STATS-001 (사용자 요청 2027-01-02): XROIS 개인근무명세서를 근무통계에 — 총 사업시간 · 연장 · 휴일 · 야간 · 구분별 · 날짜별
+   자료는 이 폰에 저장된 xrGet('spec')를 씀 (월급 화면과 같은 자료). 근무통계를 열 때 없거나 1시간이 지났으면 xrEnsureSpec으로 한 번 가져옴. 새 서버 기능 없음 */
+var specOpen = false;
+function specHm(v) { v = Math.round(+v || 0); var h = Math.floor(v / 60), n = v % 60; return h + '시간' + (n ? ' ' + n + '분' : ''); }
+function specC(v) { v = Math.round(+v || 0); return v ? Math.floor(v / 60) + ':' + ('0' + v % 60).slice(-2) : '-'; }
+function specMonth(y, m) {
+var sp = xrGet('spec', {}), last = new Date(y, m + 1, 0).getDate(), o = { days: [], tot: 0, extn: 0, hldy: 0, niht: 0, rest: 0, restOn: false, c: {}, lastD: 0 };
+for (var d = 1; d <= last; d++) {
+var x = sp[getDateKey(y, m, d)]; if (!x) continue; o.lastD = d;
+['tot', 'extn', 'hldy', 'niht'].forEach(function (k) { o[k] += +x[k] || 0; });
+if (x.rest !== undefined && x.rest !== null) { o.restOn = true; o.rest += +x.rest || 0; }
+Object.keys(x.c || {}).forEach(function (k) { o.c[k] = (o.c[k] || 0) + (+x.c[k] || 0); });
+if (+x.tot || +x.extn || +x.hldy || +x.niht) o.days.push({ d: d, x: x });
+}
+return o;
+}
+function specStatsHtml(y, m) {
+var t = todayKST(); if (y > t.y || (y === t.y && m > t.m)) return '';
+var ym = y + ('0' + (m + 1)).slice(-2), o = specMonth(y, m), linked = crewLinked(), meta = xrGet('meta', {}), bad = linked && meta.fail && meta.pwSig === xrSig(getCrewPw());
+var busy = xrSpecBusy, err = String((xrGet('specErr', {}))[ym] || ''), at = (xrGet('specAt', {}))[ym]; if (err === '가져오는 중…') err = '';
+var at2 = at ? new Date(at + 9 * 3600000).toISOString() : '';
+var h = '<div class="st27-card sp27"><div class="sp-h"><b>XROIS 개인근무명세서</b>' + (linked && !bad ? '<button type="button" onclick="specStatsRefresh()"' + (busy ? ' disabled' : '') + '>' + (busy ? '가져오는 중' : '새로 가져오기') + '</button>' : '') + '</div>';
+if (!linked || bad) h += '<p class="sp-m">' + (bad ? 'XROIS 로그인에 실패했어요. 비밀번호를 다시 저장해 주세요.' : 'XROIS 비밀번호를 연동하면 여기에서 볼 수 있어요.') + '</p><button type="button" class="sp-go" onclick="mmOpenMy(\'crew\')">CREW 연동으로 가기</button>';
+if (!o.lastD) { if (linked && !bad) h += '<p class="sp-m">' + (busy ? 'XROIS에서 가져오고 있어요.' : esc(err || (m + 1) + '월 자료가 아직 없어요.')) + '</p>'; return h + '</div>'; }
+h += '<div class="sp-t"><span>총 사업시간</span><b>' + specHm(o.tot) + '</b></div><div class="sp-3">' + [['연장', o.extn], ['휴일', o.hldy], ['야간', o.niht]].map(function (q) { return '<div><span>' + q[0] + '</span><b>' + specHm(q[1]) + '</b></div>'; }).join('') + '</div>';
+var known = ['200', '100', '800', '300', 'B00'], etc = 0, cl = []; known.forEach(function (k) { if (o.c[k]) cl.push([XR_KNOWN_CODES[k].replace('/', ' · '), o.c[k]]); });
+Object.keys(o.c).forEach(function (k) { if (known.indexOf(k) < 0) etc += o.c[k]; }); if (etc) cl.push(['그 밖의 업무', etc]); if (o.restOn && o.rest) cl.push(['휴게', o.rest]);
+if (cl.length) h += '<dl class="sp-c">' + cl.map(function (q) { return '<div><dt>' + q[0] + '</dt><dd>' + specHm(q[1]) + '</dd></div>'; }).join('') + '</dl>';
+if (o.days.length) h += '<button type="button" class="sp-o" aria-expanded="' + specOpen + '" onclick="specOpen=!specOpen;specStatsDraw()">날짜별 ' + (specOpen ? '접기' : '보기') + '</button>' + (specOpen ? '<table class="sp-d"><thead><tr><th>날짜</th><th>다이아</th><th>총</th><th>연장</th><th>휴일</th><th>야간</th></tr></thead><tbody>' + o.days.map(function (q) { return '<tr><td>' + (m + 1) + '/' + q.d + '</td><td>' + esc(q.x.dia || '-') + '</td><td>' + specC(q.x.tot) + '</td><td>' + specC(q.x.extn) + '</td><td>' + specC(q.x.hldy) + '</td><td>' + specC(q.x.niht) + '</td></tr>'; }).join('') + '</tbody></table>' : '');
+return h + '<p class="sp-f">' + (m + 1) + '/' + o.lastD + '까지 올라온 자료' + (at2 ? ' · ' + (+at2.slice(5, 7)) + '/' + (+at2.slice(8, 10)) + ' ' + at2.slice(11, 16) + '에 확인' : '') + (err && !busy ? '<br>' + esc(err) : '') + '</p></div>';
+}
+function specStatsDraw() { var e = document.getElementById('st27-spec'); if (e && statsY !== null) e.innerHTML = specStatsHtml(statsY, statsM); }
+function specStatsRefresh() { if (xrBusy || xrSpecBusy) { showToast('XROIS 자료를 가져오는 중이에요. 잠시 뒤에 다시 눌러 주세요.'); return; } xrEnsureSpec(statsY, statsM, true); }
+var specWait = 0;
+function specStatsLoad() {   /* 근무통계를 보고 있을 때만 · 로그인 동기화가 끝난 뒤에 */
+clearTimeout(specWait); var s = document.getElementById('stats-section'); if (!s || !s.classList.contains('active') || document.hidden || !crewLinked()) return;
+if (xrBusy || xrSpecBusy) { specWait = setTimeout(specStatsLoad, 8000); return; }
+var t = todayKST(), mt = xrGet('meta', {}); if (statsY === t.y && statsM === t.m && mt.at && Date.now() - mt.at < 3600000 && specMonth(statsY, statsM).lastD) return;
+xrEnsureSpec(statsY, statsM);
+}
 </script>
+<style id="spec-stats-css">.sp27 .sp-h{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:34px}.sp27 .sp-h b{font-size:15px;font-weight:900;color:#173257}
+.sp27 button{font-family:inherit;border:0;cursor:pointer;font-weight:800;border-radius:12px;background:#e8f1fd;color:#1a56b0;box-shadow:inset 0 0 0 1.5px #8db3e6!important}.sp27 .sp-h button{font-size:12.5px;padding:8px 12px;white-space:nowrap}.sp27 button:disabled{opacity:.6}
+.sp27 .sp-m{margin:8px 0;font-size:13.5px;line-height:1.55;color:#4a5872;word-break:keep-all}.sp27 .sp-go,.sp27 .sp-o{width:100%;min-height:42px;font-size:13.5px;margin-top:6px}
+.sp27 .sp-t{display:flex;justify-content:space-between;align-items:baseline;margin:8px 0 10px}.sp27 .sp-t span{font-size:13.5px;font-weight:800;color:#4a5872}.sp27 .sp-t b{font-size:23px;font-weight:900;color:#173257}
+.sp27 .sp-3{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.sp27 .sp-3 div{background:#f3f7fc;border-radius:12px;padding:9px 4px;text-align:center;min-width:0}.sp27 .sp-3 span{display:block;font-size:12px;font-weight:800;color:#4a5872}.sp27 .sp-3 b{font-size:13.5px;font-weight:900;color:#173257;letter-spacing:-.4px;white-space:nowrap}
+.sp27 .sp-c{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin:10px 0 6px}.sp27 .sp-c div{display:flex;justify-content:space-between;gap:6px;padding:6px 0;border-bottom:1px solid #e3eaf3;font-size:12.5px;letter-spacing:-.3px;white-space:nowrap}.sp27 .sp-c dt{color:#4a5872;font-weight:700}.sp27 .sp-c dd{margin:0;color:#173257;font-weight:900}
+.sp27 .sp-d{width:100%;border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums}.sp27 .sp-d th,.sp27 .sp-d td{padding:7px 1px;text-align:center;font-size:12.5px;border-bottom:1px solid #e3eaf3;color:#173257}.sp27 .sp-d th{font-weight:800;color:#4a5872}.sp27 .sp-d td{font-weight:700}
+.sp27 .sp-f{margin:9px 0 0;font-size:12px;line-height:1.5;color:#5b6880;text-align:center;word-break:keep-all}
+@media(max-width:359px){.sp27 .sp-c{grid-template-columns:1fr}.sp27 .sp-3 b{font-size:12px}}
+html.ui-dark .sp27 .sp-h b,html.ui-dark .sp27 .sp-t b,html.ui-dark .sp27 .sp-3 b,html.ui-dark .sp27 .sp-c dd,html.ui-dark .sp27 .sp-d td{color:#e8eef8}html.ui-dark .sp27 .sp-m,html.ui-dark .sp27 .sp-t span,html.ui-dark .sp27 .sp-3 span,html.ui-dark .sp27 .sp-c dt,html.ui-dark .sp27 .sp-d th,html.ui-dark .sp27 .sp-f{color:#b4c0d0}
+html.ui-dark .sp27 .sp-3 div{background:#252c36}html.ui-dark .sp27 .sp-c div,html.ui-dark .sp27 .sp-d th,html.ui-dark .sp27 .sp-d td{border-color:#303946}html.ui-dark .sp27 button{background:#263a58;color:#a9ccff;box-shadow:none!important}
+</style>
 <style id="stats27-week">#stats-section .st27-cw,#stats-section .st27-cg{grid-template-columns:repeat(7,minmax(0,1fr)) 54px!important}
 #stats-section .st27-cw b.wh{color:#5b6b85;font-size:10px}
 #stats-section .st27-wk{height:58px;margin-left:4px;border-radius:10px;background:#eef6ee;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1}
