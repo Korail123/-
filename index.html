@@ -4626,10 +4626,7 @@ return { dia: '', type: '', start: '', end: '', train1: '', train2: '', train3: 
 var ROTATION_MAX_SEQ = 24;
 var LEADER_ROTATION_MAX_SEQ = 9;   /* 팀장조 순서표는 1~9번만 순환 (10번 이후 다이아는 순환에 넣지 않고 다이아 정보로만 씀) */
 function rotMaxSeq() { var t = rsRulesTeamOverride || curTeam(); return t === '부기관사조' ? ROTATION_MAX_SEQ : t === '팀장조' ? LEADER_ROTATION_MAX_SEQ : 99; }
-/* 여자 사용자는 순서 16번이 12551(남자) 대신 12937(대기근무, 07:00~18:00)
-- 아래 목록은 기본값이며, Supabase seq_rules 표에 저장된 규칙이 있으면 그것도 함께 적용 */
-var SPECIAL_SEQ_USERS = ['민현주', '박유진', '워니', '이주원', '이보아', '임다빈'];
-var SPECIAL_SEQ_DIA = { '16': '12937' };
+/* PRIV-NAME-001 (2027-01-02): 순서 대용 규칙의 이름 목록을 공개 코드에서 뺌. 서버가 주는 femaleRules · females(회원 번호)와 seq_rules 만 사용 */
 var DIA_FALLBACK = {
 '12937': { dia: '12937', type: '주', start: '07:00', end: '18:00', train1: '', train2: '', train3: '', name: '12937', seq: '', standby: true }
 };
@@ -4650,7 +4647,6 @@ if (String(r.name || '').trim() === nm && String(r.seq) === sq && r.dia) return 
 }
 var fr = rsFemaleRuleDia(nm, sq);
 if (fr !== null) return fr;
-if ((rsRulesTeamOverride || curTeam()) === '부기관사조' && SPECIAL_SEQ_USERS.indexOf(nm) >= 0 && SPECIAL_SEQ_DIA[sq]) return SPECIAL_SEQ_DIA[sq];
 return '';
 }
 function loadSeqRules() {
@@ -6401,9 +6397,9 @@ theme: [
 swap: [
 { cap: '① 근무그룹 › 근무교환 버튼', tap: [70, 18], sel: '.gd-pill.hl', html:
 '<div class="gd-top">근무그룹</div><div class="gd-row" style="justify-content:flex-end;margin-bottom:8px"><span class="gd-pill">비교하기</span><span class="gd-pill hl">근무교환</span></div>' +
-'<div class="gd-table"><i>홍길동</i><b class="d">주</b><b class="n">야</b><b class="o">휴</b><i>김명재</i><b class="o">휴</b><b class="d">주</b><b class="n">야</b><i>박유진</i><b class="n">야</b><b class="n">비</b><b class="o">휴</b></div>' },
+'<div class="gd-table"><i>홍길동</i><b class="d">주</b><b class="n">야</b><b class="o">휴</b><i>김철수</i><b class="o">휴</b><b class="d">주</b><b class="n">야</b><i>이영희</i><b class="n">야</b><b class="n">비</b><b class="o">휴</b></div>' },
 { cap: '② 교환할 그룹원을 골라요', tap: [30, 40], sel: '.gd-ppl .hl', html:
-'<div class="gd-top">누구와 바꾸시겠습니까?</div><div class="gd-ppl"><i class="hl">김명재</i><i>김정훈</i><i>김현서</i><i>민현주</i><i>박유진</i><i>안도현</i><i>워니</i><i>이보아</i><i>이용호</i></div>' },
+'<div class="gd-top">누구와 바꾸시겠습니까?</div><div class="gd-ppl"><i class="hl">김철수</i><i>박민수</i><i>최지훈</i><i>정하늘</i><i>이영희</i><i>강바다</i><i>한여름</i><i>윤서준</i><i>오세찬</i></div>' },
 { cap: '③ 두 근무표를 보며 시작일 · 종료일 선택', tap: [30, 58], sel: '.gd-two .pick2', html: 'TWO' },
 { cap: '④ 교환하면 서로 바뀌고 * 표시', tap: null, html: 'TWO_DONE' }
 ],
@@ -6487,10 +6483,10 @@ return '<i' + (hl ? ' class="hl"' : '') + '>' + (src ? '<img src="' + src + '" a
 if (sc.html === 'WG_ADD') return '<div class="gd-top">위젯 연결</div><div class="gd-card" style="text-align:center"><div class="gd-pt" style="font-weight:800;color:#0b376d">📅 4x4 근무표 달력 위젯</div><div class="gd-mini-cal"></div></div><div class="gd-btn">홈 화면에 추가</div><div class="gd-pt" style="text-align:center;margin-top:5px">누른 뒤 추가만 누르면 끝</div>';
 if (sc.html === 'WG_DLG') return '<div class="gd-home"><div class="gd-apps"><i></i><i></i><i></i><i></i></div></div><div class="gd-pwa-dim"></div><div class="gd-pwa-dlg"><div class="gd-pwa-shead"><img src="' + gdPwaIco() + '" alt=""><span><b>홈 화면에 추가</b><small>철도비서 · 4x4 근무표 달력</small></span></div><div class="gd-pwa-btns"><span>취소</span><span class="hl">추가</span></div></div>';
 if (sc.html === 'GF_MAIN') return '<div class="gd-top">근무그룹</div><div class="gd-row" style="justify-content:flex-end;gap:4px;margin-bottom:8px"><span class="gd-pill">근무 교환</span><span class="gd-pill">비교하기</span><span class="gd-pill hl">각 조 확인</span></div>' +
-'<div class="gd-table"><i>홍길동</i><b class="d">주</b><b class="n">야</b><b class="o">휴</b><i>김명재</i><b class="o">휴</b><b class="d">주</b><b class="n">야</b><i>박유진</i><b class="n">야</b><b class="n">비</b><b class="o">휴</b></div>';
+'<div class="gd-table"><i>홍길동</i><b class="d">주</b><b class="n">야</b><b class="o">휴</b><i>김철수</i><b class="o">휴</b><b class="d">주</b><b class="n">야</b><i>이영희</i><b class="n">야</b><b class="n">비</b><b class="o">휴</b></div>';
 if (sc.html === 'TV' || sc.html === 'TV_SWIPE') {
 var sw = sc.html === 'TV_SWIPE', D = sw ? ['14', '15', '16'] : ['7', '8', '9'];
-var R2 = sw ? [['이보아', 'o', 'd', 'n'], ['안도현', 'n', 'o', 'd'], ['워니', 'd', 'n', 'n']] : [['이보아', 'd', 'n', 'n'], ['안도현', 'o', 'd', 'n'], ['워니', 'n', 'o', 'd']];
+var R2 = sw ? [['윤서준', 'o', 'd', 'n'], ['강바다', 'n', 'o', 'd'], ['한여름', 'd', 'n', 'n']] : [['윤서준', 'd', 'n', 'n'], ['강바다', 'o', 'd', 'n'], ['한여름', 'n', 'o', 'd']];
 var L = { d: '주', n: '야', o: '휴' };
 return '<div class="gd-tvh"><span>‹ 뒤로</span><b>각 조 확인</b><span></span></div><div class="gd-tvc"><i>1종조</i><i class="hl on">2종조</i><i>3종조</i><i>4종조</i><i>5종조</i><i>부기관사조</i></div>' +
 '<div class="gd-tvn">◀ 12월 ' + D[0] + '일 ~ ' + D[2] + '일 ▶</div><div class="gd-table' + (sw ? ' gd-tvs' : '') + '"><i></i>' + D.map(function (d) { return '<i class="gd-tvd">' + d + '일</i>'; }).join('') +
@@ -6572,7 +6568,7 @@ h += '<span class="' + (i === 2 ? 'pick ' : '') + (i === 4 ? 'pick pick2 ' : '')
 }
 return '<div class="gd-side"><div class="gd-sn">' + name + '</div><div class="gd-mc">' + h + '</div></div>';
 }
-return '<div class="gd-top">근무표 비교 및 교환</div><div class="gd-two">' + side('내 근무표', me, ot) + side('김명재', ot, me) + '</div>' +
+return '<div class="gd-top">근무표 비교 및 교환</div><div class="gd-two">' + side('내 근무표', me, ot) + side('김철수', ot, me) + '</div>' +
 (done ? '<div class="gd-toast">교환했어요</div>' : '<div class="gd-btn sm">교환</div>');
 }
 if (sc.html === 'TRACK') return '<div class="gd-top">1001 · 운행 중</div><div class="gd-track"><i></i><i></i><i></i><i></i><b class="gd-train"></b></div><div class="gd-st"><span>서울</span><span>용산</span><span>공덕</span><span>행신</span></div>';
@@ -11137,7 +11133,13 @@ var panel = $('group-info-panel');
 if (panel) panel.classList.remove('active');
 }
 var vacYear = todayKST().y;
-var AVATAR_FEMALE_NAMES = ['민현주', '박유진', '워니', '이보아', '임다빈'];
+/* PRIV-NAME-001: 이름 목록 대신 서버 명단(females)의 회원 번호로 판단 */
+function avatarFemale(id) {
+id = String(id || ''); if (!id) return false;
+try { var a = snapshot && snapshot.raw && snapshot.raw.females; if (Array.isArray(a) && a.map(String).indexOf(id) >= 0) return true; } catch (e) {}
+try { var c = rsTeamDiaCache('부기관사조'); if (c && Array.isArray(c.females) && c.females.map(String).indexOf(id) >= 0) return true; } catch (e) {}
+return false;
+}
 var AVATAR_SKIN = ['#f8d8c2', '#f3cbad', '#efc19f', '#f9e0cf'];
 var AVATAR_HAIR = ['#2a1c15', '#3b2a21', '#4b3427', '#1d1c21', '#5b3c2b'];
 var AVATAR_BG = ['#fde2e4', '#ece4ff', '#dff3e8', '#d9f2f7', '#fff1c7', '#ffe5d6', '#dbeafe', '#e6f4d4', '#fbe3f3', '#e3e8ff', '#d7f5ef', '#fff5d9', '#ffe0e0', '#e8ecf2', '#f1e6d8'];
@@ -11229,10 +11231,8 @@ for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 
 return h >>> 0;
 }
 function avatarFor(user) {
-var name = String((user && user.name) || '').trim();
-var fi = AVATAR_FEMALE_NAMES.indexOf(name);
-if (fi >= 0) return AVATARS_F[fi % AVATARS_F.length];
 var key = String((user && (user.employeeId || user.name)) || 'guest');
+if (avatarFemale(user && user.employeeId)) return AVATARS_F[avatarHash(key) % AVATARS_F.length];
 return AVATARS_M[avatarHash(key) % AVATARS_M.length];
 }
 /* ============ 마이페이지: 내 프로필(입사일·직급·호봉) ============
