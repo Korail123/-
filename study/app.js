@@ -9,7 +9,7 @@ var P = { v: 1, pace: 30, done: {}, wrong: [], at: null };
 function load() { try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.v) { P = s; P.done = P.done || {}; P.wrong = Array.isArray(P.wrong) ? P.wrong : []; } } catch (e) {} }
 function save(sync) { P.t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} if (sync) try { if (PW && PW.bkSetSync) PW.setTimeout(function () { PW.bkSetSync(false); }, 1200); } catch (e) {} }
 load();
-DAYS.forEach(function (d, i) { d.cards.forEach(function (c, k) { c.ex = EX[i][k]; }); });
+DAYS.forEach(function (d, i) { d.cards.forEach(function (c, k) { c.ex = EX[i][k]; c.why = WHY[i][k]; }); });
 function h(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 var I = { back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', map: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>', book: '<svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11"/></svg>', note: '<svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9 9l6 6M15 9l-6 6"/></svg>', src: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></svg>', say: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/></svg>' };
 /* 등장인물 (직접 그린 그림) */
@@ -21,9 +21,9 @@ var FACE = {
 var raf = 0, cur = null;
 function stopAnim() { cancelAnimationFrame(raf); raf = 0; cur = null; }
 function play(cv, spec) {
- stopAnim(); var i = spec.indexOf(':'), k = i < 0 ? spec : spec.slice(0, i), p = i < 0 ? '' : spec.slice(i + 1), c = cv.getContext('2d'), me = cur = { k: k, p: p, t: still ? 3 : 0, run: !still, v: CTRL[k] && !p ? CTRL[k][5] : undefined };   /* 막대가 있는 그림은 막대 값 그대로 */
+ stopAnim(); var full = spec, rg = spec.match(/^(\w+)@([\d.]+)-([\d.]+)$/); if (rg) spec = rg[1]; var i = spec.indexOf(':'), k = i < 0 ? spec : spec.slice(0, i), p = i < 0 ? '' : spec.slice(i + 1), c = cv.getContext('2d'), me = cur = { k: k, p: p, t: still ? 3 : 0, run: !still, v: CTRL[k] && !p ? CTRL[k][5] : undefined };   /* 막대가 있는 그림은 막대 값 그대로 */
  var w = Math.max(200, cv.clientWidth), d = Math.min(3, window.devicePixelRatio || 1); cv.width = Math.round(w * d); cv.height = Math.round(w * 210 / 360 * d); var last = 0;
- me.draw = function () { X = c; c.setTransform(cv.width / 360, 0, 0, cv.height / 210, 0, 0); c.globalAlpha = 1; c.setLineDash([]); c.fillStyle = SKY; c.fillRect(0, 0, 360, 210); c.save(); try { A[k](me.t, p, me.v); } catch (e) { if (!me.err) { me.err = 1; if (window.console) console.error('scene ' + k, e); } } c.restore(); };
+ me.spec = full; me.draw = function () { var tt = rg ? +rg[2] + me.t % (rg[3] - rg[2]) : me.t; X = c; c.setTransform(cv.width / 360, 0, 0, cv.height / 210, 0, 0); c.globalAlpha = 1; c.setLineDash([]); c.fillStyle = SKY; c.fillRect(0, 0, 360, 210); c.save(); try { A[k](tt, p, me.v); } catch (e) { if (!me.err) { me.err = 1; if (window.console) console.error('scene ' + k, e); } } c.restore(); };
  function fr(ts) { if (cur !== me) return; raf = requestAnimationFrame(fr); if (document.hidden || !me.run) { last = ts; return; } if (last) me.t += Math.min(.05, (ts - last) / 1000); last = ts; me.draw(); if (me.dur && me.t > me.dur) showEx(exi + 1); }
  me.draw(); raf = requestAnimationFrame(fr);
 }
@@ -51,16 +51,25 @@ function vMap() {
 }
 function kst(t) { return new Date((t || Date.now()) + 9 * 3600000).toISOString().slice(0, 10); }
 function srcTxt(s) { var l = ''; return s.split(', ').map(function (q) { var k = /^[ab]/.test(q) ? q[0] : l, t = q.replace(/^[ab]/, ''), r = k === l ? t : (k === 'a' ? '철도시스템 일반 ' : '디젤차량 구조 및 기능 ') + t; l = k; return r; }).join(', ') + '쪽'; }
-/* 그림 칸: '시험 포인트'(기본)와 '원리'를 오감. 시험 포인트는 한 장면씩 저절로 넘어가고, 누르면 바로 다음 */
-var exi = 0;
-function stage(c) { var x = P.tab !== 'p', k = c[1].split(':')[0], q = CTRL[k]; return '<button class="stage" data-a="' + (x ? 'exn' : 'pause') + '" aria-label="' + (x ? '다음 시험 포인트 보기' : '그림 멈추기 또는 다시 움직이기') + '"><canvas></canvas></button><div class="two" role="group" aria-label="그림 고르기"><button data-a="stab" data-v="x" class="' + (x ? 'on' : '') + '" aria-pressed="' + x + '">시험 포인트 <span id="exn">' + (x ? (exi + 1) + '/' + c.ex.length : c.ex.length) + '</span></button><button data-a="stab" data-v="p" class="' + (x ? '' : 'on') + '" aria-pressed="' + !x + '">원리 보기</button></div>' + (q && !x ? '<div class="sl"><label><span>직접 움직여 보세요: ' + q[0] + '</span><output id="slv">' + q[5] + q[4] + '</output></label><input type="range" min="' + q[1] + '" max="' + q[2] + '" step="' + q[3] + '" value="' + q[5] + '" data-k="' + k + '" aria-label="' + q[0] + '"></div>' : ''); }
+/* 그림 칸: '원리로 이해'(기본 · 특징 → 원리 → 그래서)와 '외우기'(시험 포인트 맞혀 보기)를 오감 */
+var exi = 0, whi = 0;
+function isX() { return P.tab === 'x'; }
+function stage(c) {
+ var x = isX(), w = c.why[whi].split('|'), k = w[0], q = !x && CTRL[k];
+ return '<button class="stage" data-a="' + (x ? 'exn' : 'whn') + '" aria-label="' + (x ? '다음 시험 포인트 보기' : '다음 원리 보기') + '"><canvas></canvas></button><div class="two" role="group" aria-label="공부 방법"><button data-a="stab" data-v="p" class="' + (x ? '' : 'on') + '" aria-pressed="' + !x + '">원리로 이해</button><button data-a="stab" data-v="x" class="' + (x ? 'on' : '') + '" aria-pressed="' + x + '">외우기 <span id="exn">' + (x ? (exi + 1) + '/' + c.ex.length : '') + '</span></button></div>' +
+ (x ? '' : '<section class="why" aria-live="polite"><h3><span>' + h(w[1]) + '</span>' + (c.why.length > 1 ? '<small>' + (whi + 1) + '/' + c.why.length + '</small>' : '') + '</h3><dl>' + [['특징', 2], ['원리', 3], ['그래서', 4]].map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + h(w[r[1]]) + '</dd></div>'; }).join('') + '</dl></section>') +
+ (q ? '<div class="sl"><label><span>직접 움직여 보세요: ' + q[0] + '</span><output id="slv">' + q[5] + q[4] + '</output></label><input type="range" min="' + q[1] + '" max="' + q[2] + '" step="' + q[3] + '" value="' + q[5] + '" data-k="' + k + '" aria-label="' + q[0] + '"></div>' : '');
+}
 function nowCard() { return view === 'one' ? P._one : steps[step].c; }
+function moreWhy() { var c = nowCard(); return !isX() && c && whi < c.why.length - 1; }
+function nextLab() { var n = app.querySelector('.foot [data-a=next],.foot [data-a=whn]'); if (!n) return; n.textContent = view === 'one' ? '다음 까닭 보기' : moreWhy() ? '다음 까닭 (' + (whi + 2) + '/' + nowCard().why.length + ')' : steps[step + 1].t === 'quiz' ? '문제 풀기' : '다음'; n.parentNode.style.display = view === 'one' && isX() ? 'none' : ''; }
+function reStage() { var c = nowCard(), g = document.getElementById('stg'); stopAnim(); hush(); g.innerHTML = stage(c); startAnim(c); nextLab(); app.querySelector('.term .pz span').innerHTML = pz(!still); app.querySelector('.main').scrollTop = 0; }
 function showEx(i) { var c = nowCard(), cv = app.querySelector('canvas'); if (!c || !cv) return; exi = i % c.ex.length; var n = document.getElementById('exn'); if (n) n.textContent = (exi + 1) + '/' + c.ex.length; var run = !cur || cur.run || still; play(cv, 'exam:' + c.ex[exi]); cur.run = run && !still; cur.dur = exDur(c.ex[exi]); if (still) { cur.t = cur.dur - .1; cur.draw(); } }
 function pz(r) { return r ? '<svg viewBox="0 0 14 14"><path d="M2 1h3.6v12H2zM8.4 1H12v12H8.4z"/></svg>' : '<svg viewBox="0 0 14 14"><path d="M3 1l9 6-9 6z"/></svg>'; }
 function fold(k, t, b) { var on = !!P['f' + k]; return '<section class="fold"><button data-a="fold" data-k="' + k + '" aria-expanded="' + on + '">' + t + '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><div' + (on ? '' : ' hidden') + '>' + b + '</div></section>'; }
 function cardHTML(c) { var q = c[2].match(/[^.!?]+[.!?]+["”’)]*\s*/g) || [c[2]], rest = q.slice(2).join('').trim();
- return '<div id="stg">' + stage(c) + '</div><h2 class="term"><span>' + h(c[0]) + '</span><button class="ic pz" data-a="pause" aria-label="그림 멈추기 또는 다시 움직이기"><span>' + pz(!still) + '</span></button>' + (canSay ? '<button class="ic say" data-a="say" aria-label="설명 읽어 주기">' + I.say + '</button>' : '') + '</h2><p class="easy">' + h(q.slice(0, 2).join('').trim()) + '</p>' + fold('e', '쉬운 비유', (rest ? '<p>' + h(rest) + '</p>' : '') + '<p>' + h(c[3]) + '</p>') + fold('x', '시험 포인트 글로 보기', '<ul>' + c[4].map(function (s) { return '<li>' + h(s) + '</li>'; }).join('') + '</ul>') + '<p class="src">참고: 2027 ' + srcTxt(c[5]) + ' (옹심이 제작 요약정리)</p>'; }
-function startAnim(c) { if (P.tab === 'p') play(app.querySelector('canvas'), c[1]); else showEx(0); }
+ return '<div id="stg">' + stage(c) + '</div><h2 class="term"><span>' + h(c[0]) + '</span><button class="ic pz" data-a="pause" aria-label="그림 멈추기 또는 다시 움직이기"><span>' + pz(!still) + '</span></button>' + (canSay ? '<button class="ic say" data-a="say" aria-label="설명 읽어 주기">' + I.say + '</button>' : '') + '</h2><p class="easy">' + h(q.slice(0, 2).join('').trim()) + '</p>' + fold('e', '쉬운 비유', (rest ? '<p>' + h(rest) + '</p>' : '') + '<p>' + h(c[3]) + '</p>') + fold('x', '시험 포인트 모아 보기', '<ul>' + c[4].map(function (s) { return '<li>' + h(s) + '</li>'; }).join('') + '</ul>') + '<p class="src">참고: 2027 ' + srcTxt(c[5]) + ' (옹심이 제작 요약정리)</p>'; }
+function startAnim(c) { if (!isX()) play(app.querySelector('canvas'), c.why[whi].split('|')[0]); else showEx(0); }
 var canSay = false; try { canSay = !!(window.speechSynthesis && window.SpeechSynthesisUtterance); } catch (e) {}
 function hush() { try { speechSynthesis.cancel(); } catch (e) {} }
 function say(s) { try { hush(); var q = new SpeechSynthesisUtterance(s.replace(/‰/g, ' 퍼밀 ').replace(/℉/g, '도 ')); q.lang = 'ko-KR'; q.rate = .95; speechSynthesis.speak(q); } catch (e) {} }
@@ -73,7 +82,7 @@ function openDay(n, fresh) {
  var qs = day.quiz.length ? day.quiz.map(function (q, i) { return qid(day.n, i); }) : mock(), ok = !fresh && P.at && P.at.d === n && !P.done[n];
  if (ok) { got = P.at.g || []; if (P.at.q) qs = P.at.q; }
  steps = [{ t: 'comic' }].concat(day.cards.map(function (c) { return { t: 'card', c: c }; }), qs.filter(qget).map(function (id) { return { t: 'quiz', id: id }; }), [{ t: 'end' }]);
- step = ok ? Math.min(P.at.s, steps.length - 1) : 0; var fq = 1 + day.cards.length; if (step >= fq) { step = Math.min(fq + got.length, steps.length - 1); if (steps[step].t === 'end') finish(); } render();
+ whi = 0; step = ok ? Math.min(P.at.s, steps.length - 1) : 0; var fq = 1 + day.cards.length; if (step >= fq) { step = Math.min(fq + got.length, steps.length - 1); if (steps[step].t === 'end') finish(); } render();
 }
 function remember() { if (view === 'study' && !P.done[day.n]) { P.at = { d: day.n, s: step, g: got, q: day.quiz.length ? undefined : steps.filter(function (x) { return x.t === 'quiz'; }).map(function (x) { return x.id; }) }; save(false); } }
 function bars() { return '<div class="steps" aria-hidden="true">' + steps.map(function (x, i) { return '<i class="' + (i < step ? 'on' : i === step ? 'cur' : '') + '"></i>'; }).join('') + '</div>'; }
@@ -84,7 +93,7 @@ function vStudy() {
  else if (s.t === 'quiz') { o += quizHTML(s.id, steps.slice(0, step + 1).filter(function (x) { return x.t === 'quiz'; }).length, steps.filter(function (x) { return x.t === 'quiz'; }).length); dis = pick < 0; if (steps[step + 1].t === 'end') nx = '결과 보기'; }
  else { o += endHTML(); nx = '달력에 도장 찍기'; }
  o += '</main><footer class="foot"' + (s.t === 'end' ? ' style="grid-template-columns:1fr"' : '') + '>' + (s.t === 'end' ? '' : '<button class="btn g" data-a="prev"' + (step === 0 || s.t === 'quiz' && steps[step - 1].t === 'quiz' ? ' disabled' : '') + '>이전</button>') + '<button class="btn" data-a="next"' + (dis ? ' disabled' : '') + '>' + nx + '</button></footer>';
- app.innerHTML = o; if (s.t === 'card') { exi = 0; startAnim(s.c); } if (s.t === 'end' && !still) play(app.querySelector('canvas'), 'run'); else if (s.t === 'end') play(app.querySelector('canvas'), 'run');
+ app.innerHTML = o; if (s.t === 'card') { exi = 0; startAnim(s.c); nextLab(); } if (s.t === 'end' && !still) play(app.querySelector('canvas'), 'run'); else if (s.t === 'end') play(app.querySelector('canvas'), 'run');
  var m = app.querySelector('.main'); if (s.t === 'comic' && cutN > 1) m.scrollTop = m.scrollHeight;
 }
 function quizHTML(id, i, n) {
@@ -101,7 +110,7 @@ function endHTML() {
  o += '<button class="btn g" data-a="again">처음부터 다시 하기</button>'; return o;
 }
 function finish() { var ok = got.filter(function (x) { return x[1]; }).length, old = P.done[day.n]; P.done[day.n] = { day: old ? old.day : kst(), ok: old && old.n === got.length ? Math.max(old.ok, ok) : ok, n: got.length }; P.at = null; save(true); }
-function vOne() { var c = P._one; exi = 0; app.innerHTML = top(h(c[0]), 'back', 'leave', '용어 사전으로') + '<main class="main">' + cardHTML(c) + '</main>'; startAnim(c); }
+function vOne() { var c = P._one; exi = 0; whi = 0; app.innerHTML = top(h(c[0]), 'back', 'leave', '용어 사전으로') + '<main class="main">' + cardHTML(c) + '</main>' + (c.why.length > 1 ? '<footer class="foot" style="grid-template-columns:1fr"><button class="btn" data-a="whn"></button></footer>' : ''); startAnim(c); nextLab(); }
 var gq = '', gs = 0;
 function glist() { var k = gq.trim().toLowerCase(), o = ''; DAYS.forEach(function (d) { d.cards.forEach(function (c, i) { if (k && (c[0] + c[2] + c[3] + c[4].join(' ')).toLowerCase().indexOf(k) < 0) return; o += '<button class="gl" data-a="one" data-n="' + d.n + '" data-i="' + i + '"><small>' + d.n + '일 · ' + d.sub + '</small><b>' + h(c[0]) + '</b><p>' + h(c[2].split(/(?<=[.!?]) /)[0]) + '</p></button>'; }); }); return o || '<div class="empty"><b>찾는 말이 없어요</b>다른 낱말로 찾아보세요.</div>'; }
 function vGloss() { app.innerHTML = top('용어 사전', 'close', 'exit', '닫기') + '<main class="main"><input class="find" type="search" placeholder="용어 찾기 (예: 캔트, 인젝터)" aria-label="용어 찾기" value="' + h(gq) + '"><div id="gl">' + glist() + '</div></main>' + tabs(); app.querySelector('.main').scrollTop = gs; }
@@ -124,26 +133,27 @@ function vSrc() {
 function leave() { hush(); if (view === 'study') { remember(); save(true); view = 'map'; } else if (view === 'one') view = 'gloss'; else if (view === 'quiz') { save(true); view = 'wrong'; } render(); }
 function next() {
  hush(); var s = steps[step]; if (view === 'quiz') { step++; pick = -1; order = []; return render(); }
- if (s.t === 'comic' && cutN < day.comic.length) { cutN++; return render(); } if (s.t === 'quiz' && pick < 0) return; if (s.t === 'end') { view = 'map'; stamp = day.n; var nn = nextDay(); sel = nn ? nn.n : day.n; return render(); }
- step++; pick = -1; order = []; if (steps[step].t === 'quiz') got = got.slice(0, step - 1 - day.cards.length); if (steps[step].t === 'end') finish(); else remember(); render();
+ if (s.t === 'comic' && cutN < day.comic.length) { cutN++; return render(); } if (s.t === 'quiz' && pick < 0) return; if (s.t === 'card' && moreWhy()) { whi++; return reStage(); } if (s.t === 'end') { view = 'map'; stamp = day.n; var nn = nextDay(); sel = nn ? nn.n : day.n; return render(); }
+ step++; whi = 0; pick = -1; order = []; if (steps[step].t === 'quiz') got = got.slice(0, step - 1 - day.cards.length); if (steps[step].t === 'end') finish(); else remember(); render();
 }
 window.studyBack = function () { if (view === 'study' || view === 'one' || view === 'quiz') { leave(); return true; } if (view !== 'map') { view = 'map'; render(); return true; } return false; };
 app.addEventListener('click', function (e) {
  var b = e.target.closest('[data-a]'); if (!b || b.disabled) return; var a = b.dataset.a; var m = app.querySelector('.main'); if (view === 'gloss' && m) gs = m.scrollTop;
  if (a === 'exit') goApp(); else if (a === 'tab') { view = b.dataset.v; render(); } else if (a === 'sel') { sel = +b.dataset.n; [].forEach.call(app.querySelectorAll('.cell'), function (q) { var on = q === b; q.classList.toggle('sel', on); q.setAttribute('aria-pressed', on); }); document.getElementById('pick').innerHTML = pickHTML(); }
- else if (a === 'stab') { P.tab = b.dataset.v; save(false); exi = 0; var cd = nowCard(); stopAnim(); document.getElementById('stg').innerHTML = stage(cd); startAnim(cd); var pb = app.querySelector('.term .pz span'); if (pb) pb.innerHTML = pz(!still); }
+ else if (a === 'stab') { P.tab = b.dataset.v; save(false); exi = 0; whi = 0; reStage(); }
+ else if (a === 'whn') { var wc = nowCard(); if (wc.why.length > 1) { whi = (whi + 1) % wc.why.length; reStage(); } }
  else if (a === 'exn') showEx(exi + 1);
  else if (a === 'fold') { var dv = b.nextElementSibling, op = dv.hidden; dv.hidden = !op; b.setAttribute('aria-expanded', op); P['f' + b.dataset.k] = op ? 1 : 0; save(false); if (op) b.parentNode.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' }); }
  else if (a === 'open') openDay(+b.dataset.n, !!P.done[b.dataset.n]); else if (a === 'pace') { P.pace = +b.dataset.v; save(true); render(); }
- else if (a === 'leave') leave(); else if (a === 'next') next(); else if (a === 'prev') { if (steps[step].t === 'comic') return; hush(); step--; pick = -1; order = []; cutN = 99; render(); }
+ else if (a === 'leave') leave(); else if (a === 'next') next(); else if (a === 'prev') { if (steps[step].t === 'comic') return; hush(); if (steps[step].t === 'card' && !isX() && whi > 0) { whi--; return reStage(); } step--; whi = steps[step].t === 'card' && !isX() ? steps[step].c.why.length - 1 : 0; pick = -1; order = []; cutN = 99; render(); }
  else if (a === 'ans') answer(+b.dataset.k, steps[step].id); else if (a === 'again') openDay(day.n, true);
  else if (a === 'pause') { if (cur) { cur.run = !cur.run; app.querySelector('.term .pz span').innerHTML = pz(cur.run); } }
- else if (a === 'say') { var c = view === 'one' ? P._one : steps[step].c; say(c[0] + '. ' + c[2] + ' 비유하면, ' + c[3]); }
+ else if (a === 'say') { var c = view === 'one' ? P._one : steps[step].c; if (isX()) say(c[0] + '. ' + c[4].join('. ')); else { var sw = c.why[whi].split('|'); say(sw[1] + '. ' + sw[2] + '. ' + sw[3] + '. 그래서, ' + sw[4]); } }
  else if (a === 'one') { Object.defineProperty(P, '_one', { value: DAYS[b.dataset.n - 1].cards[b.dataset.i], configurable: true, writable: true, enumerable: false }); view = 'one'; render(); }
  else if (a === 'wq') { steps = shuf(P.wrong.filter(qget)).slice(0, 20).map(function (id) { return { t: 'quiz', id: id }; }).concat([{ t: 'end' }]); step = 0; pick = -1; order = []; got = []; view = 'quiz'; render(); }
 });
 app.addEventListener('input', function (e) { var t = e.target; if (t.type === 'range' && cur) { cur.v = +t.value; var c = CTRL[t.dataset.k]; document.getElementById('slv').textContent = t.value + c[4]; cur.draw(); } else if (t.type === 'search') { gq = t.value; document.getElementById('gl').innerHTML = glist(); } });
-window.addEventListener('resize', function () { var c = app.querySelector('canvas'); if (c && cur) { var k = cur, n = k.p ? k.k + ':' + k.p : k.k, t = k.t, v = k.v, r = k.run, du = k.dur; play(c, n); cur.dur = du; cur.t = t; cur.v = v; cur.run = r; cur.draw(); } });
+window.addEventListener('resize', function () { var c = app.querySelector('canvas'); if (c && cur) { var k = cur, n = k.spec, t = k.t, v = k.v, r = k.run, du = k.dur; play(c, n); cur.dur = du; cur.t = t; cur.v = v; cur.run = r; cur.draw(); } });
 document.addEventListener('visibilitychange', function () { if (document.hidden) hush(); });
 /* 다른 기기의 진도가 내려오면: 마친 역은 합치고, 공부 중인 화면은 건드리지 않음 */
 window.addEventListener('storage', function (e) {
