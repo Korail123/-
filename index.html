@@ -26517,13 +26517,20 @@ d = dia; var meta = null; try { meta = diaByNumber(dia, k); } catch (e) {}
 var mt = String(meta && meta.type || '');
 if (nI.nx) ty = '야'; else if (mt === '주' || mt === '야') ty = mt; else { var a = parseHM(nI.start), b = parseHM(nI.end); ty = (!isNaN(a) && !isNaN(b) && b < a) ? '야' : '주'; }
 }
+else if (/^휴/.test(dia) || xrRestOff(off) === '휴') ty = '휴';   /* XR-EMPTY-OFF-001: 다이아 칸 없이 '휴무'로만 온 날도 휴무 */
+else if (/^비/.test(dia) || xrRestOff(off) === '비') ty = '비';
 out.__ty = out.__ty || {}; if (ty) out.__ty[k] = { ty: ty, d: d };
-if (!ty || (off && !d)) return;                                  /* 휴가 · 알 수 없는 날은 휴가 연동(XR-LEAVE)에 맡김 */
+if (!ty || (off && !d && !xrRestOff(off))) return;   /* XR-EMPTY-OFF-001: 휴무 · 비번이라고 적힌 날은 휴가가 아니므로 기록 (휴가는 XR-LEAVE) */                                  /* 휴가 · 알 수 없는 날은 휴가 연동(XR-LEAVE)에 맡김 */
 var cur = (ensureLocal(emp).overrides || []).filter(function (r) { return r && r[0] === k; })[0];
 if (cur && !/^auto/.test(String(cur[1] || ''))) return;            /* 직접 바꾼 날 · 교환 · 휴가는 그대로 */
 var st = '고정:' + ty + (!rsOrgXrBase() && rsTeamXrOnly(myTeam()) ? '@' + myTeam() : ''), du = (d && ty !== '비' && (nI.start || nI.end)) ? 'XR:' + (nI.start || '') + '-' + (nI.end || '') : 'XR:-';   /* 비번 날에는 시각을 넣지 않음 (근무시간은 야간 날에) */
 if (cur && cur[1] === 'auto-dia' && String(cur[2] || '') === d && String(cur[3] || '') === st && String(cur[7] || '') === du) return;   /* 같으면 그대로 */
 out.push([k, 'auto-dia', d, st, stampNow(), '', '', du]);
+}
+function xrRestOff(off) {   /* XR-EMPTY-OFF-001: XROIS 비실동 이름이 휴무 · 비번이면 '휴' · '비' (연차 등 휴가는 '') */
+var t = String(off || '').replace(/\s+/g, ''); if (!t) return '';
+try { if (typeof xrLeaveKey === 'function' && xrLeaveKey(t)) return ''; } catch (e) {}
+return /^(휴무|주휴|주휴일|휴일|휴)$/.test(t) ? '휴' : /^(비번|비)$/.test(t) ? '비' : '';
 }
 function xrNightBefore(out, k) {   /* 전날이 야간이면 그 다이아 번호 */
 var pk = snapShiftKey(k, -1), p = out.__ty && out.__ty[pk];
@@ -26692,7 +26699,7 @@ return; }   /* WELCOME-004: XROIS 방식은 묻지 않고 바로 근무표에 (�
 if (k < today) return;                                            /* 사용자 결정: 지난 날은 XROIS 정보를 저장하지 않음 */
 if (!/^[0-9A-Z]{3,8}$/.test(dia) || /~/.test(dia)) { if (!prevI || !/^[0-9A-Z]{3,8}$/.test(xrNorm(prevI.dia))) info[k] = nI;   /* 휴무·비번 등: 다이아 정보는 지우지 않음 */
 try {   /* XR-OFF-001: XROIS는 휴무·비번인데 철도비서는 근무인 날 → 알림 (출근 착각 방지, 사용자 결정 2026-12-13) */
-var xlO = xrLab(dia) || (/^휴/.test(dia) ? '휴' : /^비/.test(dia) ? '비' : '');
+var xlO = xrLab(dia) || (/^휴/.test(dia) ? '휴' : /^비/.test(dia) ? '비' : '') || (!/^[0-9A-Z]{3,8}$/.test(dia) ? xrRestOff(x.off) : '');   /* XR-EMPTY-OFF-001: '휴무'로만 온 날 */
 if (k <= xsEnd && (xlO === '휴' || xlO === '비')) {
 var myO = mine[k] || {}, myDO = xrNorm(myO.dia || ''), myLO = String(myO.label || myO.type || '').replace(/^고정:/, '').replace(/^\*/, '');
 var myWork = /^[0-9A-Z]{3,8}$/.test(myDO) && /[0-9]/.test(myDO) && !/~/.test(myDO) && !/^(비|휴|S|X)/.test(myLO);
@@ -47348,6 +47355,85 @@ if (keep.length !== pd.length) { xrPut('pending', keep); return pd.length - keep
 return 0;
 };
 setTimeout(function () { try { var a = xrHsFix(), b = xrPendingFix(); if (a) renderDayDetail(); if (b) { try { if ($('xr-change') && $('xr-change').classList.contains('active')) { if (xrGet('pending', []).length) xrShowChanges(); else $('xr-change').classList.remove('active'); } } catch (e) {} } } catch (e) {} }, 1500);
+})();
+</script>
+<script id="xr-hldy-credit-js">/* XR-HLDY-CREDIT-001 (사용자 요청 2027-01-02)
+   XROIS 개인근무명세서의 '휴일' 칸에 시간이 적힌 날(hldy > 0) → 철도비서 근무표 그 날짜에 '휴무충당' 기록
+   - 그 날 다이아는 유지(이미 있는 근무변경 줄 → 그 다이아, 없으면 명세서 다이아 → 순서표 다이아)
+   - 건드리지 않는 날: 이미 충당(휴무 · 대기 · 운휴)이 있는 날 · 휴가 등 상태만 있는 날 · XROIS에 의존 방식의 XROIS 줄 · 다이아를 알 수 없는 날
+   - 한 날짜는 한 번만 기록(명세서 값이 같으면) → 직접 지운 휴무충당을 다시 넣지 않음 */
+(function () {
+  var CREDIT = /^(휴무충당|대기충당|운휴충당)$/;
+  function doneKey(emp) { return 'rs_xr_hldy_done_' + emp; }
+  function doneGet(emp) { try { var v = JSON.parse(localStorage.getItem(doneKey(emp)) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
+  function donePut(emp, v) { try { var ks = Object.keys(v).sort(); while (ks.length > 500) delete v[ks.shift()]; localStorage.setItem(doneKey(emp), JSON.stringify(v)); } catch (e) {} }
+  function rowOf(emp, dk) { try { var rows = (ensureLocal(emp).overrides) || []; for (var i = rows.length - 1; i >= 0; i--) if (rows[i] && rows[i][0] === dk) return rows[i]; } catch (e) {} return null; }
+  function dutyOf(dia, r, sp) {
+    var ds = r ? String(r[7] || '').replace(/^\*/, '') : '';
+    if (ds === '주' || ds === '야') return ds;
+    try { var k = typeof diaByNumber === 'function' ? diaByNumber(dia) : null, t = String((k && k.type) || ''); if (/야/.test(t)) return '야'; if (/주/.test(t)) return '주'; } catch (e) {}
+    return sp && sp.niht > 0 ? '야' : '주';
+  }
+  window.xrHldyCreditSync = function () {
+    var u = (typeof getCurrentUser === 'function') ? getCurrentUser() : null, emp = u && u.employeeId;
+    if (!emp || typeof xrGet !== 'function' || typeof snapUpsertOverride !== 'function') return 0;
+    var spec = xrGet('spec', {}) || {}, done = doneGet(emp), n = 0, skip = 0;
+    Object.keys(spec).sort().forEach(function (dk) {
+      var sp = spec[dk]; if (!sp || !(Number(sp.hldy) > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(dk)) return;
+      var sig = String(sp.dia || '') + '|' + sp.hldy;
+      if (done[dk] === sig) return;
+      var r = rowOf(emp, dk), ty = r ? String(r[1] || '') : '', st = r ? String(r[3] || '').trim() : '';
+      if (r && CREDIT.test(st)) { done[dk] = sig; return; }                         /* 이미 충당이 있음 */
+      if (r && (ty === 'status' || ty === 'status-credit' || ty === 'auto-dia')) { done[dk] = sig; skip++; return; }   /* 휴가 · XROIS 의존 줄은 그대로 */
+      var dia = '';
+      if (r && r[2] && ty !== 'auto-status') dia = String(r[2]);
+      if (!dia && sp.dia) dia = String(sp.dia).trim().toUpperCase();
+      if (!dia) { try { var b = typeof rsBaseDayFor === 'function' ? rsBaseDayFor(emp, dk) : null; if (b && /[0-9]/.test(String(b.dia || '')) && !/~/.test(String(b.dia))) dia = String(b.dia); } catch (e) {} }
+      if (!/^[0-9A-Z]{3,8}$/.test(dia)) { skip++; return; }                          /* 다이아를 모르면 다음에 다시 */
+      var keepP = r && ty !== 'auto-status' ? String(r[5] || '') : '', keepN = r && ty !== 'auto-status' ? String(r[6] || '') : '';
+      snapUpsertOverride(emp, dk, 'combined', dia, '휴무충당', keepP, keepN, dutyOf(dia, r, sp));
+      done[dk] = sig; n++;
+    });
+    donePut(emp, done);
+    if (n) {
+      try { myMonth = null; loadMyMonth(); renderCalendar(); renderDayDetail(); } catch (e) {}
+      try { showToast('XROIS 개인근무명세서의 휴일근무 ' + n + '일을 근무표에 휴무충당으로 기록했어요.'); } catch (e) {}
+    }
+    return n;
+  };
+  /* 명세서(spec)를 새로 저장할 때마다 맞춤 */
+  var tmr = null;
+  if (typeof window.xrPut === 'function' && !window.xrPut.__hldy) {
+    var o = window.xrPut;
+    window.xrPut = xrPut = function (k) { var r = o.apply(this, arguments); if (k === 'spec') { clearTimeout(tmr); tmr = setTimeout(function () { try { xrHldyCreditSync(); } catch (e) {} }, 120); } return r; };
+    window.xrPut.__hldy = 1;
+  }
+  setTimeout(function () { try { xrHldyCreditSync(); } catch (e) {} }, 2500);   /* 이미 받아 둔 명세서도 한 번 */
+})();
+</script>
+<script id="xr-empty-off-js">/* XR-EMPTY-OFF-001 (사용자 요청 2027-01-02): 'XROIS에 의존' 방식 — 이미 받아 둔 XROIS 자료(info)에서 휴무 · 비번인데
+   근무표가 비어 있는 날(-)을 앱을 열 때 바로 채움. XROIS에 자료가 없는 날은 건드리지 않음(휴무인지 모름). 직접 바꾼 날 · 교환 · 휴가도 그대로 */
+(function () {
+  window.xrOffBackfill = function () {
+    try {
+      if (typeof rsLeaderXrOnly !== 'function' || !rsLeaderXrOnly() || typeof xrSyncRow !== 'function' || typeof xrSyncFlush !== 'function') return 0;
+      var u = getCurrentUser() || {}, emp = u.employeeId; if (!emp) return 0;
+      var info = xrGet('info', {}) || {}, t = todayKST(), pm = new Date(t.y, t.m - 1, 1), from = getDateKey(pm.getFullYear(), pm.getMonth(), 1);
+      var ovs = (ensureLocal(emp).overrides || []), has = {}; ovs.forEach(function (r) { if (r && r[0]) has[r[0]] = 1; });
+      var rows = [];
+      Object.keys(info).filter(function (k) { return k >= from && /^\d{4}-\d{2}-\d{2}$/.test(k); }).sort().forEach(function (k) {
+        var ni = info[k]; if (!ni || has[k]) return;
+        var dia = xrNorm(ni.dia || ''), rest = xrLab(dia) || (/^휴/.test(dia) ? '휴' : /^비/.test(dia) ? '비' : '') || (!/^[0-9A-Z]{3,8}$/.test(dia) ? xrRestOff(ni.off) : '');
+        if (rest !== '휴' && rest !== '비') return;   /* 빈 날 중 XROIS가 휴무 · 비번이라고 한 날만 */
+        xrSyncRow(rows, emp, k, dia, ni);
+      });
+      if (!rows.length) return 0;
+      xrSyncFlush(emp, rows);
+      try { myMonth = null; loadMyMonth(); renderCalendar(); renderDayDetail(); } catch (e) {}
+      return rows.length;
+    } catch (e) { return 0; }
+  };
+  setTimeout(function () { try { xrOffBackfill(); } catch (e) {} }, 3500);
 })();
 </script>
 </body>
