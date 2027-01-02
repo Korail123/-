@@ -32691,6 +32691,10 @@ setInterval(function () { var lg = $('leader-guide'), op = $('onb-pop'); if (lg 
 .org-wait div{flex:1;min-width:0;font-size:12.5px;line-height:1.5;word-break:keep-all}.org-wait b{display:block;font-size:14.5px;font-weight:900}
 .org-wait button{flex:none;height:36px;padding:0 13px;border:0;border-radius:11px;background:#2f6fd6;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
 #org-pop,#oa-pop{z-index:11500}
+#oa-pop .oa-q{flex:none;box-sizing:border-box;width:100%;height:46px;margin:2px 0 8px;padding:0 14px;border:1px solid rgba(127,140,160,.45);border-radius:14px;background:#fff;color:#16213a;font:inherit;font-size:16px}html.ui-dark #oa-pop .oa-q{background:#141b26;color:#e6ecf5}
+#oa-pop .oa-h{display:flex;align-items:center;gap:8px}.oa-h>div{flex:1;min-width:0}.oa-h em{font-style:normal;font-size:11.5px;font-weight:800;padding:1px 7px;border-radius:99px;background:#2f6fd6;color:#fff}#oa-pop .oa-h>button{flex:none;min-height:40px;padding:0 12px;border:0;border-radius:11px;background:rgba(47,111,214,.14);color:#1f5fc4;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer}html.ui-dark #oa-pop .oa-h>button{color:#9cc4ff}
+#oa-pop .oa-f{margin-top:10px;padding-top:6px;border-top:1px solid rgba(127,140,160,.3)}#oa-pop .oa-f label{display:flex;align-items:center;gap:10px;margin-top:8px}#oa-pop .oa-f label span{flex:0 0 46px;font-size:14px;font-weight:800}#oa-pop .oa-f select{flex:1;min-width:0;width:0;height:46px;padding:0 10px;border:1px solid rgba(127,140,160,.5);border-radius:12px;background:#fff;color:#16213a;font:inherit;font-size:15px;font-weight:700}#oa-pop .oa-f select:disabled{opacity:.6}#oa-pop .oa-f p{margin:8px 0 0;font-size:13px}html.ui-dark #oa-pop .oa-f select{background:#141b26;color:#e6ecf5}
+#oa-pop .oa-f .oa-r button{height:46px;font-size:15px}#oa-pop .oa-f .oa-r .w{flex:1}
 #oa-pop .oa-dlg{width:100%;max-width:430px;max-height:86vh;display:flex;flex-direction:column}
 .oa-tabs{flex:none;display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
 .oa-tabs button{flex:none;height:34px;padding:0 12px;border-radius:17px;border:1px solid rgba(127,140,160,.35);background:rgba(127,140,160,.12);color:inherit;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
@@ -32823,8 +32827,8 @@ function orgAdminClose() { var p = document.getElementById('oa-pop'); if (p) p.c
 function orgAdminOpen() {
 var p = document.getElementById('oa-pop');
 if (!p) { p = document.createElement('div'); p.id = 'oa-pop'; p.className = 'dia-modal'; p.setAttribute('onclick', 'if(event.target===this)orgAdminClose()');
-p.innerHTML = '<div class="dia-dialog oa-dlg"><div class="dia-dialog-title">사업소 관리</div><div class="oa-tabs" id="oa-tabs"></div><div class="oa-list" id="oa-list"></div><div class="dia-dialog-actions"><button type="button" class="dia-text-btn" onclick="oaLoad()">새로고침</button><button type="button" class="dia-text-btn" onclick="orgAdminClose()">닫기</button></div></div>'; document.body.appendChild(p); }
-oaTab = ''; oaBlk = false; oaMem = null; p.classList.add('active'); oaLoad();
+p.innerHTML = '<div class="dia-dialog oa-dlg"><div class="dia-dialog-title">사업소 관리</div><input id="oa-q" class="oa-q" type="search" placeholder="이름 · 초성 · 사번으로 찾기" aria-label="회원 찾기" autocomplete="off" oninput="oaQ()"><div class="oa-tabs" id="oa-tabs"></div><div class="oa-list" id="oa-list"></div><div class="dia-dialog-actions"><button type="button" class="dia-text-btn" onclick="oaLoad()">새로고침</button><button type="button" class="dia-text-btn" onclick="orgAdminClose()">닫기</button></div></div>'; document.body.appendChild(p); }
+oaTab = ''; oaBlk = false; oaMem = null; oaEd = null; document.getElementById('oa-q').value = ''; p.classList.add('active'); oaLoad();
 }
 function oaLoad() {
 document.getElementById('oa-list').innerHTML = '<div class="oa-m">불러오는 중…</div>';
@@ -32834,39 +32838,77 @@ oaD = r; if (!oaTab && !(oaBlk && r.pending.length)) { var f0 = r.orgs.filter(fu
 });
 }
 var oaBlk = false;
-function oaPick(t) { oaTab = t; oaBlk = !t; oaMem = null; oaDraw(); }
+function oaPick(t) { oaTab = t; oaBlk = !t; oaEd = null; document.getElementById('oa-q').value = ''; oaDraw(); }
 function oaSel(id, cur) { return '<select id="' + id + '" aria-label="사업소">' + (cur ? '' : '<option value="">사업소 고르기</option>') + oaD.orgs.map(function (o) { return '<option value="' + esc(o.code) + '"' + (o.code === cur ? ' selected' : '') + '>' + esc(o.name) + '</option>'; }).join('') + '</select>'; }
 function oaDraw() {
 document.getElementById('oa-tabs').innerHTML = oaD.orgs.map(function (o) { return [o.code, rsOrgShort(o.name) + ' ' + o.n]; }).concat(oaD.pending.length ? [['', '이용 막음 ' + oaD.pending.length]] : []).map(function (t) { return '<button type="button" class="' + (t[0] === oaTab ? 'on' : '') + '" onclick="oaPick(\'' + esc(t[0]) + '\')">' + esc(t[1]) + '</button>'; }).join('');
-var b = document.getElementById('oa-list'), want = oaTab;
-if (!oaTab) {
+var b = document.getElementById('oa-list'), sq = !!(document.getElementById('oa-q').value || '').trim();
+document.getElementById('oa-tabs').style.display = sq ? 'none' : '';
+if (!oaTab && !sq) {
 b.innerHTML = '<div class="org-note" style="margin:0 2px 10px">이용을 막았거나 아직 소속을 고르지 않은 사람이에요. 다시 허용하면 바로 쓸 수 있어요.</div>' + (oaD.pending.length ? oaD.pending.map(function (m, i) {
 var o = oaD.orgs.filter(function (x) { return x.code === m.org; })[0];
 return '<div class="oa-c"><b>' + esc(m.name) + '</b> ' + esc(m.id) + '<small>고른 소속: ' + (o ? esc(o.hq + ' · ' + o.name) : '아직 안 골랐어요') + '<br>' + esc(teamLabel(m.team)) + ' · 가입 ' + esc(oaAt(m.at)) + '</small><div class="oa-r">' + oaSel('oa-s' + i, m.org) + '<button type="button" onclick="oaDo(\'approve\',' + i + ')">허용</button></div></div>';
 }).join('') : '<div class="oa-m">이용을 막은 사람이 없어요.</div>');
 return;
 }
+oaRows(b);
+}
+/* ORG-ADMIN-003 (사용자 요청 2027-01-02): 관리자가 회원마다 본부 → 사업소 → 조를 골라 바꿈 (서버 orgAdmin 'set' 한 번에 저장) */
+var oaEd = null;
+function oaOrgOf(c) { return oaD.orgs.filter(function (x) { return x.code === c; })[0] || null; }
+function oaQ() { oaEd = null; oaDraw(); }
+function oaRows(b) {
 if (!oaMem) {
 b.innerHTML = '<div class="oa-m">불러오는 중…</div>';
-oaCall('members', { org: want }, function (r) { if (want !== oaTab) return; if (!r || !r.success) { b.innerHTML = '<div class="oa-m">불러오지 못했어요.</div>'; return; } oaMem = r.members || []; oaDraw(); });
+oaCall('all', {}, function (r) { if (!r || !r.success) { b.innerHTML = '<div class="oa-m">불러오지 못했어요.</div>'; return; } oaMem = r.members || []; oaDraw(); });
 return;
 }
-b.innerHTML = oaMem.length ? oaMem.map(function (m, i) { return '<div class="oa-c"><b>' + esc(m.name) + '</b> ' + esc(m.id) + '<small>' + esc(teamLabel(m.team)) + (m.admin ? ' · 관리자' : '') + '</small>' + (m.admin ? '' : '<div class="oa-r">' + oaSel('oa-s' + i, oaTab) + '<button type="button" onclick="oaDo(\'move\',' + i + ')">옮기기</button><button type="button" class="g" onclick="oaDo(\'revoke\',' + i + ')">이용 막기</button></div>') + '</div>'; }).join('') : '<div class="oa-m">이 사업소 회원이 없어요.</div>';
+var q = (document.getElementById('oa-q').value || '').replace(/\s+/g, ''), l = oaMem.filter(function (m) { return q ? String(m.id).indexOf(q) === 0 || dstMatch(q, String(m.name || '').replace(/\s+/g, '')) >= 0 : m.org === oaTab; });
+b.innerHTML = l.length ? l.map(function (m) {
+var o = oaOrgOf(m.org), on = oaEd && oaEd.id === m.id;
+return '<div class="oa-c' + (on ? ' on' : '') + '"><div class="oa-h"><div><b>' + esc(m.name) + '</b> ' + esc(m.id) + (m.admin ? ' <em>관리자</em>' : '') + '<small>' + (o ? esc(o.hq + ' · ' + rsOrgShort(o.name)) + ' · ' : '') + esc(teamLabel(m.team)) + '</small></div><button type="button" aria-expanded="' + !!on + '" onclick="oaEdit(\'' + esc(m.id) + '\')">' + (on ? '접기' : '소속 변경') + '</button></div>' + (on ? oaForm(m) : '') + '</div>';
+}).join('') : '<div class="oa-m">' + (q ? '찾는 회원이 없어요.' : '이 사업소 회원이 없어요.') + '</div>';
 }
-function oaAt(t) { var d = new Date(t); return isNaN(d) ? '-' : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
-function oaDo(op, i) {
-if (oaBusy) return;
-var m = (oaTab ? oaMem : oaD.pending)[i], s = document.getElementById('oa-s' + i), org = s ? s.value : ''; if (!m) return;
-var o = oaD.orgs.filter(function (x) { return x.code === org; })[0];
-if ((op === 'approve' || op === 'move') && !o) { showToast('사업소를 골라 주세요.'); return; }
-if (op === 'move' && org === oaTab) { showToast('옮길 사업소를 골라 주세요.'); return; }
-var q = { approve: '님을 ' + (o ? o.name : '') + ' 회원으로 이용하게 할까요?', reject: '님의 가입을 거절할까요? (나중에 다시 승인할 수 있어요)', move: '님을 ' + (o ? o.name : '') + '(으)로 옮길까요?', revoke: '님의 이용을 막을까요? 로그인이 끊기고 동료 근무를 볼 수 없게 돼요.' }[op];
-if (!confirm(m.name + '(' + m.id + ')' + q)) return;
-oaBusy = true;
-oaCall(op, { targetId: m.id, org: org, seenOrg: m.org || '' }, function (r) {
-oaBusy = false; showToast(r && r.success ? '처리했어요.' : ((r && r.message) || '처리하지 못했어요.'));
-if (r && (r.success || r.errorCode === 'CHANGED')) { oaMem = null; oaLoad(); }
+function oaOpt(l, cur) { return l.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === cur ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join(''); }
+function oaForm(m) {
+var hq = []; oaD.orgs.forEach(function (o) { if (hq.indexOf(o.hq) < 0) hq.push(o.hq); });
+var os = oaD.orgs.filter(function (o) { return o.hq === oaEd.hq; }), o = oaOrgOf(oaEd.org), same = oaEd.org === m.org && oaEd.team === m.team, lk = m.admin ? ' disabled' : '';
+return '<div class="oa-f"><label><span>본부</span><select onchange="oaSet(\'hq\',this.value)"' + lk + '>' + oaOpt(hq.map(function (h) { return [h, h]; }), oaEd.hq) + '</select></label>' +
+'<label><span>사업소</span><select onchange="oaSet(\'org\',this.value)"' + lk + '>' + oaOpt(os.map(function (x) { return [x.code, x.name.replace(/승무사업소$/, '')]; }), oaEd.org) + '</select></label>' +
+'<label><span>조</span><select onchange="oaSet(\'team\',this.value)">' + oaOpt(((o && o.teams) || []).map(function (t) { return [t, teamLabel(t)]; }), oaEd.team) + '</select></label>' +
+(m.admin ? '<p>관리자는 조만 바꿀 수 있어요.</p>' : '') +
+'<div class="oa-r"><button type="button" class="w" onclick="oaSave()"' + (same ? ' disabled' : '') + '>저장</button>' + (m.admin ? '' : '<button type="button" class="g" onclick="oaBlock()">이용 막기</button>') + '</div></div>';
+}
+function oaCur() { return oaEd && oaMem ? oaMem.filter(function (m) { return m.id === oaEd.id; })[0] : null; }
+function oaEdit(id) {
+var m = oaMem.filter(function (x) { return x.id === id; })[0]; if (!m) return;
+if (oaEd && oaEd.id === id) oaEd = null; else { var o = oaOrgOf(m.org) || oaD.orgs[0]; oaEd = { id: id, hq: o.hq, org: o.code, team: (o.teams || []).indexOf(m.team) >= 0 ? m.team : (o.teams || [])[0] || '' }; }
+oaDraw(); var e = document.querySelector('#oa-list .oa-c.on'); if (e) e.scrollIntoView({ block: 'nearest' });
+}
+function oaSet(k, v) {
+if (!oaEd) return; oaEd[k] = v;
+if (k === 'hq') { var f = oaD.orgs.filter(function (o) { return o.hq === v; })[0]; oaEd.org = f ? f.code : ''; }
+if (k !== 'team') { var o = oaOrgOf(oaEd.org), t = (o && o.teams) || [], m = oaCur(); oaEd.team = t.indexOf(oaEd.team) >= 0 ? oaEd.team : m && m.org === oaEd.org && t.indexOf(m.team) >= 0 ? m.team : t[0] || ''; }
+var y = document.getElementById('oa-list').scrollTop; oaDraw(); document.getElementById('oa-list').scrollTop = y;
+var q = document.querySelectorAll('#oa-list .oa-f select')[{ hq: 0, org: 1, team: 2 }[k]]; if (q) q.focus({ preventScroll: true });
+}
+function oaSend(op, x, msg) {
+if (oaBusy || !confirm(msg)) return; oaBusy = true;
+oaCall(op, x, function (r) {
+oaBusy = false; showToast(r && r.success ? '저장했어요.' : ((r && r.message) || '저장하지 못했어요.'));
+if (r && (r.success || r.errorCode === 'CHANGED')) { oaEd = null; oaMem = null; oaLoad(); }
 });
+}
+function oaSave() {
+var m = oaCur(), o = oaEd && oaOrgOf(oaEd.org); if (!m || !o) return;
+oaSend('set', { targetId: m.id, org: oaEd.org, team: oaEd.team, seenOrg: m.org || '', seenTeam: m.team || '' }, m.name + '(' + m.id + ')님을\n' + o.hq + ' · ' + o.name + ' · ' + teamLabel(oaEd.team) + '(으)로 바꿀까요?\n\n근무표와 근무그룹이 새 조 기준으로 바뀌어요. 순번은 그대로라 본인이 오늘 순번을 다시 확인해야 해요.');
+}
+function oaBlock() { var m = oaCur(); if (m) oaSend('revoke', { targetId: m.id }, m.name + '(' + m.id + ')님의 이용을 막을까요?\n로그인이 끊기고 동료 근무를 볼 수 없게 돼요.'); }
+function oaAt(t) { var d = new Date(t); return isNaN(d) ? '-' : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+function oaDo(op, i) {   /* 이용 막음 탭의 [허용] */
+var m = oaD.pending[i], s = document.getElementById('oa-s' + i), o = m && s && oaOrgOf(s.value); if (!m) return;
+if (!o) { showToast('사업소를 골라 주세요.'); return; }
+oaSend('approve', { targetId: m.id, org: o.code, seenOrg: m.org || '' }, m.name + '(' + m.id + ')님을 ' + o.name + ' 회원으로 이용하게 할까요?');
 }
 setTimeout(function () { try { rsOrgCard(); } catch (e) {} }, 1200);
 </script>
